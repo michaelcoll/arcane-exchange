@@ -2,13 +2,22 @@
 import type { SealedProductType } from './SealedProductType';
 
 export type CreateSealedProductRequest = {
-  product_type: SealedProductType;
   /**
-   * Code of a known set.
+   * A Product reference. The purchase then takes its type, set and name from it, so
+   * `product_type`, `set_code` and `name` cannot be given with it (`invalid_request`, 400). An
+   * unknown or removed reference fails with `product_reference_not_found` (404).
    */
-  set_code: string;
+  product_reference_id?: string;
   /**
-   * Free-text label; a blank name is stored as absent.
+   * Without a `product_reference_id`: the type the player typed in.
+   */
+  product_type?: SealedProductType;
+  /**
+   * Without a `product_reference_id`: code of a known set.
+   */
+  set_code?: string;
+  /**
+   * Without a `product_reference_id`: free-text label; a blank name is stored as absent.
    */
   name?: string;
   /**

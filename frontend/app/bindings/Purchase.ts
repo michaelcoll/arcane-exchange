@@ -28,6 +28,11 @@ export type Purchase = {
    */
   set: SetInfo | null;
   /**
+   * Sealed product only: the Product reference it is linked to; `null` for a product the
+   * player typed in.
+   */
+  product_reference_id: string | null;
+  /**
    * Single card only.
    */
   card: PurchasedCard | null;

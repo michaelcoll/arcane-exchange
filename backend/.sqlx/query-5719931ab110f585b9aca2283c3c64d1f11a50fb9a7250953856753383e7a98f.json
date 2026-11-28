@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT p.id, p.kind, p.amount_cents, p.purchased_on, p.product_type, p.name,\n                   p.set_code, sn.name AS \"set_name?\",\n                   pc.set_code AS \"card_set_code?\", csn.name AS \"card_set_name?\",\n                   pc.collector_number AS \"collector_number?\", pc.language_code AS \"language_code?\",\n                   c.name AS \"card_name?\", c.image_source AS \"image_source?\",\n                   c.image_has_back AS \"image_has_back?\", pc.foil AS \"foil?\",\n                   pc.quantity AS \"quantity?\"\n            FROM purchase p\n                     LEFT JOIN set_name sn ON sn.set_code = p.set_code\n                     LEFT JOIN purchase_content pc ON pc.purchase_id = p.id AND p.kind = 'single_card'\n                     LEFT JOIN card c ON (c.set_code, c.collector_number, c.language_code) =\n                                         (pc.set_code, pc.collector_number, pc.language_code)\n                     LEFT JOIN set_name csn ON csn.set_code = pc.set_code\n            \n            WHERE p.id = $1\n              AND p.user_id = $2\n            ",
+  "query": "\n            SELECT p.id, p.kind, p.amount_cents, p.purchased_on, p.product_type, p.name,\n                   p.set_code, sn.name AS \"set_name?\", p.product_reference_id,\n                   pc.set_code AS \"card_set_code?\", csn.name AS \"card_set_name?\",\n                   pc.collector_number AS \"collector_number?\", pc.language_code AS \"language_code?\",\n                   c.name AS \"card_name?\", c.image_source AS \"image_source?\",\n                   c.image_has_back AS \"image_has_back?\", pc.foil AS \"foil?\",\n                   pc.quantity AS \"quantity?\"\n            FROM purchase p\n                     LEFT JOIN set_name sn ON sn.set_code = p.set_code\n                     LEFT JOIN purchase_content pc ON pc.purchase_id = p.id AND p.kind = 'single_card'\n                     LEFT JOIN card c ON (c.set_code, c.collector_number, c.language_code) =\n                                         (pc.set_code, pc.collector_number, pc.language_code)\n                     LEFT JOIN set_name csn ON csn.set_code = pc.set_code\n            \n            WHERE p.user_id = $1\n            ORDER BY p.purchased_on DESC, p.created_at DESC, p.id DESC\n            LIMIT $2 OFFSET $3\n            ",
   "describe": {
     "columns": [
       {
@@ -93,6 +93,17 @@
       },
       {
         "ordinal": 8,
+        "name": "product_reference_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "purchase",
+            "name": "product_reference_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "card_set_code?",
         "type_info": "Varchar",
         "origin": {
@@ -103,7 +114,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "card_set_name?",
         "type_info": "Varchar",
         "origin": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "collector_number?",
         "type_info": "Varchar",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "language_code?",
         "type_info": "Varchar",
         "origin": {
@@ -136,7 +147,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "card_name?",
         "type_info": "Varchar",
         "origin": {
@@ -147,7 +158,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "image_source?",
         "type_info": "Varchar",
         "origin": {
@@ -158,7 +169,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "image_has_back?",
         "type_info": "Bool",
         "origin": {
@@ -169,7 +180,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "foil?",
         "type_info": "Bool",
         "origin": {
@@ -180,7 +191,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "quantity?",
         "type_info": "Int4",
         "origin": {
@@ -193,8 +204,9 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Text"
+        "Text",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
@@ -205,17 +217,18 @@
       true,
       true,
       true,
+      false,
       true,
+      false,
+      false,
+      false,
+      false,
+      false,
       true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true
+      false,
+      false,
+      false
     ]
   },
-  "hash": "38d76985721dbf1ec447f8da9f25bcee782843a992ed35fb397d381c90ef73bd"
+  "hash": "5719931ab110f585b9aca2283c3c64d1f11a50fb9a7250953856753383e7a98f"
 }

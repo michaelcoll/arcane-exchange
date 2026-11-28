@@ -441,8 +441,9 @@ fn create_app_state(
         Arc::new(ListPurchasesService::new(repos.purchase.clone()));
     let get_purchase_service: Arc<dyn GetPurchaseUseCase> =
         Arc::new(GetPurchaseService::new(repos.purchase.clone()));
-    let create_sealed_product_service: Arc<dyn CreateSealedProductUseCase> =
-        Arc::new(CreateSealedProductService::new(repos.purchase.clone()));
+    let create_sealed_product_service: Arc<dyn CreateSealedProductUseCase> = Arc::new(
+        CreateSealedProductService::new(repos.purchase.clone(), repos.product_reference.clone()),
+    );
     let update_purchase_service: Arc<dyn UpdatePurchaseUseCase> =
         Arc::new(UpdatePurchaseService::new(repos.purchase.clone()));
     let delete_purchase_service: Arc<dyn DeletePurchaseUseCase> =

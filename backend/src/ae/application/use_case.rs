@@ -210,8 +210,10 @@ pub trait AttachCardToSealedProductUseCase: Send + Sync {
 #[async_trait]
 #[cfg_attr(test, automock)]
 pub trait CreateSealedProductUseCase: Send + Sync {
-    /// Records a sealed product. A blank name is stored as absent. `InvalidPurchasePrice` (`400`)
-    /// for an amount that is not strictly positive, `SetNotFound` (`404`) for an unknown set.
+    /// Records a sealed product. Linked to a Product reference, it takes the type, set and name of
+    /// the reference; otherwise a blank name is stored as absent. `InvalidPurchasePrice` (`400`)
+    /// for an amount that is not strictly positive, `SetNotFound` (`404`) for an unknown set,
+    /// `ProductReferenceNotFound` (`404`) for an unknown or removed reference.
     async fn create_sealed_product(
         &self,
         user_id: UserId,

@@ -689,37 +689,48 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CreateSealedProductRequest/amount_cents`.
             public var amount_cents: Swift.Int32
-            /// Free-text label; a blank name is stored as absent.
+            /// Without a `product_reference_id`: free-text label; a blank name is stored as absent.
             ///
             /// - Remark: Generated from `#/components/schemas/CreateSealedProductRequest/name`.
             public var name: Swift.String?
+            /// A Product reference. The purchase then takes its type, set and name from it, so
+            /// `product_type`, `set_code` and `name` cannot be given with it (`invalid_request`, 400). An
+            /// unknown or removed reference fails with `product_reference_not_found` (404).
+            ///
+            /// - Remark: Generated from `#/components/schemas/CreateSealedProductRequest/product_reference_id`.
+            public var product_reference_id: Swift.String?
+            /// Without a `product_reference_id`: the type the player typed in.
+            ///
             /// - Remark: Generated from `#/components/schemas/CreateSealedProductRequest/product_type`.
-            public var product_type: Components.Schemas.SealedProductTypeParam
+            public var product_type: Components.Schemas.SealedProductTypeParam?
             /// Day of the purchase, `YYYY-MM-DD`.
             ///
             /// - Remark: Generated from `#/components/schemas/CreateSealedProductRequest/purchased_on`.
             public var purchased_on: Swift.String
-            /// Code of a known set.
+            /// Without a `product_reference_id`: code of a known set.
             ///
             /// - Remark: Generated from `#/components/schemas/CreateSealedProductRequest/set_code`.
-            public var set_code: Swift.String
+            public var set_code: Swift.String?
             /// Creates a new `CreateSealedProductRequest`.
             ///
             /// - Parameters:
             ///   - amount_cents: Amount paid, in cents. Signed so an amount that is not strictly positive fails with
-            ///   - name: Free-text label; a blank name is stored as absent.
-            ///   - product_type:
+            ///   - name: Without a `product_reference_id`: free-text label; a blank name is stored as absent.
+            ///   - product_reference_id: A Product reference. The purchase then takes its type, set and name from it, so
+            ///   - product_type: Without a `product_reference_id`: the type the player typed in.
             ///   - purchased_on: Day of the purchase, `YYYY-MM-DD`.
-            ///   - set_code: Code of a known set.
+            ///   - set_code: Without a `product_reference_id`: code of a known set.
             public init(
                 amount_cents: Swift.Int32,
                 name: Swift.String? = nil,
-                product_type: Components.Schemas.SealedProductTypeParam,
+                product_reference_id: Swift.String? = nil,
+                product_type: Components.Schemas.SealedProductTypeParam? = nil,
                 purchased_on: Swift.String,
-                set_code: Swift.String
+                set_code: Swift.String? = nil
             ) {
                 self.amount_cents = amount_cents
                 self.name = name
+                self.product_reference_id = product_reference_id
                 self.product_type = product_type
                 self.purchased_on = purchased_on
                 self.set_code = set_code
@@ -727,6 +738,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case amount_cents
                 case name
+                case product_reference_id
                 case product_type
                 case purchased_on
                 case set_code
@@ -1124,6 +1136,37 @@ extension Components {
                 case trend
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ProductReferenceResponse`.
+        public struct ProductReferenceResponse: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ProductReferenceResponse/id`.
+            public var id: Swift.String
+            /// The English name.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProductReferenceResponse/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ProductReferenceResponse/product_type`.
+            public var product_type: Components.Schemas.SealedProductTypeParam
+            /// Creates a new `ProductReferenceResponse`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name: The English name.
+            ///   - product_type:
+            public init(
+                id: Swift.String,
+                name: Swift.String,
+                product_type: Components.Schemas.SealedProductTypeParam
+            ) {
+                self.id = id
+                self.name = name
+                self.product_type = product_type
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case product_type
+            }
+        }
         /// A card of the content of a Purchase, in a finish.
         ///
         /// - Remark: Generated from `#/components/schemas/PurchaseContentLineResponse`.
@@ -1275,6 +1318,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/name`.
             public var name: Swift.String?
+            /// Sealed product only: the Product reference it is linked to; `null` for a product the
+            /// player typed in.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseResponse/product_reference_id`.
+            public var product_reference_id: Swift.String?
             /// Sealed product only.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/product_type`.
@@ -1300,6 +1348,7 @@ extension Components {
             ///   - id:
             ///   - kind:
             ///   - name: Sealed product only: the optional name the player gave it.
+            ///   - product_reference_id: Sealed product only: the Product reference it is linked to; `null` for a product the
             ///   - product_type: Sealed product only.
             ///   - purchased_on: Day of the purchase, `YYYY-MM-DD`.
             ///   - quantity: Single card only: the copies bought.
@@ -1311,6 +1360,7 @@ extension Components {
                 id: Swift.String,
                 kind: Components.Schemas.PurchaseKindResponse,
                 name: Swift.String? = nil,
+                product_reference_id: Swift.String? = nil,
                 product_type: Components.Schemas.SealedProductTypeParam? = nil,
                 purchased_on: Swift.String,
                 quantity: Swift.Int32? = nil,
@@ -1322,6 +1372,7 @@ extension Components {
                 self.id = id
                 self.kind = kind
                 self.name = name
+                self.product_reference_id = product_reference_id
                 self.product_type = product_type
                 self.purchased_on = purchased_on
                 self.quantity = quantity
@@ -1334,6 +1385,7 @@ extension Components {
                 case id
                 case kind
                 case name
+                case product_reference_id
                 case product_type
                 case purchased_on
                 case quantity

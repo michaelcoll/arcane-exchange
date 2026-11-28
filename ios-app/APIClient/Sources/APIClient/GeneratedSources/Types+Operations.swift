@@ -7498,6 +7498,56 @@ public enum Operations {
             }
         }
     }
+    /// - Remark: HTTP `POST /maintenance/update-product-references`.
+    /// - Remark: Generated from `#/paths//maintenance/update-product-references/post(update_product_references)`.
+    public enum update_product_references {
+        public static let id: Swift.String = "update_product_references"
+        public struct Input: Sendable, Hashable {
+            /// Creates a new `Input`.
+            public init() {}
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Product references reloaded from MTGJSON
+            ///
+            /// - Remark: Generated from `#/paths//maintenance/update-product-references/post(update_product_references)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.update_product_references.Output.NoContent)
+            /// Product references reloaded from MTGJSON
+            ///
+            /// - Remark: Generated from `#/paths//maintenance/update-product-references/post(update_product_references)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.update_product_references.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+    }
     /// - Remark: HTTP `GET /purchases`.
     /// - Remark: Generated from `#/paths//purchases/get(list_purchases)`.
     public enum list_purchases {
@@ -7853,7 +7903,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Amount not strictly positive; `code` is `invalid_purchase_price`
+            /// Amount not strictly positive (`invalid_purchase_price`); neither a product reference nor a product type and a set; a product reference given with a type, set or name (`invalid_request`)
             ///
             /// - Remark: Generated from `#/paths//purchases/post(create_purchase)/responses/400`.
             ///
@@ -7955,7 +8005,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Unknown set; `code` is `set_not_found`
+            /// Unknown set (`set_not_found`); unknown or removed product reference (`product_reference_not_found`)
             ///
             /// - Remark: Generated from `#/paths//purchases/post(create_purchase)/responses/404`.
             ///
@@ -9627,6 +9677,185 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// - Remark: HTTP `GET /sets/{set_code}/product-references`.
+    /// - Remark: Generated from `#/paths//sets/{set_code}/product-references/get(list_product_references)`.
+    public enum list_product_references {
+        public static let id: Swift.String = "list_product_references"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/sets/{set_code}/product-references/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// Set code, 3 to 6 characters
+                ///
+                /// - Remark: Generated from `#/paths/sets/{set_code}/product-references/GET/path/set_code`.
+                public var set_code: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - set_code: Set code, 3 to 6 characters
+                public init(set_code: Swift.String) {
+                    self.set_code = set_code
+                }
+            }
+            public var path: Operations.list_product_references.Input.Path
+            /// - Remark: Generated from `#/paths/sets/{set_code}/product-references/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.list_product_references.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.list_product_references.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.list_product_references.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.list_product_references.Input.Path,
+                headers: Operations.list_product_references.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/sets/{set_code}/product-references/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/sets/{set_code}/product-references/GET/responses/200/content/application\/json`.
+                    case json([Components.Schemas.ProductReferenceResponse])
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: [Components.Schemas.ProductReferenceResponse] {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.list_product_references.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.list_product_references.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The Product references of the set, without the removed ones, by type then name
+            ///
+            /// - Remark: Generated from `#/paths//sets/{set_code}/product-references/get(list_product_references)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.list_product_references.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.list_product_references.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/sets/{set_code}/product-references/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/sets/{set_code}/product-references/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas.ErrorResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ErrorResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.list_product_references.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.list_product_references.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Invalid set code
+            ///
+            /// - Remark: Generated from `#/paths//sets/{set_code}/product-references/get(list_product_references)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.list_product_references.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.list_product_references.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
                             response: self
                         )
                     }

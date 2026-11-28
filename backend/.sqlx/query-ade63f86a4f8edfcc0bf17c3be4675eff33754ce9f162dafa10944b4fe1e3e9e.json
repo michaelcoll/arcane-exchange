@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            INSERT INTO purchase (user_id, kind, amount_cents, purchased_on, product_type, set_code, name)\n            VALUES ($1, 'sealed_product', $2, $3, $4, $5, $6)\n            RETURNING id\n            ",
+  "query": "\n            INSERT INTO purchase (user_id, kind, amount_cents, purchased_on, product_type, set_code, name, product_reference_id)\n            VALUES ($1, 'sealed_product', $2, $3, $4, $5, $6, $7)\n            RETURNING id\n            ",
   "describe": {
     "columns": [
       {
@@ -22,12 +22,13 @@
         "Date",
         "Varchar",
         "Varchar",
-        "Text"
+        "Text",
+        "Uuid"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "3c515fb3928d542e6fed500a0ce87b6ebf21952c5188d08527616b5934bf578e"
+  "hash": "ade63f86a4f8edfcc0bf17c3be4675eff33754ce9f162dafa10944b4fe1e3e9e"
 }

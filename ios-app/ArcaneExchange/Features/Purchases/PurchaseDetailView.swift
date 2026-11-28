@@ -13,6 +13,13 @@ struct PurchaseDetailView: View {
 
     var body: some View {
         List {
+            if let type = model.purchase.product_type, let set = model.purchase.set {
+                Section {
+                    SealedProductPictogramView(type: type, setCode: set.code, size: 96)
+                        .frame(maxWidth: .infinity)
+                }
+                .listRowBackground(Color.clear)
+            }
             Section {
                 LabeledContent("Prix", value: Price.euros(cents: Int(model.purchase.amount_cents)))
                 if let value = model.valueLabel, let profitability = model.profitabilityLabel {

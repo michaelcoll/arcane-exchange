@@ -1231,7 +1231,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchaseResponse'
         '400':
-          description: Amount not strictly positive; `code` is `invalid_purchase_price`
+          description: Amount not strictly positive (`invalid_purchase_price`); neither a product reference nor a product type and a set; a product reference given with a type, set or name (`invalid_request`)
           content:
             application/json:
               schema:
@@ -1243,7 +1243,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Unknown set; `code` is `set_not_found`
+          description: Unknown set (`set_not_found`); unknown or removed product reference (`product_reference_not_found`)
           content:
             application/json:
               schema:
@@ -2501,8 +2501,6 @@ components:
     CreateSealedProductRequest:
       type: object
       required:
-      - product_type
-      - set_code
       - amount_cents
       - purchased_on
       properties:
@@ -2516,16 +2514,28 @@ components:
           type:
           - string
           - 'null'
-          description: Free-text label; a blank name is stored as absent.
+          description: 'Without a `product_reference_id`: free-text label; a blank name is stored as absent.'
+        product_reference_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: |-
+            A Product reference. The purchase then takes its type, set and name from it, so
+            `product_type`, `set_code` and `name` cannot be given with it (`invalid_request`, 400). An
+            unknown or removed reference fails with `product_reference_not_found` (404).
         product_type:
           $ref: '#/components/schemas/SealedProductTypeParam'
+          description: 'Without a `product_reference_id`: the type the player typed in.'
         purchased_on:
           type: string
           format: date
           description: Day of the purchase, `YYYY-MM-DD`.
         set_code:
-          type: string
-          description: Code of a known set.
+          type:
+          - string
+          - 'null'
+          description: 'Without a `product_reference_id`: code of a known set.'
     CreateTradeRequest:
       type: object
       required:
@@ -2892,6 +2902,13 @@ components:
           - string
           - 'null'
           description: 'Sealed product only: the optional name the player gave it.'
+        product_reference_id:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Sealed product only: the Product reference it is linked to; `null` for a product the
+            player typed in.
         product_type:
           $ref: '#/components/schemas/SealedProductTypeParam'
           description: Sealed product only.

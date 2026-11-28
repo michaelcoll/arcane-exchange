@@ -21,17 +21,22 @@ struct PurchaseFormView: View {
             Form {
                 if !model.isSingleCard {
                     Section {
-                        Picker("Type", selection: $model.productType) {
-                            ForEach(SealedProductType.allCases, id: \.self) { type in
-                                Text(PurchaseCopy.label(for: type)).tag(type)
-                            }
-                        }
                         NavigationLink {
                             SealedProductSetPicker(model: model)
                         } label: {
                             LabeledContent("Set", value: model.selectedSet?.name ?? "Choisir")
                         }
-                        TextField("Nom (facultatif)", text: $model.name)
+                        if model.isManualEntry {
+                            Picker("Type", selection: $model.productType) {
+                                ForEach(SealedProductType.allCases, id: \.self) { type in
+                                    Text(PurchaseCopy.label(for: type)).tag(type)
+                                }
+                            }
+                            TextField("Nom (facultatif)", text: $model.name)
+                        }
+                    }
+                    if !model.isEditing, model.setCode != nil {
+                        productSections
                     }
                 }
                 Section {
@@ -63,8 +68,43 @@ struct PurchaseFormView: View {
                 }
             }
             .task { await model.loadSets() }
+            .task(id: model.setCode) { await model.loadReferences() }
         }
         .presentationDetents([.large])
+    }
+
+    /// The products of the chosen set by type, then the way out; once the way out is taken, a way
+    /// back to the list when the set has one.
+    @ViewBuilder private var productSections: some View {
+        if !model.referencesLoaded {
+            Section {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        } else if model.isManualEntry {
+            if !model.references.isEmpty {
+                Section {
+                    Button("Choisir dans la liste") { model.chooseFromList() }
+                }
+            }
+        } else {
+            ForEach(model.referenceGroups) { group in
+                Section(PurchaseCopy.label(for: group.type)) {
+                    ForEach(group.references, id: \.id) { reference in
+                        CheckRow(
+                            title: reference.name,
+                            isSelected: model.selectedReference?.id == reference.id,
+                            accessory: {
+                                SealedProductPictogramView(type: reference.product_type, setCode: model.setCode ?? "")
+                            },
+                            action: { model.selectedReference = reference }
+                        )
+                    }
+                }
+            }
+            Section {
+                Button("Mon produit n'est pas dans la liste") { model.enterManually() }
+            }
+        }
     }
 
     private func save() {

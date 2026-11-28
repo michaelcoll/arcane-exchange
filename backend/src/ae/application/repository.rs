@@ -30,6 +30,7 @@ use async_trait::async_trait;
 use chrono::NaiveDate;
 #[cfg(test)]
 use mockall::automock;
+use uuid::Uuid;
 
 #[async_trait]
 #[cfg_attr(test, automock)]
@@ -144,6 +145,8 @@ pub trait ProductReferenceRepository: Send + Sync {
     async fn synchronize(&self, references: &[ProductReference]) -> Result<(), AppError>;
     /// The references of a set, without the removed ones, by type then name.
     async fn find_by_set(&self, set_code: &SetCode) -> Result<Vec<ProductReference>, AppError>;
+    /// The reference with this id, `None` when it is unknown or removed.
+    async fn find(&self, id: Uuid) -> Result<Option<ProductReference>, AppError>;
 }
 
 #[async_trait]
