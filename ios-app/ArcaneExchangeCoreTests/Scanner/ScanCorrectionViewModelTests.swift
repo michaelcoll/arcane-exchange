@@ -39,7 +39,8 @@ struct ScanCorrectionViewModelTests {
         let scanner = scanner()
         scanner.foil = true
         scanner.addFromCatalog(
-            RecognisedCard(set: "MOM", number: "1", language: .german, rarity: "R", name: "Wrong", frenchName: nil),
+            RecognisedCard(impression: ImpressionId(set: "MOM", number: "1"), language: .german, rarity: "R",
+                           name: "Wrong", frenchName: nil),
             language: .german
         )
         scanner.setQuantity(3, ofLine: scanner.batch.lines[0].id)
@@ -69,8 +70,7 @@ struct ScanCorrectionViewModelTests {
 
         #expect(scanner.batch.lines.count == 1)
         let line = scanner.batch.lines[0]
-        #expect(line.set == "LEA")
-        #expect(line.number == "161")
+        #expect(line.impression == ImpressionId(set: "LEA", number: "161"))
         #expect(line.displayName == "Foudre")
         #expect(line.rarity == "C")
         #expect(line.quantity == 3)
@@ -92,7 +92,7 @@ struct ScanCorrectionViewModelTests {
         #expect(line.quantity == 1)
         #expect(line.language == .japanese)
         #expect(line.foil)
-        #expect(line.number == "161")
+        #expect(line.impression.number == "161")
     }
 
     @Test func addingFallsBackOnTheDefaultLanguageWhenNoneWasChosenBefore() {
@@ -109,7 +109,8 @@ struct ScanCorrectionViewModelTests {
         let storage = MemoryStorage()
         let scanner = scanner(storage: storage)
         scanner.addFromCatalog(
-            RecognisedCard(set: "MOM", number: "1", language: .french, rarity: "R", name: "X", frenchName: nil),
+            RecognisedCard(impression: ImpressionId(set: "MOM", number: "1"), language: .french, rarity: "R",
+                           name: "X", frenchName: nil),
             language: .french
         )
 
@@ -124,7 +125,8 @@ struct ScanCorrectionViewModelTests {
 
     @Test func aLanguageCorrectionMergesTwoLinesMadeIdentical() {
         let scanner = scanner()
-        let card = RecognisedCard(set: "MOM", number: "1", language: .french, rarity: "R", name: "X", frenchName: nil)
+        let card = RecognisedCard(impression: ImpressionId(set: "MOM", number: "1"), language: .french,
+                                  rarity: "R", name: "X", frenchName: nil)
         scanner.addFromCatalog(card, language: .french)
         scanner.addFromCatalog(card, language: .english)
 

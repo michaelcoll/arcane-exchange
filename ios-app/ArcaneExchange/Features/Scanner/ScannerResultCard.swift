@@ -43,14 +43,14 @@ struct ScannerResultCard: View {
 
     private func text(of card: RecognisedCard) -> some View {
         HStack(spacing: 12) {
-            SetSymbol(setCode: card.set, size: 22)
+            SetSymbol(setCode: card.impression.set, size: 22)
                 .foregroundStyle(RarityColor.tint(forRarityCode: card.rarity))
             VStack(alignment: .leading, spacing: 2) {
                 Text(card.displayName)
                     .font(.headline)
                     .lineLimit(1)
-                PrintedLine(number: card.number, set: card.set, foil: foil, language: card.language,
-                            style: .subheadline)
+                PrintedLine(number: card.impression.number, set: card.impression.set, foil: foil,
+                            language: card.language, style: .subheadline)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -66,9 +66,11 @@ struct ScannerResultCard: View {
 #Preview {
     VStack {
         ScannerResultCard(card: nil)
-        ScannerResultCard(card: RecognisedCard(set: "MOM", number: "123", language: .french, rarity: "R",
+        ScannerResultCard(card: RecognisedCard(impression: ImpressionId(set: "MOM", number: "123"),
+                                               language: .french, rarity: "R",
                                                name: "Elesh Norn", frenchName: "Elesh Norn, Mère des Machines"))
-        ScannerResultCard(card: RecognisedCard(set: "MOM", number: "123", language: .french, rarity: "R",
+        ScannerResultCard(card: RecognisedCard(impression: ImpressionId(set: "MOM", number: "123"),
+                                               language: .french, rarity: "R",
                                                name: "Elesh Norn", frenchName: "Elesh Norn, Mère des Machines"),
                           foil: true, unitCents: 5000)
     }

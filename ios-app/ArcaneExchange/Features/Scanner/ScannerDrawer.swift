@@ -209,11 +209,11 @@ private struct ScanBatchThumbnail: View {
     let line: ScanBatchLine
 
     var body: some View {
-        LazyImage(url: CardArtwork.url(forSet: line.set, number: line.number)) { state in
+        LazyImage(url: CardArtwork.url(forSet: line.impression.set, number: line.impression.number)) { state in
             if let image = state.image {
                 image.resizable().scaledToFill()
             } else {
-                SetSymbol(setCode: line.set, size: 22)
+                SetSymbol(setCode: line.impression.set, size: 22)
                     .foregroundStyle(RarityColor.tint(forRarityCode: line.rarity))
             }
         }
@@ -260,8 +260,8 @@ private struct ScanBatchRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 HStack(spacing: 6) {
-                    PrintedLine(number: line.number, set: line.set, foil: line.foil, language: line.language,
-                                style: .caption)
+                    PrintedLine(number: line.impression.number, set: line.impression.set, foil: line.foil,
+                                language: line.language, style: .caption)
                         .foregroundStyle(.secondary)
                     if isRejected {
                         Label("Hors catalogue", systemImage: "exclamationmark.triangle.fill")
@@ -301,11 +301,11 @@ private struct PreviewScanBatchStorage: ScanBatchStorage {
 /// Cards of the local catalog: the first two have an image in the dev environment (frontend on
 /// localhost:3000), the last one shows the set symbol.
 private let previewCards = [
-    RecognisedCard(set: "BLB", number: "155", language: .english, rarity: "R",
+    RecognisedCard(impression: ImpressionId(set: "BLB", number: "155"), language: .english, rarity: "R",
                    name: "Sunspine Lynx", frenchName: nil),
-    RecognisedCard(set: "BLB", number: "90", language: .english, rarity: "R",
+    RecognisedCard(impression: ImpressionId(set: "BLB", number: "90"), language: .english, rarity: "R",
                    name: "Darkstar Augur", frenchName: nil),
-    RecognisedCard(set: "BLB", number: "18", language: .english, rarity: "R",
+    RecognisedCard(impression: ImpressionId(set: "BLB", number: "18"), language: .english, rarity: "R",
                    name: "Jackdaw Savior", frenchName: nil)
 ]
 

@@ -1,25 +1,43 @@
 import Foundation
 
+/// The keys next to the `set` and `number` of an `ImpressionId`, in the saved batch: its types encode
+/// flat, with no `impression` level.
+private enum FlatCodingKeys: String, CodingKey {
+    case language, foil, quantity, rarity, name, frenchName, lineID, canUndo
+}
+
 /// One line of a scan batch: a card in a language and a finish, and how many copies of it were
 /// scanned. Carries the names the list shows, so it reads with no network and no catalog.
 package struct ScanBatchLine: Codable, Hashable, Identifiable, Sendable {
     /// What makes a line unique: the card, in a language and a finish.
     package struct Key: Codable, Hashable, Sendable {
-        package let set: String
-        package let number: String
+        package let impression: ImpressionId
         package let language: CardLanguage
         package let foil: Bool
 
-        package init(set: String, number: String, language: CardLanguage, foil: Bool) {
-            self.set = set
-            self.number = number
+        package init(impression: ImpressionId, language: CardLanguage, foil: Bool) {
+            self.impression = impression
             self.language = language
             self.foil = foil
         }
+
+        /// Flat keys: the shape of a saved batch.
+        package init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: FlatCodingKeys.self)
+            impression = try ImpressionId(from: decoder)
+            language = try container.decode(CardLanguage.self, forKey: .language)
+            foil = try container.decode(Bool.self, forKey: .foil)
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            try impression.encode(to: encoder)
+            var container = encoder.container(keyedBy: FlatCodingKeys.self)
+            try container.encode(language, forKey: .language)
+            try container.encode(foil, forKey: .foil)
+        }
     }
 
-    package let set: String
-    package let number: String
+    package let impression: ImpressionId
     package let language: CardLanguage
     package let foil: Bool
     package fileprivate(set) var quantity: Int
@@ -28,7 +46,7 @@ package struct ScanBatchLine: Codable, Hashable, Identifiable, Sendable {
     package let frenchName: String?
 
     package var id: Key {
-        Key(set: set, number: number, language: language, foil: foil)
+        Key(impression: impression, language: language, foil: foil)
     }
 
     package var displayName: String {
@@ -36,15 +54,40 @@ package struct ScanBatchLine: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// In an extension, so the type keeps its memberwise initializer.
+/// In extensions, so the type keeps its memberwise initializer.
+package extension ScanBatchLine {
+    /// Flat keys: the shape of a saved batch.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: FlatCodingKeys.self)
+        impression = try ImpressionId(from: decoder)
+        language = try container.decode(CardLanguage.self, forKey: .language)
+        foil = try container.decode(Bool.self, forKey: .foil)
+        quantity = try container.decode(Int.self, forKey: .quantity)
+        rarity = try container.decode(String.self, forKey: .rarity)
+        name = try container.decode(String.self, forKey: .name)
+        frenchName = try container.decodeIfPresent(String.self, forKey: .frenchName)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        try impression.encode(to: encoder)
+        var container = encoder.container(keyedBy: FlatCodingKeys.self)
+        try container.encode(language, forKey: .language)
+        try container.encode(foil, forKey: .foil)
+        try container.encode(quantity, forKey: .quantity)
+        try container.encode(rarity, forKey: .rarity)
+        try container.encode(name, forKey: .name)
+        try container.encodeIfPresent(frenchName, forKey: .frenchName)
+    }
+}
+
 private extension ScanBatchLine {
     init(card: RecognisedCard, language: CardLanguage, foil: Bool, quantity: Int) {
-        self.init(set: card.set, number: card.number, language: language, foil: foil, quantity: quantity,
+        self.init(impression: card.impression, language: language, foil: foil, quantity: quantity,
                   rarity: card.rarity, name: card.name, frenchName: card.frenchName)
     }
 
     func with(language: CardLanguage? = nil, foil: Bool? = nil) -> ScanBatchLine {
-        ScanBatchLine(set: set, number: number, language: language ?? self.language, foil: foil ?? self.foil,
+        ScanBatchLine(impression: impression, language: language ?? self.language, foil: foil ?? self.foil,
                       quantity: quantity, rarity: rarity, name: name, frenchName: frenchName)
     }
 }
@@ -65,15 +108,37 @@ package struct ScanBatch: Codable, Equatable, Sendable {
     private var lastCameraAdd: CameraAdd?
 
     private struct CameraAdd: Codable, Equatable, Sendable {
-        let set: String
-        let number: String
+        let impression: ImpressionId
         let language: CardLanguage
         let lineID: ScanBatchLine.Key
         /// False once a line was corrected by hand: the copy is no longer "the one just added".
         var canUndo = true
 
+        init(impression: ImpressionId, language: CardLanguage, lineID: ScanBatchLine.Key) {
+            self.impression = impression
+            self.language = language
+            self.lineID = lineID
+        }
+
+        /// Flat keys: the shape of a saved batch.
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: FlatCodingKeys.self)
+            impression = try ImpressionId(from: decoder)
+            language = try container.decode(CardLanguage.self, forKey: .language)
+            lineID = try container.decode(ScanBatchLine.Key.self, forKey: .lineID)
+            canUndo = try container.decode(Bool.self, forKey: .canUndo)
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            try impression.encode(to: encoder)
+            var container = encoder.container(keyedBy: FlatCodingKeys.self)
+            try container.encode(language, forKey: .language)
+            try container.encode(lineID, forKey: .lineID)
+            try container.encode(canUndo, forKey: .canUndo)
+        }
+
         func isSameCard(as card: RecognisedCard) -> Bool {
-            set == card.set && number == card.number && language == card.language
+            impression == card.impression && language == card.language
         }
     }
 
@@ -94,7 +159,7 @@ package struct ScanBatch: Codable, Equatable, Sendable {
         guard lastCameraAdd?.isSameCard(as: card) != true,
               let line = addOneCopy(of: card, language: card.language, foil: foil)
         else { return false }
-        lastCameraAdd = CameraAdd(set: card.set, number: card.number, language: card.language, lineID: line.id)
+        lastCameraAdd = CameraAdd(impression: card.impression, language: card.language, lineID: line.id)
         return true
     }
 

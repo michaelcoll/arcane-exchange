@@ -2,8 +2,7 @@ import Foundation
 
 /// A card recognised from its printed line: what the scanner shows, and what a scan batch will keep.
 package struct RecognisedCard: Hashable, Sendable {
-    package let set: String
-    package let number: String
+    package let impression: ImpressionId
     /// The language read on the card, not the catalog's.
     package let language: CardLanguage
     package let rarity: String
@@ -11,15 +10,13 @@ package struct RecognisedCard: Hashable, Sendable {
     package let frenchName: String?
 
     package init(
-        set: String,
-        number: String,
+        impression: ImpressionId,
         language: CardLanguage,
         rarity: String,
         name: String,
         frenchName: String?
     ) {
-        self.set = set
-        self.number = number
+        self.impression = impression
         self.language = language
         self.rarity = rarity
         self.name = name
@@ -30,15 +27,10 @@ package struct RecognisedCard: Hashable, Sendable {
         language.displayName(name: name, frenchName: frenchName)
     }
 
-    /// The card a price is asked for.
-    package var key: CardKey {
-        CardKey(set: set, number: number)
-    }
-
     /// What VoiceOver reads: the name, the references, the finish and the price of one copy when known.
     package func accessibilityLabel(foil: Bool, unitCents: Int?) -> String {
         let price = unitCents.map { ", \(Price.euros(cents: $0))" } ?? ""
-        return "\(displayName), \(set) numéro \(number)\(foil ? ", foil" : "")\(price)"
+        return "\(displayName), \(impression.set) numéro \(impression.number)\(foil ? ", foil" : "")\(price)"
     }
 }
 
@@ -53,10 +45,10 @@ package struct RecognisedCard: Hashable, Sendable {
 package enum CardRecogniser {
     package static func recognise(lines: [String], in index: ScanIndex) -> RecognisedCard? {
         guard let reading = PrintedLineReader.read(lines: lines),
-              let entry = index.entry(set: reading.set, number: reading.number),
+              let entry = index.entry(for: ImpressionId(set: reading.set, number: reading.number)),
               let printed = reading.rarity, indexRarity(entry.rarity, isPrintedAs: printed)
         else { return nil }
-        return RecognisedCard(set: entry.setCode, number: entry.collectorNumber, language: reading.language,
+        return RecognisedCard(impression: entry.impression, language: reading.language,
                               rarity: entry.rarity, name: entry.name, frenchName: entry.frenchName)
     }
 

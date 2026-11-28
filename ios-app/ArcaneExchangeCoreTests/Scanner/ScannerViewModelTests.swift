@@ -34,8 +34,7 @@ struct ScannerViewModelTests {
         scanner.frame(lines: lines, at: 0.2)
 
         #expect(scanner.lastRecognised?.displayName == "Elesh Norn, Mère des Machines")
-        #expect(scanner.lastRecognised?.set == "MOM")
-        #expect(scanner.lastRecognised?.number == "123")
+        #expect(scanner.lastRecognised?.impression == ImpressionId(set: "MOM", number: "123"))
         #expect(scanner.recognitionCount == 1)
     }
 
@@ -97,7 +96,7 @@ struct ScannerViewModelTests {
 
         show(lines, to: scanner, from: 0)
 
-        #expect(scanner.batch.lines.map(\.number) == ["123"])
+        #expect(scanner.batch.lines.map(\.impression.number) == ["123"])
         #expect(scanner.batch.lines[0].language == .french)
         #expect(scanner.recognitionCount == 1)
     }
@@ -159,7 +158,7 @@ struct ScannerViewModelTests {
     @Test func offersToUndoTheCardJustAdded() async {
         let scanner = ScannerViewModel(index: await index(loaded: true), storage: MemoryStorage())
         show(lines, to: scanner, from: 0)
-        #expect(scanner.undoOffer?.number == "123")
+        #expect(scanner.undoOffer?.impression.number == "123")
 
         scanner.undoLastAdd()
 
@@ -254,7 +253,7 @@ struct ScannerViewModelTests {
         scan(otherLines, to: scanner, from: 25)
         scan(lines, to: scanner, from: 30)
         await scanner.refreshPrices()
-        #expect(scanner.batch.lines.first { $0.number == "123" && !$0.foil }?.quantity == 3)
+        #expect(scanner.batch.lines.first { $0.impression.number == "123" && !$0.foil }?.quantity == 3)
         #expect(scanner.lastRecognisedUnitCents == 1000)
     }
 
@@ -299,7 +298,8 @@ struct DeviceScanBatchStorageTests {
 
         var batch = ScanBatch()
         batch.addFromCamera(
-            RecognisedCard(set: "MOM", number: "1", language: .french, rarity: "C", name: "A", frenchName: nil),
+            RecognisedCard(impression: ImpressionId(set: "MOM", number: "1"), language: .french, rarity: "C",
+                           name: "A", frenchName: nil),
             foil: true
         )
         storage.save(batch)

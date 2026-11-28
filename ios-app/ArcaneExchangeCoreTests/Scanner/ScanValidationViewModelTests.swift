@@ -13,17 +13,18 @@ struct ScanValidationViewModelTests {
     }
 
     private func card(_ number: String, set: String = "MOM", language: CardLanguage = .french) -> RecognisedCard {
-        RecognisedCard(set: set, number: number, language: language, rarity: "C", name: "Card \(number)",
+        RecognisedCard(impression: ImpressionId(set: set, number: number), language: language, rarity: "C", name: "Card \(number)",
                        frenchName: nil)
     }
 
-    private let foilTwo = ScanBatchLine.Key(set: "MOM", number: "2", language: .french, foil: true)
+    private let foilTwo = ScanBatchLine.Key(impression: ImpressionId(set: "MOM", number: "2"), language: .french,
+                                            foil: true)
 
     /// A scanner holding a batch of `MOM-1` (2 copies, normal) and `MOM-2` (1 foil copy).
     private func scanner() -> ScannerViewModel {
         var batch = ScanBatch()
         batch.addFromCamera(card("1"), foil: false)
-        batch.setQuantity(2, ofLine: .init(set: "MOM", number: "1", language: .french, foil: false))
+        batch.setQuantity(2, ofLine: .init(impression: ImpressionId(set: "MOM", number: "1"), language: .french, foil: false))
         batch.addFromCamera(card("2"), foil: true)
         let storage = MemoryStorage()
         storage.stored = batch

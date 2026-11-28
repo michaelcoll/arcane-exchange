@@ -24,7 +24,7 @@ struct ScanIndexModelTests {
 
     private func recognises(_ model: ScanIndexModel, set: String = "MOM", number: String = "123") -> Bool {
         guard let index = model.index else { return false }
-        return index.entry(set: set, number: number) != nil
+        return index.entry(for: ImpressionId(set: set, number: number)) != nil
     }
 
     @Test func aFreshIndexIsKeptOnDiskWithItsETag() async {
