@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The form that records a sealed product, or edits a purchase: type, set among the known sets,
 /// optional name, price in euros and day of the purchase (today for a new one). A single card
-/// purchase only has its amount and its day.
+/// purchase, or one linked to a Product reference, only has its amount and its day.
 struct PurchaseFormView: View {
     @State private var model: PurchaseFormViewModel
     private let onSaved: () -> Void
@@ -19,10 +19,10 @@ struct PurchaseFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if !model.isSingleCard {
+                if model.editsProduct {
                     Section {
                         NavigationLink {
-                            SealedProductSetPicker(model: model)
+                            SealedProductSetPicker(choice: model.choice)
                         } label: {
                             LabeledContent("Set", value: model.selectedSet?.name ?? "Choisir")
                         }
@@ -87,20 +87,12 @@ struct PurchaseFormView: View {
                 }
             }
         } else {
-            ForEach(model.referenceGroups) { group in
-                Section(PurchaseCopy.label(for: group.type)) {
-                    ForEach(group.references, id: \.id) { reference in
-                        CheckRow(
-                            title: reference.name,
-                            isSelected: model.selectedReference?.id == reference.id,
-                            accessory: {
-                                SealedProductPictogramView(type: reference.product_type, setCode: model.setCode ?? "")
-                            },
-                            action: { model.selectedReference = reference }
-                        )
-                    }
-                }
-            }
+            ProductReferenceSections(
+                groups: model.referenceGroups,
+                setCode: model.setCode ?? "",
+                selectedID: model.selectedReference?.id,
+                onSelect: { model.selectedReference = $0 }
+            )
             Section {
                 Button("Mon produit n'est pas dans la liste") { model.enterManually() }
             }
@@ -117,26 +109,53 @@ struct PurchaseFormView: View {
     }
 }
 
-private struct SealedProductSetPicker: View {
-    let model: PurchaseFormViewModel
+/// The Product references of a set, one section per type: the picker of the form, and of the
+/// detail of a purchase.
+struct ProductReferenceSections: View {
+    let groups: [ProductReferenceGroup]
+    let setCode: String
+    let selectedID: String?
+    let onSelect: (ProductReference) -> Void
+
+    var body: some View {
+        ForEach(groups) { group in
+            Section(PurchaseCopy.label(for: group.type)) {
+                ForEach(group.references, id: \.id) { reference in
+                    CheckRow(
+                        title: reference.name,
+                        isSelected: selectedID == reference.id,
+                        accessory: {
+                            SealedProductPictogramView(type: reference.product_type, setCode: setCode)
+                        },
+                        action: { onSelect(reference) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// The sets to pick from, searchable: the picker of the form, and of the detail of a purchase.
+struct SealedProductSetPicker: View {
+    let choice: ProductReferenceChoice
 
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
     var body: some View {
-        List(SetSearch.filter(model.sets, matching: query), id: \.code) { set in
+        List(SetSearch.filter(choice.sets, matching: query), id: \.code) { set in
             CheckRow(
                 title: set.name,
-                isSelected: model.setCode == set.code,
+                isSelected: choice.setCode == set.code,
                 accessory: { SetSymbol(setCode: set.code).foregroundStyle(.secondary) },
                 action: {
-                    model.setCode = set.code
+                    choice.setCode = set.code
                     dismiss()
                 }
             )
         }
         .overlay {
-            if let error = model.loadError {
+            if let error = choice.setsError {
                 ContentUnavailableView(
                     "Sets indisponibles",
                     systemImage: "exclamationmark.triangle",

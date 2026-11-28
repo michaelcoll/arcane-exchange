@@ -15,11 +15,18 @@ export type UpdatePurchaseRequest = {
   purchased_on?: string;
   product_type?: SealedProductType;
   /**
-   * Code of a known set.
+   * Code of a known set. Refused on a purchase linked to a product reference.
    */
   set_code?: string;
   /**
-   * An empty name clears the stored one.
+   * An empty name clears the stored one. Refused on a purchase linked to a product reference.
    */
   name?: string;
+  /**
+   * Links the purchase to this product reference, or switches it to another one: the reference's
+   * type, set and name replace the purchase's. Not combinable with `product_type`, `set_code`
+   * or `name`. Unknown or removed: `product_reference_not_found` (404). An explicit `null`
+   * would remove the reference, which is refused (`invalid_request`, 400).
+   */
+  product_reference_id?: string;
 };

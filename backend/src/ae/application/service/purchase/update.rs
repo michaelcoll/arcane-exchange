@@ -1,5 +1,5 @@
 use crate::application::error::AppError;
-use crate::application::repository::PurchaseRepository;
+use crate::application::repository::{ProductReferenceRepository, PurchaseRepository};
 use crate::application::use_case::UpdatePurchaseUseCase;
 use crate::domain::error::FunctionalError;
 use crate::domain::purchase::{
@@ -12,11 +12,18 @@ use std::sync::Arc;
 
 pub struct UpdatePurchaseService {
     repository: Arc<dyn PurchaseRepository>,
+    product_references: Arc<dyn ProductReferenceRepository>,
 }
 
 impl UpdatePurchaseService {
-    pub fn new(repository: Arc<dyn PurchaseRepository>) -> Self {
-        Self { repository }
+    pub fn new(
+        repository: Arc<dyn PurchaseRepository>,
+        product_references: Arc<dyn ProductReferenceRepository>,
+    ) -> Self {
+        Self {
+            repository,
+            product_references,
+        }
     }
 }
 
@@ -28,19 +35,39 @@ impl UpdatePurchaseUseCase for UpdatePurchaseService {
         id: PurchaseId,
         edit: PurchaseEditRequest,
     ) -> Result<Purchase, AppError> {
-        let sealed_product_only =
+        let typed_in =
             edit.product_type.is_some() || edit.set_code.is_some() || edit.name.is_some();
-        if sealed_product_only {
+        if edit.product_reference_id.is_some() && typed_in {
+            return Err(FunctionalError::InvalidRequest(
+                "a product reference replaces the type, set and name, which cannot be given with it"
+                    .to_string(),
+            )
+            .into());
+        }
+        if typed_in || edit.product_reference_id.is_some() {
             let purchase = self.repository.find(&user_id, id).await?;
-            if matches!(purchase.kind, PurchaseKind::SingleCard { .. }) {
-                return Err(FunctionalError::InvalidRequest(
-                    "a single card purchase has no type, set or name".to_string(),
-                )
-                .into());
+            match purchase.kind {
+                PurchaseKind::SingleCard { .. } => {
+                    return Err(FunctionalError::InvalidRequest(
+                        "a single card purchase has no type, set or name".to_string(),
+                    )
+                    .into());
+                }
+                PurchaseKind::SealedProduct {
+                    product_reference_id: Some(_),
+                    ..
+                } if typed_in => {
+                    return Err(FunctionalError::InvalidRequest(
+                        "the type, set and name of a linked purchase come from its product reference: change the product reference instead"
+                            .to_string(),
+                    )
+                    .into());
+                }
+                PurchaseKind::SealedProduct { .. } => {}
             }
         }
 
-        let changes = PurchaseChanges {
+        let mut changes = PurchaseChanges {
             amount: edit.amount_cents.map(PurchaseAmount::try_new).transpose()?,
             purchased_on: edit.purchased_on,
             product_type: edit.product_type,
@@ -48,7 +75,16 @@ impl UpdatePurchaseUseCase for UpdatePurchaseService {
             name: edit
                 .name
                 .map(|name| normalize_sealed_product_name(Some(&name))),
+            product_reference_id: None,
         };
+        if let Some(reference_id) = edit.product_reference_id {
+            let reference = self
+                .product_references
+                .find(reference_id)
+                .await?
+                .ok_or(FunctionalError::ProductReferenceNotFound)?;
+            changes.link_to(reference);
+        }
 
         self.repository.update(&user_id, id, changes).await
     }
@@ -57,12 +93,204 @@ impl UpdatePurchaseUseCase for UpdatePurchaseService {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::repository::MockPurchaseRepository;
+    use crate::application::repository::{MockProductReferenceRepository, MockPurchaseRepository};
     use crate::application::service::purchase::test_fixtures::{
         booster, day, purchase_id, single_card,
     };
+    use crate::domain::product_reference::ProductReference;
     use crate::domain::purchase::SealedProductType;
     use crate::domain::set_name::SetCode;
+    use uuid::Uuid;
+
+    fn service(purchases: MockPurchaseRepository) -> UpdatePurchaseService {
+        UpdatePurchaseService::new(
+            Arc::new(purchases),
+            Arc::new(MockProductReferenceRepository::new()),
+        )
+    }
+
+    fn service_with_reference(
+        purchases: MockPurchaseRepository,
+        reference: Option<ProductReference>,
+    ) -> UpdatePurchaseService {
+        let mut references = MockProductReferenceRepository::new();
+        references.expect_find().returning(move |_| {
+            let reference = reference.clone();
+            Box::pin(async move { Ok(reference) })
+        });
+        UpdatePurchaseService::new(Arc::new(purchases), Arc::new(references))
+    }
+
+    fn reference(id: Uuid) -> ProductReference {
+        ProductReference {
+            id,
+            set_code: SetCode::new("DSK"),
+            product_type: SealedProductType::Bundle,
+            name: "Duskmourn Bundle".to_string(),
+            tcgplayer_product_id: None,
+            cardmarket_product_id: None,
+        }
+    }
+
+    fn linked_booster() -> Purchase {
+        let mut purchase = booster(None);
+        if let PurchaseKind::SealedProduct {
+            product_reference_id,
+            ..
+        } = &mut purchase.kind
+        {
+            *product_reference_id = Some(Uuid::from_u128(7));
+        }
+        purchase
+    }
+
+    fn link_to(id: Uuid) -> PurchaseEditRequest {
+        PurchaseEditRequest {
+            product_reference_id: Some(id),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn update_purchase_replaces_type_set_and_name_by_the_reference_ones() {
+        let id = Uuid::new_v4();
+        let mut purchases = MockPurchaseRepository::new();
+        purchases
+            .expect_find()
+            .returning(|_, _| Box::pin(async { Ok(booster(None)) }));
+        purchases
+            .expect_update()
+            .withf(move |_, _, changes| {
+                *changes
+                    == PurchaseChanges {
+                        product_type: Some(SealedProductType::Bundle),
+                        set_code: Some(SetCode::new("DSK")),
+                        name: Some(Some("Duskmourn Bundle".to_string())),
+                        product_reference_id: Some(id),
+                        ..Default::default()
+                    }
+            })
+            .times(1)
+            .returning(|_, _, _| Box::pin(async { Ok(booster(None)) }));
+
+        service_with_reference(purchases, Some(reference(id)))
+            .update_purchase(UserId::new("user_1"), purchase_id(), link_to(id))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn update_purchase_refuses_an_unknown_or_removed_reference() {
+        let mut purchases = MockPurchaseRepository::new();
+        purchases
+            .expect_find()
+            .returning(|_, _| Box::pin(async { Ok(booster(None)) }));
+        purchases.expect_update().never();
+
+        let error = service_with_reference(purchases, None)
+            .update_purchase(
+                UserId::new("user_1"),
+                purchase_id(),
+                link_to(Uuid::new_v4()),
+            )
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.code(), "product_reference_not_found");
+    }
+
+    #[tokio::test]
+    async fn update_purchase_refuses_a_reference_on_a_single_card() {
+        let id = Uuid::new_v4();
+        let mut purchases = MockPurchaseRepository::new();
+        purchases
+            .expect_find()
+            .returning(|_, _| Box::pin(async { Ok(single_card()) }));
+        purchases.expect_update().never();
+
+        let error = service_with_reference(purchases, Some(reference(id)))
+            .update_purchase(UserId::new("user_1"), purchase_id(), link_to(id))
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.code(), "invalid_request");
+    }
+
+    #[tokio::test]
+    async fn update_purchase_refuses_a_reference_given_with_a_typed_in_type_set_or_name() {
+        let id = Uuid::new_v4();
+        let mut purchases = MockPurchaseRepository::new();
+        purchases.expect_update().never();
+
+        let error = service_with_reference(purchases, Some(reference(id)))
+            .update_purchase(
+                UserId::new("user_1"),
+                purchase_id(),
+                PurchaseEditRequest {
+                    name: Some("x".to_string()),
+                    ..link_to(id)
+                },
+            )
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.code(), "invalid_request");
+    }
+
+    #[tokio::test]
+    async fn update_purchase_refuses_a_type_a_set_or_a_name_on_a_linked_purchase() {
+        let edits = [
+            PurchaseEditRequest {
+                product_type: Some(SealedProductType::Display),
+                ..Default::default()
+            },
+            PurchaseEditRequest {
+                set_code: Some(SetCode::new("DSK")),
+                ..Default::default()
+            },
+            PurchaseEditRequest {
+                name: Some("x".to_string()),
+                ..Default::default()
+            },
+        ];
+        for edit in edits {
+            let mut mock_repository = MockPurchaseRepository::new();
+            mock_repository
+                .expect_find()
+                .returning(|_, _| Box::pin(async { Ok(linked_booster()) }));
+            mock_repository.expect_update().never();
+
+            let error = service(mock_repository)
+                .update_purchase(UserId::new("user_1"), purchase_id(), edit)
+                .await
+                .unwrap_err();
+
+            assert_eq!(error.code(), "invalid_request");
+        }
+    }
+
+    #[tokio::test]
+    async fn update_purchase_changes_the_amount_and_the_date_of_a_linked_purchase() {
+        let mut mock_repository = MockPurchaseRepository::new();
+        mock_repository
+            .expect_update()
+            .withf(|_, _, changes| changes.amount == Some(PurchaseAmount::try_new(650).unwrap()))
+            .times(1)
+            .returning(|_, _, _| Box::pin(async { Ok(linked_booster()) }));
+
+        service(mock_repository)
+            .update_purchase(
+                UserId::new("user_1"),
+                purchase_id(),
+                PurchaseEditRequest {
+                    amount_cents: Some(650),
+                    purchased_on: Some(day()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+    }
 
     #[tokio::test]
     async fn update_purchase_replaces_only_what_is_given() {
@@ -82,7 +310,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| Box::pin(async { Ok(booster(None)) }));
 
-        let service = UpdatePurchaseService::new(Arc::new(mock_repository));
+        let service = service(mock_repository);
         service
             .update_purchase(
                 UserId::new("user_1"),
@@ -110,7 +338,7 @@ mod tests {
                 .times(1)
                 .returning(|_, _, _| Box::pin(async { Ok(booster(None)) }));
 
-            let service = UpdatePurchaseService::new(Arc::new(mock_repository));
+            let service = service(mock_repository);
             service
                 .update_purchase(
                     UserId::new("user_1"),
@@ -137,7 +365,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| Box::pin(async { Ok(booster(Some("Deck Rouge"))) }));
 
-        let service = UpdatePurchaseService::new(Arc::new(mock_repository));
+        let service = service(mock_repository);
         service
             .update_purchase(
                 UserId::new("user_1"),
@@ -160,7 +388,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| Box::pin(async { Ok(booster(None)) }));
 
-        let service = UpdatePurchaseService::new(Arc::new(mock_repository));
+        let service = service(mock_repository);
         service
             .update_purchase(
                 UserId::new("user_1"),
@@ -193,7 +421,7 @@ mod tests {
                 .expect_find()
                 .returning(|_, _| Box::pin(async { Ok(single_card()) }));
             mock_repository.expect_update().never();
-            let service = UpdatePurchaseService::new(Arc::new(mock_repository));
+            let service = service(mock_repository);
 
             let error = service
                 .update_purchase(UserId::new("user_1"), purchase_id(), edit)
@@ -215,7 +443,7 @@ mod tests {
             })
             .times(1)
             .returning(|_, _, _| Box::pin(async { Ok(single_card()) }));
-        let service = UpdatePurchaseService::new(Arc::new(mock_repository));
+        let service = service(mock_repository);
 
         service
             .update_purchase(
@@ -233,7 +461,7 @@ mod tests {
 
     #[tokio::test]
     async fn update_purchase_refuses_a_non_positive_amount_without_touching_the_repository() {
-        let service = UpdatePurchaseService::new(Arc::new(MockPurchaseRepository::new()));
+        let service = service(MockPurchaseRepository::new());
 
         let result = service
             .update_purchase(
@@ -260,7 +488,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| Box::pin(async { Err(FunctionalError::PurchaseNotFound.into()) }));
 
-        let service = UpdatePurchaseService::new(Arc::new(mock_repository));
+        let service = service(mock_repository);
         let result = service
             .update_purchase(
                 UserId::new("user_1"),

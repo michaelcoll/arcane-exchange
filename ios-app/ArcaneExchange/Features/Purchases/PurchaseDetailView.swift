@@ -6,9 +6,12 @@ import SwiftUI
 /// prices, and its profitability against its price.
 struct PurchaseDetailView: View {
     @State private var model: PurchaseDetailViewModel
+    @State private var isPickingReference = false
+    private let onLinked: () -> Void
 
-    init(purchase: Purchase, api: any APIProtocol) {
+    init(purchase: Purchase, api: any APIProtocol, onLinked: @escaping () -> Void = {}) {
         _model = State(initialValue: PurchaseDetailViewModel(purchase: purchase, api: api))
+        self.onLinked = onLinked
     }
 
     var body: some View {
@@ -31,6 +34,14 @@ struct PurchaseDetailView: View {
             } footer: {
                 if let withoutTrend = model.withoutTrendLabel {
                     Text(withoutTrend)
+                }
+            }
+            if let action = model.linkActionLabel {
+                Section {
+                    Button(action) {
+                        model.startLinking()
+                        isPickingReference = true
+                    }
                 }
             }
             if let detail = model.detail {
@@ -62,7 +73,65 @@ struct PurchaseDetailView: View {
         .navigationTitle(PurchaseCopy.title(of: model.purchase))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+        .sheet(isPresented: $isPickingReference) { referencePicker }
         .refreshableToCompletion { await model.load() }
+    }
+
+    private var referencePicker: some View {
+        NavigationStack {
+            List {
+                Section {
+                    NavigationLink {
+                        SealedProductSetPicker(choice: model.choice)
+                    } label: {
+                        LabeledContent("Set", value: pickedSetName)
+                    }
+                }
+                if let error = model.pickerError {
+                    Section {
+                        Text(error).foregroundStyle(Palette.down)
+                    }
+                }
+                if !model.choice.referencesLoaded {
+                    Section {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                } else {
+                    ProductReferenceSections(
+                        groups: model.choice.referenceGroups,
+                        setCode: model.choice.setCode ?? "",
+                        selectedID: model.choice.selectedReference?.id,
+                        onSelect: { model.choice.selectedReference = $0 }
+                    )
+                }
+            }
+            .navigationTitle(model.linkActionLabel ?? "")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Annuler") { isPickingReference = false }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Enregistrer") {
+                        Task {
+                            if await model.linkSelectedReference() {
+                                isPickingReference = false
+                                onLinked()
+                            }
+                        }
+                    }
+                    .disabled(model.choice.selectedReference == nil || model.isLinking)
+                }
+            }
+            .task { await model.choice.loadSets() }
+            .task(id: model.choice.setCode) { await model.choice.loadReferences() }
+        }
+        .presentationDetents([.large])
+    }
+
+    private var pickedSetName: String {
+        model.choice.sets.first { $0.code == model.choice.setCode }?.name
+            ?? model.purchase.set?.name ?? "Choisir"
     }
 
     private func row(_ line: PurchaseContentLine) -> some View {

@@ -132,4 +132,163 @@ struct PurchaseDetailViewModelTests {
         #expect(model.loadError == nil)
         #expect(model.hasLoaded)
     }
+
+    // MARK: Linking to a product reference
+
+    private func linkedPurchase(_ id: String, reference: String?) -> Purchase {
+        var linked = purchase(id)
+        linked.product_reference_id = reference
+        return linked
+    }
+
+    private func apiWithReferences() -> FakeAPI {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in
+            .ok(.init(body: .json([
+                .init(id: "r-collector", name: "Collector Booster", product_type: .BOOSTER),
+                .init(id: "r-play", name: "Play Booster", product_type: .BOOSTER),
+                .init(id: "r-bundle", name: "Bundle", product_type: .BUNDLE),
+            ])))
+        }
+        api.onGetPurchase = { _ in detail() }
+        return api
+    }
+
+    @Test func offersToLinkAPurchaseWithoutReferenceAndToChangeALinkedOne() {
+        let unlinked = PurchaseDetailViewModel(purchase: purchase("p-1"), api: FakeAPI())
+        let linked = PurchaseDetailViewModel(purchase: linkedPurchase("p-1", reference: "r-play"), api: FakeAPI())
+        let singleCard = PurchaseDetailViewModel(purchase: singleCardPurchase("p-2"), api: FakeAPI())
+
+        #expect(unlinked.linkActionLabel == "Relier à un produit")
+        #expect(linked.linkActionLabel == "Changer de produit")
+        #expect(singleCard.linkActionLabel == nil)
+    }
+
+    @Test func listsTheReferencesOfThePurchaseSetByType() async {
+        let api = apiWithReferences()
+        nonisolated(unsafe) var askedSet: String?
+        let base = api.onListProductReferences
+        api.onListProductReferences = { input in
+            askedSet = input.path.set_code
+            return try await base(input)
+        }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+
+        model.startLinking()
+
+        await model.choice.loadReferences()
+
+        #expect(askedSet == "FDN")
+        #expect(model.choice.referenceGroups.map(\.type) == [.BOOSTER, .BUNDLE])
+        #expect(model.choice.referenceGroups.first?.references.map(\.name) == ["Collector Booster", "Play Booster"])
+    }
+
+    @Test func theSetOfThePickerCanChangeBeforeThePurchaseIsLinked() async {
+        let api = apiWithReferences()
+        nonisolated(unsafe) var askedSets: [String] = []
+        let base = api.onListProductReferences
+        api.onListProductReferences = { input in
+            askedSets.append(input.path.set_code)
+            return try await base(input)
+        }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+        model.startLinking()
+        await model.choice.loadReferences()
+        model.choice.selectedReference = model.choice.references.first
+
+        model.choice.setCode = "ECL"
+        await model.choice.loadReferences()
+
+        #expect(askedSets == ["FDN", "ECL"])
+        #expect(model.choice.selectedReference == nil)
+    }
+
+    @Test func aFailedReferencesLoadShowsTheTranslatedMessage() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in throw APIError(code: "internal", status: 500) }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+        model.startLinking()
+
+        await model.choice.loadReferences()
+
+        #expect(model.pickerError == "Erreur technique, réessaie plus tard.")
+    }
+
+    @Test func aCancelledReferencesLoadShowsNoMessage() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in throw CancellationError() }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+        model.startLinking()
+
+        await model.choice.loadReferences()
+
+        #expect(model.pickerError == nil)
+        #expect(!model.choice.referencesLoaded)
+    }
+
+    @Test func linksThePurchaseToTheChosenReferenceAndReloadsItsContent() async {
+        let api = apiWithReferences()
+        nonisolated(unsafe) var sentID: String?
+        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
+        api.onUpdatePurchase = { input in
+            sentID = input.path.id
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(linkedPurchase("p-1", reference: "r-play"))))
+        }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+        model.startLinking()
+        await model.choice.loadReferences()
+        model.choice.selectedReference = model.choice.references.first { $0.id == "r-play" }
+
+        let linked = await model.linkSelectedReference()
+
+        #expect(linked)
+        #expect(sentID == "p-1")
+        #expect(sent?.product_reference_id == "r-play")
+        #expect(sent?.amount_cents == nil)
+        #expect(sent?.name == nil)
+        #expect(model.purchase.product_reference_id == "r-play")
+        #expect(model.linkActionLabel == "Changer de produit")
+        #expect(model.hasLoaded)
+        #expect(model.linkError == nil)
+    }
+
+    @Test func changesTheReferenceOfALinkedPurchase() async {
+        let api = apiWithReferences()
+        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
+        api.onUpdatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(linkedPurchase("p-1", reference: "r-collector"))))
+        }
+        let model = PurchaseDetailViewModel(purchase: linkedPurchase("p-1", reference: "r-play"), api: api)
+        model.startLinking()
+        await model.choice.loadReferences()
+        model.choice.selectedReference = model.choice.references.first { $0.id == "r-collector" }
+
+        #expect(await model.linkSelectedReference())
+
+        #expect(sent?.product_reference_id == "r-collector")
+        #expect(model.purchase.product_reference_id == "r-collector")
+    }
+
+    @Test func linkingNeedsAChosenReference() async {
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: apiWithReferences())
+
+        #expect(!(await model.linkSelectedReference()))
+    }
+
+    @Test func aRefusedLinkShowsTheTranslatedMessageAndKeepsThePurchase() async {
+        let api = apiWithReferences()
+        api.onUpdatePurchase = { _ in throw APIError(code: "product_reference_not_found", status: 404) }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+        model.startLinking()
+        await model.choice.loadReferences()
+        model.choice.selectedReference = model.choice.references.first
+
+        let linked = await model.linkSelectedReference()
+
+        #expect(!linked)
+        #expect(model.linkError != nil)
+        #expect(model.purchase.product_reference_id == nil)
+    }
 }

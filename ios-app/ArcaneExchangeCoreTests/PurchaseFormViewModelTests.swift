@@ -193,18 +193,6 @@ struct PurchaseFormViewModelTests {
         #expect(model.isManualEntry)
     }
 
-    @Test func aCancelledReferencesLoadIsNotTakenForASetWithoutReference() async {
-        let api = FakeAPI()
-        api.onListProductReferences = { _ in throw CancellationError() }
-        let model = PurchaseFormViewModel(api: api)
-        model.setCode = "FDN"
-
-        await model.loadReferences()
-
-        #expect(!model.referencesLoaded)
-        #expect(!model.isManualEntry)
-    }
-
     @Test func changingTheSetForgetsTheChosenReference() async {
         let api = FakeAPI()
         api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
@@ -369,6 +357,44 @@ struct PurchaseFormViewModelTests {
 
         #expect(saved)
         #expect(sent == .init(amount_cents: 650, purchased_on: "2026-11-13"))
+    }
+
+    @Test func editingALinkedPurchaseNeedsOnlyAPriceAndSendsOnlyThePriceAndTheDay() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
+        api.onUpdatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(purchase("1"))))
+        }
+        var linked = purchase("1", name: "Foundations Play Booster", cents: 499)
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+
+        #expect(model.isLinked)
+        #expect(!model.editsProduct)
+        #expect(model.canSubmit)
+        model.priceText = "6,50"
+        let saved = await model.submit()
+
+        #expect(saved)
+        #expect(sent == .init(amount_cents: 650, purchased_on: "2026-11-13"))
+    }
+
+    @Test func aPurchaseWithoutReferenceEditsItsProduct() {
+        #expect(PurchaseFormViewModel(api: FakeAPI(), editing: purchase("1")).editsProduct)
+        #expect(PurchaseFormViewModel(api: FakeAPI()).editsProduct)
+    }
+
+    @Test func aCancelledReferencesLoadIsNotTakenForASetWithoutReference() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in throw CancellationError() }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+
+        await model.loadReferences()
+
+        #expect(!model.referencesLoaded)
+        #expect(!model.isManualEntry)
     }
 
     @Test func aSealedProductIsNotASingleCard() {

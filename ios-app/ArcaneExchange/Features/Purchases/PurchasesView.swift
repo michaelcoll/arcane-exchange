@@ -116,7 +116,9 @@ struct PurchasesView: View {
         case .content:
             List(model.paginator.items, id: \.id) { purchase in
                 NavigationLink {
-                    PurchaseDetailView(purchase: purchase, api: api)
+                    PurchaseDetailView(purchase: purchase, api: api) {
+                        Task { await model.reload() }
+                    }
                 } label: {
                     row(purchase)
                 }
