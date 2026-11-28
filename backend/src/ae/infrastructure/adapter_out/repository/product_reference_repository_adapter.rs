@@ -101,19 +101,59 @@ impl ProductReferenceRepository for ProductReferenceRepositoryAdapter {
 
         rows.into_iter()
             .map(|row| {
-                Ok(ProductReference {
-                    id: row.id,
-                    set_code: SetCode::try_new(row.set_code)?,
-                    product_type: SealedProductType::from_str_opt(&row.product_type).ok_or_else(
-                        || repository_error(format!("unknown product type {}", row.product_type)),
-                    )?,
-                    name: row.name,
-                    tcgplayer_product_id: external_id_from_db(row.tcgplayer_product_id)?,
-                    cardmarket_product_id: external_id_from_db(row.cardmarket_product_id)?,
-                })
+                reference_from_db(
+                    row.id,
+                    row.set_code,
+                    &row.product_type,
+                    row.name,
+                    row.tcgplayer_product_id,
+                    row.cardmarket_product_id,
+                )
             })
             .collect()
     }
+
+    #[tracing::instrument(name = "product_reference_repo.find", skip_all, fields(sentry.op = "db"))]
+    async fn find(&self, id: Uuid) -> Result<Option<ProductReference>, AppError> {
+        sqlx::query!(
+            "SELECT id, set_code, product_type, name, tcgplayer_product_id, cardmarket_product_id
+            FROM product_reference
+            WHERE id = $1 AND NOT removed",
+            id
+        )
+        .fetch_optional(&self.pool)
+        .await?
+        .map(|row| {
+            reference_from_db(
+                row.id,
+                row.set_code,
+                &row.product_type,
+                row.name,
+                row.tcgplayer_product_id,
+                row.cardmarket_product_id,
+            )
+        })
+        .transpose()
+    }
+}
+
+fn reference_from_db(
+    id: Uuid,
+    set_code: String,
+    product_type: &str,
+    name: String,
+    tcgplayer_product_id: Option<i32>,
+    cardmarket_product_id: Option<i32>,
+) -> Result<ProductReference, AppError> {
+    Ok(ProductReference {
+        id,
+        set_code: SetCode::try_new(set_code)?,
+        product_type: SealedProductType::from_str_opt(product_type)
+            .ok_or_else(|| repository_error(format!("unknown product type {product_type}")))?,
+        name,
+        tcgplayer_product_id: external_id_from_db(tcgplayer_product_id)?,
+        cardmarket_product_id: external_id_from_db(cardmarket_product_id)?,
+    })
 }
 
 #[cfg(test)]
@@ -213,6 +253,25 @@ mod tests {
             .collect();
 
         assert_eq!(names, vec!["A booster", "Z booster", "B display"]);
+    }
+
+    #[sqlx::test]
+    async fn find_returns_a_selectable_reference_and_none_for_an_unknown_or_removed_one(
+        pool: PgPool,
+    ) {
+        let repository = ProductReferenceRepositoryAdapter::new(pool.clone());
+        let linked = reference(1, "FDN", SealedProductType::Display, "Linked");
+        repository
+            .synchronize(std::slice::from_ref(&linked))
+            .await
+            .unwrap();
+
+        assert_eq!(repository.find(id(1)).await.unwrap(), Some(linked));
+        assert_eq!(repository.find(id(2)).await.unwrap(), None);
+
+        link_purchase(&pool, id(1)).await;
+        repository.synchronize(&[]).await.unwrap();
+        assert_eq!(repository.find(id(1)).await.unwrap(), None);
     }
 
     #[sqlx::test]

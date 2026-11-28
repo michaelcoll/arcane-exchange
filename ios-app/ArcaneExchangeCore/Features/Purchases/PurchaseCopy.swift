@@ -3,6 +3,22 @@ import Foundation
 
 package typealias Purchase = Components.Schemas.PurchaseResponse
 package typealias SealedProductType = Components.Schemas.SealedProductTypeParam
+package typealias ProductReference = Components.Schemas.ProductReferenceResponse
+
+/// The picture a sealed product shows when it has no image: the pictogram of its type, with its
+/// set's symbol over it. Kept off the `View`, which is `@MainActor` (ADR 0025).
+package enum SealedProductPictogram {
+    /// The SF Symbol of a type.
+    package static func symbolName(for type: SealedProductType) -> String {
+        switch type {
+        case .BOOSTER: "bag"
+        case .DISPLAY: "shippingbox"
+        case .BUNDLE: "gift"
+        case .PRERELEASE_PACK: "flag"
+        case .PRECONSTRUCTED_DECK: "rectangle.stack"
+        }
+    }
+}
 
 /// The words of a purchase row, kept off the `View`: it is `@MainActor`, and tests call this.
 package enum PurchaseCopy {

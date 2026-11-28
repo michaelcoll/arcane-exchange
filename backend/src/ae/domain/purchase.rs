@@ -1,6 +1,7 @@
 use crate::domain::card::CardId;
 use crate::domain::card_image::CardImage;
 use crate::domain::error::FunctionalError;
+use crate::domain::product_reference::ProductReference;
 use crate::domain::set_name::{SetCode, SetName};
 use chrono::NaiveDate;
 use std::fmt::{Display, Formatter};
@@ -89,6 +90,8 @@ pub enum PurchaseKind {
         product_type: SealedProductType,
         name: Option<String>,
         set: SetName,
+        /// The Product reference the purchase is linked to, when it is.
+        product_reference_id: Option<Uuid>,
     },
     /// The card, finish and quantity added with a purchase price.
     SingleCard {
@@ -138,12 +141,22 @@ pub struct Purchase {
     pub purchased_on: NaiveDate,
 }
 
+/// What describes a sealed product a player records: a Product reference, or what they typed when
+/// none matches theirs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SealedProductSource {
+    Reference(Uuid),
+    Manual {
+        product_type: SealedProductType,
+        set_code: SetCode,
+        name: Option<String>,
+    },
+}
+
 /// What a player asks to record as a sealed product, before its amount and name are checked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SealedProductRequest {
-    pub product_type: SealedProductType,
-    pub set_code: SetCode,
-    pub name: Option<String>,
+    pub source: SealedProductSource,
     pub amount_cents: i32,
     pub purchased_on: NaiveDate,
 }
@@ -165,8 +178,48 @@ pub struct NewSealedProduct {
     pub product_type: SealedProductType,
     pub set_code: SetCode,
     pub name: Option<String>,
+    pub product_reference_id: Option<Uuid>,
     pub amount: PurchaseAmount,
     pub purchased_on: NaiveDate,
+}
+
+/// The type, set and name a Purchase copies from the Product reference it is linked to, and the
+/// link itself.
+struct ReferenceCopy {
+    product_type: SealedProductType,
+    set_code: SetCode,
+    name: String,
+    product_reference_id: Uuid,
+}
+
+impl From<ProductReference> for ReferenceCopy {
+    fn from(reference: ProductReference) -> Self {
+        Self {
+            product_type: reference.product_type,
+            set_code: reference.set_code,
+            name: reference.name,
+            product_reference_id: reference.id,
+        }
+    }
+}
+
+impl NewSealedProduct {
+    /// A sealed product linked to `reference`, which gives its type, set and name.
+    pub fn from_reference(
+        reference: ProductReference,
+        amount: PurchaseAmount,
+        purchased_on: NaiveDate,
+    ) -> Self {
+        let copy = ReferenceCopy::from(reference);
+        Self {
+            product_type: copy.product_type,
+            set_code: copy.set_code,
+            name: Some(copy.name),
+            product_reference_id: Some(copy.product_reference_id),
+            amount,
+            purchased_on,
+        }
+    }
 }
 
 /// The fields of a Purchase an edit replaces: what is `None` is kept.
@@ -259,6 +312,7 @@ mod tests {
                         code: SetCode::new("FDN"),
                         name: "Foundations".to_string(),
                     },
+                    product_reference_id: None,
                 },
                 amount: PurchaseAmount::try_new(amount).unwrap(),
                 purchased_on: NaiveDate::from_ymd_opt(2026, 11, 13).unwrap(),

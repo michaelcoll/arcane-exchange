@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, set_code, product_type, name, tcgplayer_product_id, cardmarket_product_id\n            FROM product_reference\n            WHERE id = $1 AND NOT removed",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_reference",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "set_code",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "product_reference",
+            "name": "set_code"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "product_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "product_reference",
+            "name": "product_type"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_reference",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "tcgplayer_product_id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "product_reference",
+            "name": "tcgplayer_product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "cardmarket_product_id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "product_reference",
+            "name": "cardmarket_product_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "e6a588f5f58eac5b0d79755bfc4e8af52fec0d16530ed5ac710f5a33d57f831e"
+}

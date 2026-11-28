@@ -3611,6 +3611,40 @@ public struct Client: APIProtocol {
             }
         )
     }
+    /// - Remark: HTTP `POST /maintenance/update-product-references`.
+    /// - Remark: Generated from `#/paths//maintenance/update-product-references/post(update_product_references)`.
+    public func update_product_references(_ input: Operations.update_product_references.Input) async throws -> Operations.update_product_references.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.update_product_references.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/maintenance/update-product-references",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// - Remark: HTTP `GET /purchases`.
     /// - Remark: Generated from `#/paths//purchases/get(list_purchases)`.
     public func list_purchases(_ input: Operations.list_purchases.Input) async throws -> Operations.list_purchases.Output {
@@ -4656,6 +4690,88 @@ public struct Client: APIProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// - Remark: HTTP `GET /sets/{set_code}/product-references`.
+    /// - Remark: Generated from `#/paths//sets/{set_code}/product-references/get(list_product_references)`.
+    public func list_product_references(_ input: Operations.list_product_references.Input) async throws -> Operations.list_product_references.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.list_product_references.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/sets/{}/product-references",
+                    parameters: [
+                        input.path.set_code
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.list_product_references.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            [Components.Schemas.ProductReferenceResponse].self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.list_product_references.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.ErrorResponse.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
                 default:
                     return .undocumented(
                         statusCode: response.status.code,

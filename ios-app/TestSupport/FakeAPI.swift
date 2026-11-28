@@ -410,6 +410,30 @@ final class FakeAPI: APIProtocol, @unchecked Sendable {
         return try await onListSets(input)
     }
 
+    var onListProductReferences: (Operations.list_product_references.Input) async throws
+        -> Operations.list_product_references.Output = { _ in
+            throw NotStubbed(operation: "list_product_references")
+        }
+
+    func list_product_references(
+        _ input: Operations.list_product_references.Input
+    ) async throws -> Operations.list_product_references.Output {
+        record("list_product_references")
+        return try await onListProductReferences(input)
+    }
+
+    var onUpdateProductReferences: (Operations.update_product_references.Input) async throws
+        -> Operations.update_product_references.Output = { _ in
+            throw NotStubbed(operation: "update_product_references")
+        }
+
+    func update_product_references(
+        _ input: Operations.update_product_references.Input
+    ) async throws -> Operations.update_product_references.Output {
+        record("update_product_references")
+        return try await onUpdateProductReferences(input)
+    }
+
     var onGetSet: (Operations.get_set.Input) async throws -> Operations.get_set.Output = { _ in
         throw NotStubbed(operation: "get_set")
     }

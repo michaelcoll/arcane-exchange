@@ -1,6 +1,7 @@
+use crate::domain::error::FunctionalError;
 use crate::domain::purchase::{
     Purchase, PurchaseContentLine, PurchaseDetail, PurchaseEditRequest, PurchaseKind,
-    PurchasedCard, SealedProductRequest, SealedProductType,
+    PurchasedCard, SealedProductRequest, SealedProductSource, SealedProductType,
 };
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::adapter_in::collection::dto::card_image_urls;
@@ -9,6 +10,7 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS, ToSchema)]
 #[serde(rename = "SealedProductType", rename_all = "SCREAMING_SNAKE_CASE")]
@@ -103,6 +105,9 @@ pub struct PurchaseResponse {
     /// Sealed product only.
     #[schema(value_type = SetInfoResponse, required = false)]
     pub set: Option<SetInfoResponse>,
+    /// Sealed product only: the Product reference it is linked to; `null` for a product the
+    /// player typed in.
+    pub product_reference_id: Option<String>,
     /// Single card only.
     #[schema(value_type = PurchasedCardResponse, required = false)]
     pub card: Option<PurchasedCardResponse>,
@@ -122,6 +127,7 @@ impl From<Purchase> for PurchaseResponse {
             product_type: None,
             name: None,
             set: None,
+            product_reference_id: None,
             card: None,
             foil: None,
             quantity: None,
@@ -132,10 +138,12 @@ impl From<Purchase> for PurchaseResponse {
                 product_type,
                 name,
                 set,
+                product_reference_id,
             } => Self {
                 product_type: Some(product_type.into()),
                 name,
                 set: Some(set.into()),
+                product_reference_id: product_reference_id.map(|id| id.to_string()),
                 ..response
             },
             PurchaseKind::SingleCard {
@@ -241,10 +249,23 @@ pub(crate) struct PurchasesParams {
 #[serde(rename = "CreateSealedProductRequest")]
 #[ts(export)]
 pub(crate) struct CreateSealedProductRequest {
-    pub(crate) product_type: SealedProductTypeParam,
-    /// Code of a known set.
-    pub(crate) set_code: String,
-    /// Free-text label; a blank name is stored as absent.
+    /// A Product reference. The purchase then takes its type, set and name from it, so
+    /// `product_type`, `set_code` and `name` cannot be given with it (`invalid_request`, 400). An
+    /// unknown or removed reference fails with `product_reference_not_found` (404).
+    #[serde(default)]
+    #[ts(optional, type = "string")]
+    #[schema(value_type = Option<String>, format = Uuid)]
+    pub(crate) product_reference_id: Option<Uuid>,
+    /// Without a `product_reference_id`: the type the player typed in.
+    #[serde(default)]
+    #[ts(optional)]
+    #[schema(value_type = SealedProductTypeParam, required = false)]
+    pub(crate) product_type: Option<SealedProductTypeParam>,
+    /// Without a `product_reference_id`: code of a known set.
+    #[serde(default)]
+    #[ts(optional)]
+    pub(crate) set_code: Option<String>,
+    /// Without a `product_reference_id`: free-text label; a blank name is stored as absent.
     #[serde(default)]
     #[ts(optional)]
     pub(crate) name: Option<String>,
@@ -261,10 +282,33 @@ impl CreateSealedProductRequest {
     pub(crate) fn into_domain(
         self,
     ) -> Result<SealedProductRequest, crate::application::error::AppError> {
+        let source = match (self.product_reference_id, self.product_type, self.set_code) {
+            (Some(_), product_type, set_code)
+                if product_type.is_some() || set_code.is_some() || self.name.is_some() =>
+            {
+                return Err(FunctionalError::InvalidRequest(
+                    "a product reference replaces the type, set and name, which cannot be given with it"
+                        .to_string(),
+                )
+                .into());
+            }
+            (Some(id), _, _) => SealedProductSource::Reference(id),
+            (None, Some(product_type), Some(set_code)) => SealedProductSource::Manual {
+                product_type: product_type.into(),
+                set_code: SetCode::try_new(set_code)?,
+                name: self.name,
+            },
+            (None, _, _) => {
+                return Err(FunctionalError::InvalidRequest(
+                    "a sealed product needs a product_reference_id, or a product_type and a set_code"
+                        .to_string(),
+                )
+                .into());
+            }
+        };
+
         Ok(SealedProductRequest {
-            product_type: self.product_type.into(),
-            set_code: SetCode::try_new(self.set_code)?,
-            name: self.name,
+            source,
             amount_cents: self.amount_cents,
             purchased_on: self.purchased_on,
         })

@@ -8,6 +8,17 @@ private func sets(_ pairs: (String, String)...) -> Operations.list_sets.Output {
     .ok(.init(body: .json(pairs.map { .init(code: $0.0, name: $0.1) })))
 }
 
+private func references(_ items: (String, String, SealedProductType)...) -> Operations.list_product_references.Output {
+    .ok(.init(body: .json(items.map { .init(id: $0.0, name: $0.1, product_type: $0.2) })))
+}
+
+/// A fake whose set has no product reference, so a new purchase is typed in.
+private func apiWithoutReferences() -> FakeAPI {
+    let api = FakeAPI()
+    api.onListProductReferences = { _ in references() }
+    return api
+}
+
 @MainActor
 struct PurchaseFormViewModelTests {
     @Test func loadsTheSetsToPickFrom() async {
@@ -37,11 +48,12 @@ struct PurchaseFormViewModelTests {
         #expect(PurchaseDate.string(from: model.date) == PurchaseDate.string(from: Date()))
     }
 
-    @Test func cannotBeSubmittedWithoutASetOrAPositivePrice() {
-        let model = PurchaseFormViewModel(api: FakeAPI())
+    @Test func cannotBeSubmittedWithoutASetOrAPositivePrice() async {
+        let model = PurchaseFormViewModel(api: apiWithoutReferences())
         #expect(!model.canSubmit)
 
         model.setCode = "FDN"
+        await model.loadReferences()
         #expect(!model.canSubmit)
 
         model.priceText = "0"
@@ -52,7 +64,7 @@ struct PurchaseFormViewModelTests {
     }
 
     @Test func createsASealedProductWithItsAmountInCents() async {
-        let api = FakeAPI()
+        let api = apiWithoutReferences()
         nonisolated(unsafe) var sent: Components.Schemas.CreateSealedProductRequest?
         api.onCreatePurchase = { input in
             if case let .json(body) = input.body { sent = body }
@@ -61,6 +73,7 @@ struct PurchaseFormViewModelTests {
         let model = PurchaseFormViewModel(api: api)
         model.productType = .PRECONSTRUCTED_DECK
         model.setCode = "FDN"
+        await model.loadReferences()
         model.name = "Deck Bleu"
         model.priceText = "49,99"
         model.date = PurchaseDate.date(from: "2026-11-10")!
@@ -76,7 +89,7 @@ struct PurchaseFormViewModelTests {
     }
 
     @Test func leavesTheNameOutWhenItIsEmpty() async {
-        let api = FakeAPI()
+        let api = apiWithoutReferences()
         nonisolated(unsafe) var sent: Components.Schemas.CreateSealedProductRequest?
         api.onCreatePurchase = { input in
             if case let .json(body) = input.body { sent = body }
@@ -84,6 +97,7 @@ struct PurchaseFormViewModelTests {
         }
         let model = PurchaseFormViewModel(api: api)
         model.setCode = "FDN"
+        await model.loadReferences()
         model.priceText = "5"
 
         _ = await model.submit()
@@ -93,10 +107,11 @@ struct PurchaseFormViewModelTests {
     }
 
     @Test func translatesARefusedCreation() async {
-        let api = FakeAPI()
+        let api = apiWithoutReferences()
         api.onCreatePurchase = { _ in throw APIError(code: "set_not_found", status: 404) }
         let model = PurchaseFormViewModel(api: api)
         model.setCode = "ZZZ"
+        await model.loadReferences()
         model.priceText = "5"
 
         let saved = await model.submit()
@@ -114,6 +129,188 @@ struct PurchaseFormViewModelTests {
 
         #expect(!saved)
         #expect(api.calls.isEmpty)
+    }
+
+    @Test func loadsTheReferencesOfTheChosenSetGroupedByTypeInTheOrderOfTheTypes() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var requestedSet: String?
+        api.onListProductReferences = { input in
+            requestedSet = input.path.set_code
+            return references(
+                ("d1", "Play Display", .DISPLAY),
+                ("b1", "Play Booster", .BOOSTER),
+                ("b2", "Collector Booster", .BOOSTER)
+            )
+        }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+
+        await model.loadReferences()
+
+        #expect(requestedSet == "FDN")
+        #expect(model.referenceGroups.map(\.type) == [.BOOSTER, .DISPLAY])
+        #expect(model.referenceGroups.first?.references.map(\.name) == ["Play Booster", "Collector Booster"])
+        #expect(!model.isManualEntry)
+    }
+
+    @Test func aSetWithReferencesRequiresOneOfThemOrTheWayOut() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+        model.priceText = "5"
+        await model.loadReferences()
+        #expect(!model.canSubmit)
+
+        model.selectedReference = model.references.first
+        #expect(model.canSubmit)
+
+        model.selectedReference = nil
+        model.enterManually()
+        #expect(model.isManualEntry)
+        #expect(model.canSubmit)
+    }
+
+    @Test func aSetWithoutReferenceIsTypedIn() async {
+        let model = PurchaseFormViewModel(api: apiWithoutReferences())
+        model.setCode = "FDN"
+        model.priceText = "5"
+
+        await model.loadReferences()
+
+        #expect(model.isManualEntry)
+        #expect(model.canSubmit)
+    }
+
+    @Test func aFailedReferencesLoadFallsBackToTheTypedInEntry() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in throw APIError(code: "internal", status: 500) }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+
+        await model.loadReferences()
+
+        #expect(model.isManualEntry)
+    }
+
+    @Test func aCancelledReferencesLoadIsNotTakenForASetWithoutReference() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in throw CancellationError() }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+
+        await model.loadReferences()
+
+        #expect(!model.referencesLoaded)
+        #expect(!model.isManualEntry)
+    }
+
+    @Test func changingTheSetForgetsTheChosenReference() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+        await model.loadReferences()
+        model.selectedReference = model.references.first
+        model.enterManually()
+
+        model.setCode = "DSK"
+        await model.loadReferences()
+
+        #expect(model.selectedReference == nil)
+        #expect(!model.isManualEntry)
+    }
+
+    @Test func goingBackToTheListForgetsTheTypedInEntry() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+        await model.loadReferences()
+        model.enterManually()
+
+        model.chooseFromList()
+
+        #expect(!model.isManualEntry)
+        #expect(!model.canSubmit)
+    }
+
+    @Test func createsALinkedPurchaseFromTheReferenceOnly() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        nonisolated(unsafe) var sent: Components.Schemas.CreateSealedProductRequest?
+        api.onCreatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .created(.init(body: .json(purchase("1"))))
+        }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+        model.priceText = "120"
+        model.name = "ignored"
+        model.date = PurchaseDate.date(from: "2026-11-10")!
+        await model.loadReferences()
+        model.selectedReference = model.references.first
+
+        let saved = await model.submit()
+
+        #expect(saved)
+        #expect(sent?.product_reference_id == "b1")
+        #expect(sent?.product_type == nil)
+        #expect(sent?.set_code == nil)
+        #expect(sent?.name == nil)
+        #expect(sent?.amount_cents == 12000)
+        #expect(sent?.purchased_on == "2026-11-10")
+    }
+
+    @Test func theWayOutSendsTheTypedInEntryWithoutReference() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        nonisolated(unsafe) var sent: Components.Schemas.CreateSealedProductRequest?
+        api.onCreatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .created(.init(body: .json(purchase("1"))))
+        }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+        model.priceText = "5"
+        model.productType = .BUNDLE
+        model.name = "Mon bundle"
+        await model.loadReferences()
+        model.enterManually()
+
+        _ = await model.submit()
+
+        #expect(sent?.product_reference_id == nil)
+        #expect(sent?.product_type == .BUNDLE)
+        #expect(sent?.set_code == "FDN")
+        #expect(sent?.name == "Mon bundle")
+    }
+
+    @Test func translatesARefusedReference() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        api.onCreatePurchase = { _ in throw APIError(code: "product_reference_not_found", status: 404) }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+        model.priceText = "5"
+        await model.loadReferences()
+        model.selectedReference = model.references.first
+
+        let saved = await model.submit()
+
+        #expect(!saved)
+        #expect(model.writeError == "Ce produit n'est plus disponible.")
+    }
+
+    @Test func editingDoesNotLoadReferences() async {
+        let api = FakeAPI()
+        let model = PurchaseFormViewModel(api: api, editing: purchase("1"))
+
+        await model.loadReferences()
+
+        #expect(api.calls.isEmpty)
+        #expect(model.isManualEntry)
+        #expect(model.canSubmit)
     }
 
     @Test func editingStartsFromThePurchase() {

@@ -111,6 +111,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /maintenance/update-inclusion-rates`.
     /// - Remark: Generated from `#/paths//maintenance/update-inclusion-rates/post(update_inclusion_rates)`.
     func update_inclusion_rates(_ input: Operations.update_inclusion_rates.Input) async throws -> Operations.update_inclusion_rates.Output
+    /// - Remark: HTTP `POST /maintenance/update-product-references`.
+    /// - Remark: Generated from `#/paths//maintenance/update-product-references/post(update_product_references)`.
+    func update_product_references(_ input: Operations.update_product_references.Input) async throws -> Operations.update_product_references.Output
     /// - Remark: HTTP `GET /purchases`.
     /// - Remark: Generated from `#/paths//purchases/get(list_purchases)`.
     func list_purchases(_ input: Operations.list_purchases.Input) async throws -> Operations.list_purchases.Output
@@ -138,6 +141,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /sets/{set_code}`.
     /// - Remark: Generated from `#/paths//sets/{set_code}/get(get_set)`.
     func get_set(_ input: Operations.get_set.Input) async throws -> Operations.get_set.Output
+    /// - Remark: HTTP `GET /sets/{set_code}/product-references`.
+    /// - Remark: Generated from `#/paths//sets/{set_code}/product-references/get(list_product_references)`.
+    func list_product_references(_ input: Operations.list_product_references.Input) async throws -> Operations.list_product_references.Output
     /// - Remark: HTTP `GET /showcase`.
     /// - Remark: Generated from `#/paths//showcase/get(get_showcase)`.
     func get_showcase(_ input: Operations.get_showcase.Input) async throws -> Operations.get_showcase.Output
@@ -491,6 +497,11 @@ extension APIProtocol {
     public func update_inclusion_rates(headers: Operations.update_inclusion_rates.Input.Headers = .init()) async throws -> Operations.update_inclusion_rates.Output {
         try await update_inclusion_rates(Operations.update_inclusion_rates.Input(headers: headers))
     }
+    /// - Remark: HTTP `POST /maintenance/update-product-references`.
+    /// - Remark: Generated from `#/paths//maintenance/update-product-references/post(update_product_references)`.
+    public func update_product_references() async throws -> Operations.update_product_references.Output {
+        try await update_product_references(Operations.update_product_references.Input())
+    }
     /// - Remark: HTTP `GET /purchases`.
     /// - Remark: Generated from `#/paths//purchases/get(list_purchases)`.
     public func list_purchases(
@@ -588,6 +599,17 @@ extension APIProtocol {
         headers: Operations.get_set.Input.Headers = .init()
     ) async throws -> Operations.get_set.Output {
         try await get_set(Operations.get_set.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /sets/{set_code}/product-references`.
+    /// - Remark: Generated from `#/paths//sets/{set_code}/product-references/get(list_product_references)`.
+    public func list_product_references(
+        path: Operations.list_product_references.Input.Path,
+        headers: Operations.list_product_references.Input.Headers = .init()
+    ) async throws -> Operations.list_product_references.Output {
+        try await list_product_references(Operations.list_product_references.Input(
             path: path,
             headers: headers
         ))

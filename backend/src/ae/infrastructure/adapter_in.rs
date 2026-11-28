@@ -158,6 +158,7 @@ impl IntoResponse for AppError {
                 | FunctionalError::CardNotInCatalog
                 | FunctionalError::CardsNotInCatalog(_)
                 | FunctionalError::PurchaseNotFound
+                | FunctionalError::ProductReferenceNotFound
                 | FunctionalError::CollectionEntryNotFound => StatusCode::NOT_FOUND,
                 FunctionalError::TradeAccessDenied => StatusCode::FORBIDDEN,
                 FunctionalError::TradeNotModifiable

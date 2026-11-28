@@ -32,6 +32,7 @@ pub(crate) mod test_fixtures {
                     code: SetCode::new("FDN"),
                     name: "Foundations".to_string(),
                 },
+                product_reference_id: None,
             },
             amount: PurchaseAmount::try_new(499).unwrap(),
             purchased_on: day(),

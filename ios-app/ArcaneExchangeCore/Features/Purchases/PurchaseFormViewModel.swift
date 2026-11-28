@@ -27,6 +27,15 @@ package final class PurchaseFormViewModel {
     package private(set) var writeError: String?
     package private(set) var isSaving = false
 
+    /// The Product references of the chosen set, once loaded (creation only).
+    package private(set) var references: [ProductReference] = []
+    /// Whether the references of the chosen set are loaded: until then, nothing can be submitted.
+    package private(set) var referencesLoaded = false
+    /// The reference the new purchase is linked to: it gives the purchase its type, set and name.
+    package var selectedReference: ProductReference?
+    /// The player took "Mon produit n'est pas dans la liste": type, set and name are typed in.
+    private var entersManually = false
+
     package init(api: any APIProtocol, editing purchase: Purchase? = nil) {
         self.api = api
         editing = purchase
@@ -50,9 +59,58 @@ package final class PurchaseFormViewModel {
         editing?.kind == .single_card
     }
 
-    /// The price is a positive amount, and a set is chosen unless it is a single card purchase.
+    /// Type, set and name are typed in: an edit, the way out of the list, or a set without reference.
+    package var isManualEntry: Bool {
+        isEditing || entersManually || (referencesLoaded && references.isEmpty)
+    }
+
+    /// The references of the set by type, in the order of the types, each in the order of the API.
+    package var referenceGroups: [ProductReferenceGroup] {
+        SealedProductType.allCases.compactMap { type in
+            let group = references.filter { $0.product_type == type }
+            return group.isEmpty ? nil : ProductReferenceGroup(type: type, references: group)
+        }
+    }
+
+    /// The price is a positive amount, and a set is chosen unless it is a single card purchase. A
+    /// new purchase also needs a reference, or the typed-in entry.
     package var canSubmit: Bool {
-        (setCode != nil || isSingleCard) && EuroInput.cents(from: priceText) != nil
+        guard EuroInput.cents(from: priceText) != nil else { return false }
+        if isSingleCard {
+            return true
+        }
+        return setCode != nil && (isEditing || selectedReference != nil || (referencesLoaded && isManualEntry))
+    }
+
+    /// Loads the references of the chosen set and forgets the choice made for the previous one.
+    /// An edit keeps its typed-in fields; a failed load falls back to them too.
+    package func loadReferences() async {
+        selectedReference = nil
+        entersManually = false
+        references = []
+        referencesLoaded = false
+        guard !isEditing, let code = setCode else { return }
+        let loaded: [ProductReference]
+        do {
+            loaded = try await api.list_product_references(path: .init(set_code: code)).ok.body.json
+        } catch where APIError.isCancellation(error) {
+            return
+        } catch {
+            loaded = []
+        }
+        guard setCode == code else { return }
+        references = loaded
+        referencesLoaded = true
+    }
+
+    /// "Mon produit n'est pas dans la liste".
+    package func enterManually() {
+        selectedReference = nil
+        entersManually = true
+    }
+
+    package func chooseFromList() {
+        entersManually = false
     }
 
     package func loadSets() async {
@@ -90,6 +148,12 @@ package final class PurchaseFormViewModel {
                         set_code: setCode
                     ))
                 ).ok
+            } else if let selectedReference {
+                _ = try await api.create_purchase(body: .json(.init(
+                    amount_cents: amount,
+                    product_reference_id: selectedReference.id,
+                    purchased_on: day
+                ))).created
             } else if let setCode {
                 _ = try await api.create_purchase(body: .json(.init(
                     amount_cents: amount,

@@ -10,7 +10,7 @@ use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::purchase::{
     Purchase, PurchaseAmount, PurchaseContentLine, PurchaseDetail, PurchaseId, PurchaseKind,
-    PurchasedCard, SealedProductType,
+    PurchasedCard, SealedProductSource, SealedProductType,
 };
 use crate::domain::set_name::{SetCode, SetName};
 use crate::infrastructure::testing::{
@@ -39,6 +39,7 @@ fn purchase(name: Option<&str>) -> Purchase {
                 code: SetCode::new("FDN"),
                 name: "Foundations".to_string(),
             },
+            product_reference_id: None,
         },
         amount: PurchaseAmount::try_new(4999).unwrap(),
         purchased_on: day(),
@@ -54,6 +55,7 @@ fn purchase_json(name: serde_json::Value) -> serde_json::Value {
         "product_type": "PRECONSTRUCTED_DECK",
         "name": name,
         "set": { "code": "FDN", "name": "Foundations" },
+        "product_reference_id": null,
         "card": null,
         "foil": null,
         "quantity": null,
@@ -93,6 +95,7 @@ fn single_card_purchase_json() -> serde_json::Value {
         "product_type": null,
         "name": null,
         "set": null,
+        "product_reference_id": null,
         "card": {
             "set": { "code": "FDN", "name": "Foundations" },
             "collector_number": "87",
@@ -331,9 +334,12 @@ async fn create_purchase_returns_created_with_the_purchase() {
     mock_uc
         .expect_create_sealed_product()
         .withf(|_, request| {
-            request.product_type == SealedProductType::PreconstructedDeck
-                && request.set_code == SetCode::new("FDN")
-                && request.name.as_deref() == Some("Deck Bleu")
+            request.source
+                == SealedProductSource::Manual {
+                    product_type: SealedProductType::PreconstructedDeck,
+                    set_code: SetCode::new("FDN"),
+                    name: Some("Deck Bleu".to_string()),
+                }
                 && request.amount_cents == 4999
                 && request.purchased_on == day()
         })
@@ -375,6 +381,11 @@ async fn create_purchase_propagates_refusals() {
             StatusCode::NOT_FOUND,
             "set_not_found",
         ),
+        (
+            FunctionalError::ProductReferenceNotFound,
+            StatusCode::NOT_FOUND,
+            "product_reference_not_found",
+        ),
     ] {
         let mut mock_uc = MockCreateSealedProductUseCase::new();
         mock_uc
@@ -411,13 +422,12 @@ async fn create_purchase_refuses_an_unreadable_body_and_a_bad_set_code() {
     for body in [
         json!({ "product_type": "BOX", "set_code": "FDN", "amount_cents": 1, "purchased_on": "2026-11-13" }),
         json!({ "product_type": "BOOSTER", "set_code": "FDN", "amount_cents": 1, "purchased_on": "13/11/2026" }),
-        json!({ "product_type": "BOOSTER", "amount_cents": 1, "purchased_on": "2026-11-13" }),
     ] {
         let app = create_router(AppState::for_testing());
 
         let response = authed_json(app, Method::POST, "/purchases", body).await;
 
-        // Unknown type, malformed date, missing set: the JSON extractor's own refusal.
+        // Unknown type, malformed date: the JSON extractor's own refusal.
         assert_error(
             response,
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -435,6 +445,96 @@ async fn create_purchase_refuses_an_unreadable_body_and_a_bad_set_code() {
     )
     .await;
     assert_error(response, StatusCode::BAD_REQUEST, "invalid_set_code").await;
+}
+
+#[tokio::test]
+async fn create_purchase_with_a_reference_sends_only_the_reference() {
+    let reference_id = Uuid::from_u128(7);
+    let mut mock_uc = MockCreateSealedProductUseCase::new();
+    mock_uc
+        .expect_create_sealed_product()
+        .withf(move |_, request| {
+            request.source == SealedProductSource::Reference(reference_id)
+                && request.amount_cents == 4999
+        })
+        .times(1)
+        .returning(move |_, _| {
+            Box::pin(async move {
+                let mut linked = purchase(Some("Duskmourn Bundle"));
+                if let PurchaseKind::SealedProduct {
+                    product_reference_id,
+                    ..
+                } = &mut linked.kind
+                {
+                    *product_reference_id = Some(reference_id);
+                }
+                Ok(linked)
+            })
+        });
+    let app = create_router(AppState {
+        create_sealed_product_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let response = authed_json(
+        app,
+        Method::POST,
+        "/purchases",
+        json!({
+            "product_reference_id": reference_id,
+            "amount_cents": 4999,
+            "purchased_on": "2026-11-13",
+        }),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let body = json_of(response).await;
+    assert_eq!(body["product_reference_id"], json!(reference_id));
+    assert_eq!(body["name"], "Duskmourn Bundle");
+}
+
+#[tokio::test]
+async fn create_purchase_refuses_a_reference_given_with_a_type_a_set_or_a_name() {
+    for typed_in in [
+        json!({ "product_type": "BOOSTER" }),
+        json!({ "set_code": "fdn" }),
+        json!({ "name": "Deck Bleu" }),
+    ] {
+        let mut mock_uc = MockCreateSealedProductUseCase::new();
+        mock_uc.expect_create_sealed_product().never();
+        let app = create_router(AppState {
+            create_sealed_product_use_case: Arc::new(mock_uc),
+            ..AppState::for_testing()
+        });
+        let mut body = json!({
+            "product_reference_id": Uuid::from_u128(7),
+            "amount_cents": 4999,
+            "purchased_on": "2026-11-13",
+        });
+        body.as_object_mut()
+            .unwrap()
+            .extend(typed_in.as_object().unwrap().clone());
+
+        let response = authed_json(app, Method::POST, "/purchases", body).await;
+
+        assert_error(response, StatusCode::BAD_REQUEST, "invalid_request").await;
+    }
+}
+
+#[tokio::test]
+async fn create_purchase_without_reference_nor_manual_entry_is_refused() {
+    for body in [
+        json!({ "amount_cents": 1, "purchased_on": "2026-11-13" }),
+        json!({ "product_type": "BOOSTER", "amount_cents": 1, "purchased_on": "2026-11-13" }),
+        json!({ "set_code": "FDN", "amount_cents": 1, "purchased_on": "2026-11-13" }),
+    ] {
+        let app = create_router(AppState::for_testing());
+
+        let response = authed_json(app, Method::POST, "/purchases", body).await;
+
+        assert_error(response, StatusCode::BAD_REQUEST, "invalid_request").await;
+    }
 }
 
 #[tokio::test]

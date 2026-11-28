@@ -97,9 +97,9 @@ pub(crate) async fn get_purchase(
     request_body = CreateSealedProductRequest,
     responses(
         (status = 201, description = "Sealed product recorded", body = PurchaseResponse),
-        (status = 400, description = "Amount not strictly positive; `code` is `invalid_purchase_price`"),
+        (status = 400, description = "Amount not strictly positive (`invalid_purchase_price`); neither a product reference nor a product type and a set; a product reference given with a type, set or name (`invalid_request`)"),
         (status = 401, description = "Missing or invalid token"),
-        (status = 404, description = "Unknown set; `code` is `set_not_found`"),
+        (status = 404, description = "Unknown set (`set_not_found`); unknown or removed product reference (`product_reference_not_found`)"),
     ),
     security(("bearer_auth" = [])),
     tag = "purchases",

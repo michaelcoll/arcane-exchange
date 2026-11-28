@@ -12,17 +12,20 @@ post {
 
 body:json {
   {
-    "product_type": "PRECONSTRUCTED_DECK",
-    "set_code": "FDN",
-    "name": "Deck Bleu",
+    "product_reference_id": "00000000-0000-0000-0000-000000000001",
     "amount_cents": 4999,
     "purchased_on": "2026-11-13"
   }
 }
 
 docs {
-  Records a sealed product: `BOOSTER`, `DISPLAY`, `BUNDLE`, `PRERELEASE_PACK` or
-  `PRECONSTRUCTED_DECK`. `name` is optional, a blank one is stored as absent. `201` with the
-  purchase. `invalid_purchase_price` (400) for an amount that is not strictly positive,
-  `set_not_found` (404) for an unknown set.
+  Records a sealed product, either from a Product reference (`product_reference_id`, listed by
+  `GET /sets/{set_code}/product-references`: the purchase takes its type, set and name from it) or
+  typed in with `product_type` (`BOOSTER`, `DISPLAY`, `BUNDLE`, `PRERELEASE_PACK` or
+  `PRECONSTRUCTED_DECK`), `set_code` and an optional `name` (a blank one is stored as absent), for
+  instance `{"product_type": "PRECONSTRUCTED_DECK", "set_code": "FDN", "name": "Deck Bleu",
+  "amount_cents": 4999, "purchased_on": "2026-11-13"}`. `201` with the purchase.
+  `invalid_purchase_price` (400) for an amount that is not strictly positive, `invalid_request`
+  (400) for a reference given with a type, set or name, `set_not_found` (404) for an unknown set,
+  `product_reference_not_found` (404) for an unknown or removed reference.
 }

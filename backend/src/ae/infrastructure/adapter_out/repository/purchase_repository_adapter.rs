@@ -35,6 +35,7 @@ struct PurchaseRow {
     name: Option<String>,
     set_code: Option<String>,
     set_name: Option<String>,
+    product_reference_id: Option<Uuid>,
     // Single card only: the one line of content and its card.
     card_set_code: Option<String>,
     card_set_name: Option<String>,
@@ -66,6 +67,7 @@ impl TryFrom<PurchaseRow> for Purchase {
                     product_type: SealedProductType::from_str_opt(&product_type)
                         .ok_or_else(|| corrupt(&product_type))?,
                     name: row.name,
+                    product_reference_id: row.product_reference_id,
                     set: SetName {
                         code: SetCode::try_new(set_code).map_err(|_| corrupt("set code"))?,
                         name: set_name,
@@ -144,7 +146,7 @@ macro_rules! select_purchases {
             PurchaseRow,
             r#"
             SELECT p.id, p.kind, p.amount_cents, p.purchased_on, p.product_type, p.name,
-                   p.set_code, sn.name AS "set_name?",
+                   p.set_code, sn.name AS "set_name?", p.product_reference_id,
                    pc.set_code AS "card_set_code?", csn.name AS "card_set_name?",
                    pc.collector_number AS "collector_number?", pc.language_code AS "language_code?",
                    c.name AS "card_name?", c.image_source AS "image_source?",
@@ -316,8 +318,8 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
     ) -> Result<Purchase, AppError> {
         let id = sqlx::query_scalar!(
             r#"
-            INSERT INTO purchase (user_id, kind, amount_cents, purchased_on, product_type, set_code, name)
-            VALUES ($1, 'sealed_product', $2, $3, $4, $5, $6)
+            INSERT INTO purchase (user_id, kind, amount_cents, purchased_on, product_type, set_code, name, product_reference_id)
+            VALUES ($1, 'sealed_product', $2, $3, $4, $5, $6, $7)
             RETURNING id
             "#,
             user_id.as_str(),
@@ -325,7 +327,8 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
             product.purchased_on,
             product.product_type.as_str(),
             product.set_code.to_string(),
-            product.name
+            product.name,
+            product.product_reference_id
         )
         .fetch_one(&self.pool)
         .await
@@ -433,6 +436,7 @@ mod tests {
             product_type: SealedProductType::Booster,
             set_code: SetCode::new("FDN"),
             name: None,
+            product_reference_id: None,
             amount: PurchaseAmount::try_new(cents).unwrap(),
             purchased_on: day,
         }
@@ -471,10 +475,50 @@ mod tests {
                     code: SetCode::new("FDN"),
                     name: "Foundations".to_string()
                 },
+                product_reference_id: None,
             }
         );
         assert_eq!(purchase.amount.cents(), 499);
         assert_eq!(purchase.purchased_on, day(13));
+        assert_eq!(
+            repository.find(&user("user-1"), purchase.id).await.unwrap(),
+            purchase
+        );
+    }
+
+    #[sqlx::test]
+    async fn create_links_the_sealed_product_to_its_reference(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let reference_id = Uuid::from_u128(1);
+        sqlx::query(
+            "INSERT INTO product_reference (id, set_code, product_type, name)
+             VALUES ($1, 'FDN', 'DISPLAY', 'Foundations Play Booster Display')",
+        )
+        .bind(reference_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let mut product = booster(day(13), 12_000);
+        product.product_type = SealedProductType::Display;
+        product.name = Some("Foundations Play Booster Display".to_string());
+        product.product_reference_id = Some(reference_id);
+
+        let purchase = repository
+            .create_sealed_product(&user("user-1"), product)
+            .await
+            .unwrap();
+
+        match &purchase.kind {
+            PurchaseKind::SealedProduct {
+                product_reference_id,
+                name,
+                ..
+            } => {
+                assert_eq!(*product_reference_id, Some(reference_id));
+                assert_eq!(name.as_deref(), Some("Foundations Play Booster Display"));
+            }
+            other => panic!("Expected a sealed product, got {other:?}"),
+        }
         assert_eq!(
             repository.find(&user("user-1"), purchase.id).await.unwrap(),
             purchase
@@ -614,6 +658,7 @@ mod tests {
                     code: SetCode::new("DSK"),
                     name: "Set DSK".to_string()
                 },
+                product_reference_id: None,
             }
         );
     }

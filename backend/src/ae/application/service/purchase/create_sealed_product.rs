@@ -1,8 +1,10 @@
 use crate::application::error::AppError;
-use crate::application::repository::PurchaseRepository;
+use crate::application::repository::{ProductReferenceRepository, PurchaseRepository};
 use crate::application::use_case::CreateSealedProductUseCase;
+use crate::domain::error::FunctionalError;
 use crate::domain::purchase::{
-    NewSealedProduct, Purchase, PurchaseAmount, SealedProductRequest, normalize_sealed_product_name,
+    NewSealedProduct, Purchase, PurchaseAmount, SealedProductRequest, SealedProductSource,
+    normalize_sealed_product_name,
 };
 use crate::domain::user::UserId;
 use async_trait::async_trait;
@@ -10,11 +12,18 @@ use std::sync::Arc;
 
 pub struct CreateSealedProductService {
     repository: Arc<dyn PurchaseRepository>,
+    product_references: Arc<dyn ProductReferenceRepository>,
 }
 
 impl CreateSealedProductService {
-    pub fn new(repository: Arc<dyn PurchaseRepository>) -> Self {
-        Self { repository }
+    pub fn new(
+        repository: Arc<dyn PurchaseRepository>,
+        product_references: Arc<dyn ProductReferenceRepository>,
+    ) -> Self {
+        Self {
+            repository,
+            product_references,
+        }
     }
 }
 
@@ -25,12 +34,29 @@ impl CreateSealedProductUseCase for CreateSealedProductService {
         user_id: UserId,
         request: SealedProductRequest,
     ) -> Result<Purchase, AppError> {
-        let product = NewSealedProduct {
-            product_type: request.product_type,
-            set_code: request.set_code,
-            name: normalize_sealed_product_name(request.name.as_deref()),
-            amount: PurchaseAmount::try_new(request.amount_cents)?,
-            purchased_on: request.purchased_on,
+        let amount = PurchaseAmount::try_new(request.amount_cents)?;
+
+        let product = match request.source {
+            SealedProductSource::Reference(id) => {
+                let reference = self
+                    .product_references
+                    .find(id)
+                    .await?
+                    .ok_or(FunctionalError::ProductReferenceNotFound)?;
+                NewSealedProduct::from_reference(reference, amount, request.purchased_on)
+            }
+            SealedProductSource::Manual {
+                product_type,
+                set_code,
+                name,
+            } => NewSealedProduct {
+                product_type,
+                set_code,
+                name: normalize_sealed_product_name(name.as_deref()),
+                product_reference_id: None,
+                amount,
+                purchased_on: request.purchased_on,
+            },
         };
 
         self.repository
@@ -42,18 +68,36 @@ impl CreateSealedProductUseCase for CreateSealedProductService {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::repository::MockPurchaseRepository;
+    use crate::application::repository::{MockProductReferenceRepository, MockPurchaseRepository};
     use crate::application::service::purchase::test_fixtures::{booster, day};
-    use crate::domain::error::FunctionalError;
+    use crate::domain::product_reference::ProductReference;
     use crate::domain::purchase::SealedProductType;
     use crate::domain::set_name::SetCode;
+    use uuid::Uuid;
+
+    fn service(
+        purchases: MockPurchaseRepository,
+        references: MockProductReferenceRepository,
+    ) -> CreateSealedProductService {
+        CreateSealedProductService::new(Arc::new(purchases), Arc::new(references))
+    }
 
     fn request(name: Option<&str>, amount_cents: i32) -> SealedProductRequest {
         SealedProductRequest {
-            product_type: SealedProductType::Display,
-            set_code: SetCode::new("FDN"),
-            name: name.map(str::to_string),
+            source: SealedProductSource::Manual {
+                product_type: SealedProductType::Display,
+                set_code: SetCode::new("FDN"),
+                name: name.map(str::to_string),
+            },
             amount_cents,
+            purchased_on: day(),
+        }
+    }
+
+    fn reference_request(id: Uuid) -> SealedProductRequest {
+        SealedProductRequest {
+            source: SealedProductSource::Reference(id),
+            amount_cents: 12_000,
             purchased_on: day(),
         }
     }
@@ -66,14 +110,14 @@ mod tests {
             .withf(|user, product| {
                 user.as_str() == "user_1"
                     && product.product_type == SealedProductType::Display
+                    && product.product_reference_id.is_none()
                     && product.amount.cents() == 12_000
                     && product.purchased_on == day()
             })
             .times(1)
             .returning(|_, _| Box::pin(async { Ok(booster(None)) }));
 
-        let service = CreateSealedProductService::new(Arc::new(mock_repository));
-        let purchase = service
+        let purchase = service(mock_repository, MockProductReferenceRepository::new())
             .create_sealed_product(UserId::new("user_1"), request(None, 12_000))
             .await
             .unwrap();
@@ -90,8 +134,7 @@ mod tests {
             .times(1)
             .returning(|_, _| Box::pin(async { Ok(booster(None)) }));
 
-        let service = CreateSealedProductService::new(Arc::new(mock_repository));
-        service
+        service(mock_repository, MockProductReferenceRepository::new())
             .create_sealed_product(UserId::new("user_1"), request(Some("  \t"), 499))
             .await
             .unwrap();
@@ -106,8 +149,7 @@ mod tests {
             .times(1)
             .returning(|_, _| Box::pin(async { Ok(booster(Some("Deck Bleu"))) }));
 
-        let service = CreateSealedProductService::new(Arc::new(mock_repository));
-        service
+        service(mock_repository, MockProductReferenceRepository::new())
             .create_sealed_product(UserId::new("user_1"), request(Some(" Deck Bleu "), 499))
             .await
             .unwrap();
@@ -115,7 +157,10 @@ mod tests {
 
     #[tokio::test]
     async fn create_sealed_product_refuses_a_non_positive_amount_without_touching_the_repository() {
-        let service = CreateSealedProductService::new(Arc::new(MockPurchaseRepository::new()));
+        let service = service(
+            MockPurchaseRepository::new(),
+            MockProductReferenceRepository::new(),
+        );
 
         for cents in [0, -499] {
             let result = service
@@ -137,14 +182,65 @@ mod tests {
             .times(1)
             .returning(|_, _| Box::pin(async { Err(FunctionalError::SetNotFound.into()) }));
 
-        let service = CreateSealedProductService::new(Arc::new(mock_repository));
-        let result = service
+        let result = service(mock_repository, MockProductReferenceRepository::new())
             .create_sealed_product(UserId::new("user_1"), request(None, 499))
             .await;
 
         match result.unwrap_err() {
             AppError::Functional(FunctionalError::SetNotFound) => {}
             other => panic!("Expected SetNotFound, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_linked_purchase_takes_its_type_set_and_name_from_the_reference() {
+        let id = Uuid::from_u128(7);
+        let mut references = MockProductReferenceRepository::new();
+        references.expect_find().returning(move |_| {
+            Box::pin(async move {
+                Ok(Some(ProductReference {
+                    id,
+                    set_code: SetCode::new("DSK"),
+                    product_type: SealedProductType::Bundle,
+                    name: "Duskmourn Bundle".to_string(),
+                    tcgplayer_product_id: None,
+                    cardmarket_product_id: None,
+                }))
+            })
+        });
+        let mut purchases = MockPurchaseRepository::new();
+        purchases
+            .expect_create_sealed_product()
+            .withf(move |_, product| {
+                product.product_type == SealedProductType::Bundle
+                    && product.set_code == SetCode::new("DSK")
+                    && product.name.as_deref() == Some("Duskmourn Bundle")
+                    && product.product_reference_id == Some(id)
+                    && product.amount.cents() == 12_000
+            })
+            .times(1)
+            .returning(|_, _| Box::pin(async { Ok(booster(None)) }));
+
+        service(purchases, references)
+            .create_sealed_product(UserId::new("user_1"), reference_request(id))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_unknown_or_removed_reference_is_refused_without_writing() {
+        let mut references = MockProductReferenceRepository::new();
+        references
+            .expect_find()
+            .returning(|_| Box::pin(async { Ok(None) }));
+
+        let result = service(MockPurchaseRepository::new(), references)
+            .create_sealed_product(UserId::new("user_1"), reference_request(Uuid::from_u128(7)))
+            .await;
+
+        match result.unwrap_err() {
+            AppError::Functional(FunctionalError::ProductReferenceNotFound) => {}
+            other => panic!("Expected ProductReferenceNotFound, got {other:?}"),
         }
     }
 }

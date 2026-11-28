@@ -1,8 +1,19 @@
 import Testing
 
+import UIKit
+
 @testable import ArcaneExchangeCore
 
 struct PurchaseCopyTests {
+    @Test(arguments: SealedProductType.allCases)
+    func everyTypeHasItsOwnExistingPictogram(type: SealedProductType) {
+        let name = SealedProductPictogram.symbolName(for: type)
+
+        #expect(UIImage(systemName: name) != nil)
+        let others = SealedProductType.allCases.filter { $0 != type }
+        #expect(others.allSatisfy { SealedProductPictogram.symbolName(for: $0) != name })
+    }
+
     @Test(arguments: [
         (SealedProductType.BOOSTER, "Booster"),
         (.DISPLAY, "Display"),
