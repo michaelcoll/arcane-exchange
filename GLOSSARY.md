@@ -136,13 +136,27 @@ _Avoid_ : commande, transaction, dépense
 
 **Produit scellé** :
 Un booster, une display, un bundle, un pack d'avant-première ou un deck préconstruit acheté fermé.
-Son achat porte un prix, un set et un nom facultatif, et reçoit, au fil des ouvertures, les
-exemplaires qu'il contenait. Sa rentabilité se lit à ce niveau : les exemplaires qui en sortent
-n'ont pas de prix d'achat propre.
+Son achat porte un prix et, s'il est relié à une Référence de produit, en tient son type, son set
+et son nom ; sinon le joueur les saisit. Il reçoit, au fil des ouvertures, les exemplaires qu'il
+contenait. Sa rentabilité se lit à ce niveau : les exemplaires qui en sortent n'ont pas de prix
+d'achat propre.
 _Avoid_ : pack, sealed, boîte
 
+**Référence de produit** :
+Un produit scellé tel que vendu dans le commerce, indépendamment de tout achat : la « Foundations
+Play Booster Display », un deck Commander précis. Elle donne au produit scellé qui y est relié son
+type, son set, son nom, son image et sa valeur du scellé.
+_Avoid_ : produit du catalogue, modèle de produit, SKU
+
+**Valeur du scellé** :
+Le prix de tendance Cardmarket actuel d'une Référence de produit fermée. Absente quand la référence
+n'a pas de prix Cardmarket.
+_Avoid_ : cote du scellé, prix du booster
+
 **Rentabilité** :
-Pour un produit scellé, son prix face à la valeur de tendance actuelle de son contenu.
+Pour un produit scellé, son prix face à une valeur actuelle : la valeur du scellé tant qu'aucun
+exemplaire n'y est rattaché, puis la valeur de tendance de son contenu dès la première ouverture.
+Absente, et non nulle, pour un produit fermé sans valeur du scellé.
 _Avoid_ : ROI, bénéfice
 
 **Lot de scan** :
