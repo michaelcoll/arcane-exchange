@@ -1169,7 +1169,7 @@ paths:
       operationId: update_product_references
       responses:
         '204':
-          description: Product references reloaded from MTGJSON
+          description: Product references reloaded from MTGJSON, and the pending product images queued
   /purchases:
     get:
       tags:
@@ -2786,6 +2786,13 @@ components:
       properties:
         id:
           type: string
+        image_url:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Image of the product, relative to the frontend (e.g. `/product-images/{id}.webp`); `null`
+            while the product has none.
         name:
           type: string
           description: The English name.
@@ -2915,6 +2922,14 @@ components:
           description: 'Single card only: whether the copies are foil.'
         id:
           type: string
+        image_url:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Sealed product only: image of the Product reference it is linked to, relative to the
+            frontend (e.g. `/product-images/{id}.webp`); `null` for a product the player typed in, or
+            while the reference has no image.
         kind:
           $ref: '#/components/schemas/PurchaseKindResponse'
         name:

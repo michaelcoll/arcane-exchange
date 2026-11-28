@@ -31,6 +31,7 @@ use crate::application::service::maintenance::card_collection_price_calculation:
 use crate::application::service::maintenance::enqueue_card_image::CardImageEnricher;
 use crate::application::service::maintenance::enqueue_cardmarket_id::CardMarketIdEnricher;
 use crate::application::service::maintenance::enqueue_inclusion_rate::InclusionRateEnricher;
+use crate::application::service::maintenance::enqueue_product_image::ProductImageEnricher;
 use crate::application::service::maintenance::import_price::ImportPriceService;
 use crate::application::service::maintenance::refresh_product_references::RefreshProductReferencesService;
 use crate::application::service::maintenance::update_catalog::UpdateCatalogService;
@@ -89,7 +90,9 @@ use crate::application::use_case::{
     AttachCardToSealedProductUseCase, CreateSealedProductUseCase, DeletePurchaseUseCase,
     GetPurchaseUseCase, ListPurchasesUseCase, UpdatePurchaseUseCase,
 };
-use crate::application::use_case::{ListProductReferencesUseCase, RefreshProductReferencesUseCase};
+use crate::application::use_case::{
+    EnqueueProductImageUpdateUseCase, ListProductReferencesUseCase, RefreshProductReferencesUseCase,
+};
 use crate::config::Config;
 use crate::infrastructure::adapter_in::autocomplete::controller::create_autocomplete_router;
 use crate::infrastructure::adapter_in::binder::controller::create_binder_router;
@@ -106,6 +109,7 @@ use crate::infrastructure::adapter_in::with_error_body;
 use crate::infrastructure::adapter_out::caller::cardmarket_caller_adapter::CardMarketCallerAdapter;
 use crate::infrastructure::adapter_out::caller::edhrec_caller_adapter::EdhRecCallerAdapter;
 use crate::infrastructure::adapter_out::caller::mtgjson_caller_adapter::MtgJsonCallerAdapter;
+use crate::infrastructure::adapter_out::caller::tcgplayer_caller_adapter::TcgPlayerCallerAdapter;
 use crate::infrastructure::adapter_out::clerk_token_validator_adapter::ClerkTokenValidatorAdapter;
 use crate::infrastructure::adapter_out::repository::binder_repository_adapter::BinderRepositoryAdapter;
 use crate::infrastructure::adapter_out::repository::card_prices_view_repository_adapter::CardPricesViewRepositoryAdapter;
@@ -127,10 +131,10 @@ use adapter_in::showcase::controller::create_showcase_router;
 use adapter_in::stats::controller::create_stats_router;
 use adapter_out::caller::gatherer_caller_adapter::GathererCallerAdapter;
 use adapter_out::caller::scryfall_caller_adapter::ScryfallCallerAdapter;
-use adapter_out::repository::card_image_file_repository_adapter::CardImageFileRepositoryAdapter;
 use adapter_out::repository::card_import_repository_adapter::CardImportRepositoryAdapter;
 use adapter_out::repository::card_repository_adapter::CardRepositoryAdapter;
 use adapter_out::repository::catalog_repository_adapter::CatalogRepositoryAdapter;
+use adapter_out::repository::image_file_repository_adapter::ImageFileRepositoryAdapter;
 use adapter_out::repository::inclusion_rate_repository_adapter::InclusionRateRepositoryAdapter;
 use adapter_out::repository::set_names_repository_adapter::SetNameRepositoryAdapter;
 use adapter_out::repository::user_repository_adapter::UserRepositoryAdapter;
@@ -279,6 +283,7 @@ struct Callers {
     scryfall: Arc<ScryfallCallerAdapter>,
     gatherer: Arc<GathererCallerAdapter>,
     mtgjson: Arc<MtgJsonCallerAdapter>,
+    tcgplayer: Arc<TcgPlayerCallerAdapter>,
 }
 
 fn create_callers(config: &Config) -> Callers {
@@ -297,6 +302,9 @@ fn create_callers(config: &Config) -> Callers {
         )),
         gatherer: Arc::new(GathererCallerAdapter::new(config.gatherer_base_url.clone())),
         mtgjson: Arc::new(MtgJsonCallerAdapter::new(config.mtgjson_base_url.clone())),
+        tcgplayer: Arc::new(TcgPlayerCallerAdapter::new(
+            config.tcgplayer_cdn_base_url.clone(),
+        )),
     }
 }
 
@@ -346,6 +354,7 @@ fn create_app_state(
     enqueue_cardmarket_id_use_case: Arc<dyn EnqueueCardMarketIdUpdateUseCase>,
     enqueue_card_image_use_case: Arc<dyn EnqueueCardImageUpdateUseCase>,
     enqueue_inclusion_rate_use_case: Arc<dyn EnqueueInclusionRateUpdateUseCase>,
+    enqueue_product_image_use_case: Arc<dyn EnqueueProductImageUpdateUseCase>,
     card_import_sender: tokio::sync::mpsc::UnboundedSender<CardImportJob>,
     card_prices_refresh: Arc<dyn CardPricesRefreshRequester>,
 ) -> AppState {
@@ -509,6 +518,7 @@ fn create_app_state(
             callers.mtgjson,
             repos.set_name.clone(),
             repos.product_reference.clone(),
+            enqueue_product_image_use_case,
         ));
     let list_product_references_service: Arc<dyn ListProductReferencesUseCase> =
         Arc::new(ListProductReferencesService::new(repos.product_reference));
@@ -701,13 +711,23 @@ pub async fn create_infra(pool: Pool<Postgres>, config: &Config) -> Router {
             ),
             repos.card_prices_view.clone(),
         );
+    let image_files = Arc::new(ImageFileRepositoryAdapter::new(
+        config.card_images_dir.clone(),
+    ));
+    let enqueue_product_image_use_case: Arc<dyn EnqueueProductImageUpdateUseCase> =
+        EnrichmentQueue::spawn(
+            ProductImageEnricher::new(
+                repos.product_reference.clone(),
+                image_files.clone(),
+                callers.tcgplayer.clone(),
+            ),
+            repos.card_prices_view.clone(),
+        );
     let enqueue_card_image_use_case: Arc<dyn EnqueueCardImageUpdateUseCase> =
         EnrichmentQueue::spawn(
             CardImageEnricher::new(
                 repos.card.clone(),
-                Arc::new(CardImageFileRepositoryAdapter::new(
-                    config.card_images_dir.clone(),
-                )),
+                image_files,
                 callers.gatherer.clone(),
                 callers.scryfall.clone(),
             ),
@@ -736,6 +756,7 @@ pub async fn create_infra(pool: Pool<Postgres>, config: &Config) -> Router {
         enqueue_cardmarket_id_use_case,
         enqueue_card_image_use_case,
         enqueue_inclusion_rate_use_case.clone(),
+        enqueue_product_image_use_case,
         card_import_sender,
         card_prices_refresh,
     );

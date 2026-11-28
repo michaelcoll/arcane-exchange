@@ -125,7 +125,11 @@ struct ProductReferenceSections: View {
                         title: reference.name,
                         isSelected: selectedID == reference.id,
                         accessory: {
-                            SealedProductPictogramView(type: reference.product_type, setCode: setCode)
+                            SealedProductImageView(
+                                imagePath: reference.image_url,
+                                type: reference.product_type,
+                                setCode: setCode
+                            )
                         },
                         action: { onSelect(reference) }
                     )

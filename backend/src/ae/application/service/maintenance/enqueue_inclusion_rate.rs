@@ -51,6 +51,7 @@ fn resolved_line(card_name: &str, rate: &InclusionRate) -> String {
 
 #[async_trait]
 impl Enricher for InclusionRateEnricher {
+    type Key = CardId;
     type Lookup = InclusionRateLookup;
     const NAME: &'static str = "Inclusion rate";
     /// Requests overlap: EDHREC answers in ~0.65 s, the adapter spaces their starts.

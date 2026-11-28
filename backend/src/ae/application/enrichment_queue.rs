@@ -1,15 +1,16 @@
-//! In-memory queue that enriches cards with an external identifier, one source per queue.
+//! In-memory queue that enriches items (cards, product references) with an external attribute, one source per queue.
 //!
 //! The queue owns the whole protocol shared by every source: the unbounded channel, the set of
-//! cards currently in flight (a card is never queued twice) and the refresh of the card prices
-//! views once the queue drains. A source only says which cards are pending and how to resolve
+//! keys currently in flight (an item is never queued twice) and the refresh of the card prices
+//! views once the queue drains. A source only says which items are pending and how to resolve
 //! one of them — see [`Enricher`].
 
 use crate::application::error::{AppError, InfraError};
 use crate::application::repository::CardPricesViewRepository;
-use crate::domain::card::CardId;
 use async_trait::async_trait;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Display;
+use std::hash::Hash;
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::mpsc::error::SendError;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -18,21 +19,24 @@ use tokio::task::JoinSet;
 /// One enrichment source (e.g. Cardmarket id via Scryfall, Gatherer id).
 #[async_trait]
 pub trait Enricher: Send + Sync + 'static {
-    /// What `resolve` needs, besides the card id, to look the card up in the external source.
+    /// Identifies what is enriched (a [`CardId`](crate::domain::card::CardId), a reference id...).
+    type Key: Clone + Eq + Hash + Display + Send + Sync + 'static;
+
+    /// What `resolve` needs, besides the key, to look the item up in the external source.
     type Lookup: Send + 'static;
 
     /// Source name, used in logs.
     const NAME: &'static str;
 
-    /// How many cards are resolved at the same time at most.
+    /// How many items are resolved at the same time at most.
     const CONCURRENCY: usize = 1;
 
-    /// Cards still missing the enriched attribute.
-    async fn pending(&self) -> Result<Vec<(CardId, Self::Lookup)>, AppError>;
+    /// Items still missing the enriched attribute.
+    async fn pending(&self) -> Result<Vec<(Self::Key, Self::Lookup)>, AppError>;
 
-    /// Looks the card up and stores the result. An error is logged by the queue and does not
+    /// Looks the item up and stores the result. An error is logged by the queue and does not
     /// stop it.
-    async fn resolve(&self, card_id: &CardId, lookup: Self::Lookup) -> Result<(), AppError>;
+    async fn resolve(&self, key: &Self::Key, lookup: Self::Lookup) -> Result<(), AppError>;
 
     /// Source-specific work run when the queue drains, before the views are refreshed.
     async fn after_drain(&self) -> Result<(), AppError> {
@@ -43,8 +47,8 @@ pub trait Enricher: Send + Sync + 'static {
 /// Enqueue side of an enrichment queue. Its worker runs in its own task, see [`Self::spawn`].
 pub struct EnrichmentQueue<E: Enricher> {
     enricher: Arc<E>,
-    sender: UnboundedSender<(CardId, E::Lookup)>,
-    in_flight: Arc<InFlightCards>,
+    sender: UnboundedSender<(E::Key, E::Lookup)>,
+    in_flight: Arc<InFlightKeys<E::Key>>,
 }
 
 impl<E: Enricher> EnrichmentQueue<E> {
@@ -61,7 +65,7 @@ impl<E: Enricher> EnrichmentQueue<E> {
     ) -> (Self, EnrichmentWorker<E>) {
         let enricher = Arc::new(enricher);
         let (sender, receiver) = unbounded_channel();
-        let in_flight = Arc::new(InFlightCards::default());
+        let in_flight = Arc::new(InFlightKeys::<E::Key>::default());
         let worker = EnrichmentWorker {
             enricher: enricher.clone(),
             receiver,
@@ -76,28 +80,28 @@ impl<E: Enricher> EnrichmentQueue<E> {
         (queue, worker)
     }
 
-    /// Queues every pending card that is not already in flight and returns how many were queued.
+    /// Queues every pending item that is not already in flight and returns how many were queued.
     pub async fn enqueue_pending(&self) -> Result<usize, AppError> {
-        let cards = self.enricher.pending().await?;
-        self.enqueue(cards)
+        let items = self.enricher.pending().await?;
+        self.enqueue(items)
     }
 
     pub fn enricher(&self) -> &E {
         &self.enricher
     }
 
-    /// Queues the given cards that are not already in flight, whether pending or not, and
+    /// Queues the given items that are not already in flight, whether pending or not, and
     /// returns how many were queued.
-    pub fn enqueue(&self, cards: Vec<(CardId, E::Lookup)>) -> Result<usize, AppError> {
+    pub fn enqueue(&self, items: Vec<(E::Key, E::Lookup)>) -> Result<usize, AppError> {
         let mut enqueued = 0;
-        for (card_id, lookup) in cards {
-            if !self.in_flight.insert(card_id.clone()) {
+        for (key, lookup) in items {
+            if !self.in_flight.insert(key.clone()) {
                 continue;
             }
-            if let Err(SendError((card_id, _))) = self.sender.send((card_id, lookup)) {
-                self.in_flight.remove(&card_id);
+            if let Err(SendError((key, _))) = self.sender.send((key, lookup)) {
+                self.in_flight.remove(&key);
                 return Err(InfraError::QueueError(format!(
-                    "{} worker channel closed, cannot enqueue card",
+                    "{} worker channel closed, cannot enqueue item",
                     E::NAME
                 ))
                 .into());
@@ -110,26 +114,26 @@ impl<E: Enricher> EnrichmentQueue<E> {
 
 pub(super) struct EnrichmentWorker<E: Enricher> {
     enricher: Arc<E>,
-    receiver: UnboundedReceiver<(CardId, E::Lookup)>,
-    in_flight: Arc<InFlightCards>,
+    receiver: UnboundedReceiver<(E::Key, E::Lookup)>,
+    in_flight: Arc<InFlightKeys<E::Key>>,
     card_prices_view: Arc<dyn CardPricesViewRepository>,
 }
 
 impl<E: Enricher> EnrichmentWorker<E> {
-    /// Resolves up to `E::CONCURRENCY` cards at once until every sender is dropped and the
-    /// cards in progress are done.
+    /// Resolves up to `E::CONCURRENCY` items at once until every sender is dropped and the
+    /// items in progress are done.
     async fn run(mut self) {
         const {
             assert!(
                 E::CONCURRENCY > 0,
-                "an enricher resolves at least one card at a time"
+                "an enricher resolves at least one item at a time"
             )
         };
         tracing::info!("{} enrichment worker started.", E::NAME);
 
         let mut tasks: JoinSet<Result<(), AppError>> = JoinSet::new();
-        // The card of each task, found again by task id (a panicked task returns nothing).
-        let mut task_cards: HashMap<tokio::task::Id, CardId> = HashMap::new();
+        // The key of each task, found again by task id (a panicked task returns nothing).
+        let mut task_keys: HashMap<tokio::task::Id, E::Key> = HashMap::new();
         let mut channel_open = true;
 
         while channel_open || !tasks.is_empty() {
@@ -138,13 +142,13 @@ impl<E: Enricher> EnrichmentWorker<E> {
                     if channel_open && tasks.len() < E::CONCURRENCY =>
                 {
                     match received {
-                        Some((card_id, lookup)) => {
+                        Some((key, lookup)) => {
                             let enricher = self.enricher.clone();
                             let handle = tasks.spawn({
-                                let card_id = card_id.clone();
-                                async move { enricher.resolve(&card_id, lookup).await }
+                                let key = key.clone();
+                                async move { enricher.resolve(&key, lookup).await }
                             });
-                            task_cards.insert(handle.id(), card_id);
+                            task_keys.insert(handle.id(), key);
                         }
                         None => channel_open = false,
                     }
@@ -154,18 +158,18 @@ impl<E: Enricher> EnrichmentWorker<E> {
                         Ok((task_id, result)) => (task_id, result.map_err(|e| format!("{e:?}"))),
                         Err(e) => (e.id(), Err(format!("task failed: {e}"))),
                     };
-                    let Some(card_id) = task_cards.remove(&task_id) else {
+                    let Some(key) = task_keys.remove(&task_id) else {
                         continue;
                     };
                     if let Err(e) = outcome {
                         tracing::error!(
-                            "{} enrichment failed for card {}: {}",
+                            "{} enrichment failed for {}: {}",
                             E::NAME,
-                            card_id,
+                            key,
                             e
                         );
                     }
-                    self.in_flight.remove(&card_id);
+                    self.in_flight.remove(&key);
 
                     if tasks.is_empty() && self.receiver.is_empty() {
                         self.on_drained().await;
@@ -185,25 +189,30 @@ impl<E: Enricher> EnrichmentWorker<E> {
     }
 }
 
-/// Cards queued and not yet processed. The lock is never held across an `.await`, and no code
+/// Keys queued and not yet processed. The lock is never held across an `.await`, and no code
 /// path can panic while holding it, so a poisoned lock still guards a consistent set.
-#[derive(Default)]
-struct InFlightCards(Mutex<HashSet<CardId>>);
+struct InFlightKeys<K>(Mutex<HashSet<K>>);
 
-impl InFlightCards {
-    /// Returns `false` if the card was already in flight.
-    fn insert(&self, card_id: CardId) -> bool {
+impl<K> Default for InFlightKeys<K> {
+    fn default() -> Self {
+        Self(Mutex::default())
+    }
+}
+
+impl<K: Eq + Hash> InFlightKeys<K> {
+    /// Returns `false` if the key was already in flight.
+    fn insert(&self, key: K) -> bool {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(card_id)
+            .insert(key)
     }
 
-    fn remove(&self, card_id: &CardId) {
+    fn remove(&self, key: &K) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .remove(card_id);
+            .remove(key);
     }
 }
 
@@ -211,6 +220,7 @@ impl InFlightCards {
 mod tests {
     use super::*;
     use crate::application::repository::MockCardPricesViewRepository;
+    use crate::domain::card::CardId;
     use crate::domain::language_code::LanguageCode;
     use crate::domain::set_name::SetCode;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -243,6 +253,7 @@ mod tests {
 
     #[async_trait]
     impl Enricher for FakeEnricher {
+        type Key = CardId;
         type Lookup = ();
         const NAME: &'static str = "Fake";
 
@@ -416,6 +427,7 @@ mod tests {
 
     #[async_trait]
     impl Enricher for SlowEnricher {
+        type Key = CardId;
         type Lookup = ();
         const NAME: &'static str = "Slow";
         const CONCURRENCY: usize = 3;
@@ -507,6 +519,7 @@ mod tests {
 
         #[async_trait]
         impl Enricher for SerialEnricher {
+            type Key = CardId;
             type Lookup = ();
             const NAME: &'static str = "Serial";
 

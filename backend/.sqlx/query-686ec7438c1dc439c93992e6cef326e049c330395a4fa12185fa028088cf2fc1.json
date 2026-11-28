@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, set_code, product_type, name, tcgplayer_product_id, cardmarket_product_id\n            FROM product_reference\n            WHERE id = $1 AND NOT removed",
+  "query": "SELECT id, set_code, product_type, name, tcgplayer_product_id, cardmarket_product_id, image_status\n            FROM product_reference\n            WHERE set_code = $1 AND NOT removed\n            ORDER BY product_type, name, id",
   "describe": {
     "columns": [
       {
@@ -68,11 +68,22 @@
             "name": "cardmarket_product_id"
           }
         }
+      },
+      {
+        "ordinal": 6,
+        "name": "image_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_reference",
+            "name": "image_status"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Text"
       ]
     },
     "nullable": [
@@ -81,8 +92,9 @@
       false,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "e6a588f5f58eac5b0d79755bfc4e8af52fec0d16530ed5ac710f5a33d57f831e"
+  "hash": "686ec7438c1dc439c93992e6cef326e049c330395a4fa12185fa028088cf2fc1"
 }

@@ -14,6 +14,11 @@ struct CardArtworkTests {
         #expect(url?.absoluteString == "https://ae.piconsoft.fr/card-images/FDN_1_EN.webp?v=gatherer")
     }
 
+    @Test func resolvesTheImagePathOfASealedProductTheSameWay() {
+        let url = CardArtwork.url(imagePath: "/product-images/0f3c.webp", apiBaseURL: apiBaseURL)
+        #expect(url?.absoluteString == "https://ae.piconsoft.fr/product-images/0f3c.webp")
+    }
+
     @Test func keepsThePortOfALocalServer() {
         let url = CardArtwork.url(
             imagePath: "/card-images/FDN_1_EN.webp?v=scryfall",

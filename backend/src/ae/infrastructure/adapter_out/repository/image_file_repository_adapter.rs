@@ -1,18 +1,20 @@
 use crate::application::error::{AppError, InfraError};
-use crate::application::repository::CardImageRepository;
+use crate::application::repository::{CardImageRepository, ProductImageRepository};
 use crate::domain::card::CardId;
 use crate::domain::card_image::{CardFace, CardImages, card_image_file_name};
+use crate::domain::product_reference::product_image_file_name;
 use async_trait::async_trait;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-/// Card images stored as files in a folder shared with the frontend, which serves them.
-pub struct CardImageFileRepositoryAdapter {
+/// Card and Product reference images stored as files in a folder shared with the frontend, which
+/// serves them. The names never collide: a card's has underscores, a reference's is its uuid.
+pub struct ImageFileRepositoryAdapter {
     dir: PathBuf,
 }
 
-impl CardImageFileRepositoryAdapter {
+impl ImageFileRepositoryAdapter {
     pub fn new(dir: impl Into<PathBuf>) -> Self {
         Self { dir: dir.into() }
     }
@@ -48,7 +50,7 @@ fn io_error(path: &Path, e: std::io::Error) -> InfraError {
 }
 
 #[async_trait]
-impl CardImageRepository for CardImageFileRepositoryAdapter {
+impl CardImageRepository for ImageFileRepositoryAdapter {
     #[tracing::instrument(name = "card_image_repo.save", skip_all, fields(sentry.op = "file"))]
     async fn save(&self, card_id: &CardId, images: &CardImages) -> Result<(), AppError> {
         tokio::fs::create_dir_all(&self.dir)
@@ -65,6 +67,19 @@ impl CardImageRepository for CardImageFileRepositoryAdapter {
             Some(back) => self.write_atomically(&back_name, back).await?,
             None => self.remove_if_exists(&back_name).await?,
         }
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl ProductImageRepository for ImageFileRepositoryAdapter {
+    #[tracing::instrument(name = "product_image_repo.save_image", skip_all, fields(sentry.op = "file"))]
+    async fn save_image(&self, id: Uuid, image: &[u8]) -> Result<(), AppError> {
+        tokio::fs::create_dir_all(&self.dir)
+            .await
+            .map_err(|e| io_error(&self.dir, e))?;
+        self.write_atomically(&product_image_file_name(id), image)
+            .await?;
         Ok(())
     }
 }
@@ -104,7 +119,7 @@ mod tests {
     #[tokio::test]
     async fn save_writes_the_front_byte_for_byte_and_creates_the_folder() {
         let dir = TempDir::new();
-        let adapter = CardImageFileRepositoryAdapter::new(&dir.0);
+        let adapter = ImageFileRepositoryAdapter::new(&dir.0);
 
         adapter
             .save(
@@ -127,7 +142,7 @@ mod tests {
     #[tokio::test]
     async fn save_writes_both_faces_of_a_double_faced_card() {
         let dir = TempDir::new();
-        let adapter = CardImageFileRepositoryAdapter::new(&dir.0);
+        let adapter = ImageFileRepositoryAdapter::new(&dir.0);
 
         adapter
             .save(
@@ -150,7 +165,7 @@ mod tests {
     #[tokio::test]
     async fn save_replaces_previous_files_and_removes_a_stale_back() {
         let dir = TempDir::new();
-        let adapter = CardImageFileRepositoryAdapter::new(&dir.0);
+        let adapter = ImageFileRepositoryAdapter::new(&dir.0);
         adapter
             .save(
                 &card_id(),
@@ -185,7 +200,7 @@ mod tests {
         let dir = TempDir::new();
         // A non-empty folder where the image goes: a file cannot be renamed over it.
         std::fs::create_dir_all(dir.0.join("ISD_51_FR.webp").join("blocker")).unwrap();
-        let adapter = CardImageFileRepositoryAdapter::new(&dir.0);
+        let adapter = ImageFileRepositoryAdapter::new(&dir.0);
 
         let result = adapter
             .save(
@@ -205,7 +220,7 @@ mod tests {
     async fn save_fails_when_the_folder_cannot_be_created() {
         let dir = TempDir::new();
         std::fs::write(&dir.0, b"a file, not a folder").unwrap();
-        let adapter = CardImageFileRepositoryAdapter::new(dir.0.join("images"));
+        let adapter = ImageFileRepositoryAdapter::new(dir.0.join("images"));
 
         let result = adapter
             .save(
@@ -219,5 +234,23 @@ mod tests {
 
         assert!(result.is_err());
         let _ = std::fs::remove_file(&dir.0);
+    }
+
+    #[tokio::test]
+    async fn save_image_writes_the_product_image_named_after_the_reference() {
+        let dir = TempDir::new();
+        let adapter = ImageFileRepositoryAdapter::new(&dir.0);
+        let id = Uuid::from_u128(1);
+
+        adapter.save_image(id, b"box").await.unwrap();
+
+        assert_eq!(
+            files(&dir.0),
+            vec!["00000000-0000-0000-0000-000000000001.webp"]
+        );
+        assert_eq!(
+            std::fs::read(dir.0.join("00000000-0000-0000-0000-000000000001.webp")).unwrap(),
+            b"box"
+        );
     }
 }

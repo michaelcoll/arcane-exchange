@@ -37,7 +37,7 @@ pub(crate) async fn update_catalog(State(state): State<AppState>) -> Result<Stat
     post,
     path = "/maintenance/update-product-references",
     responses(
-        (status = 204, description = "Product references reloaded from MTGJSON"),
+        (status = 204, description = "Product references reloaded from MTGJSON, and the pending product images queued"),
     ),
     tag = "maintenance",
 )]

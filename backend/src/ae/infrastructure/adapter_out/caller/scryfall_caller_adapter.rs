@@ -5,6 +5,7 @@ use crate::infrastructure::adapter_out::caller::dto::{
     ScryfallBulkCardLine, ScryfallBulkDataList, ScryfallCardInfo,
 };
 use crate::infrastructure::adapter_out::caller::http;
+use crate::infrastructure::adapter_out::caller::image_encoding::jpeg_to_webp;
 use async_trait::async_trait;
 use flate2::read::GzDecoder;
 use futures::{StreamExt, TryStreamExt};
@@ -12,9 +13,6 @@ use ratelimit::Ratelimiter;
 use std::io::{BufRead, BufReader, Read};
 use tokio_util::io::{StreamReader, SyncIoBridge};
 use uuid::Uuid;
-
-/// Quality of the lossy WebP re-encoding of Scryfall JPEG images (0-100).
-const WEBP_QUALITY: f32 = 90.0;
 
 /// The `type` of the `bulk-data` entry holding every card in every language.
 const ALL_CARDS_BULK_TYPE: &str = "all_cards";
@@ -59,15 +57,6 @@ impl ScryfallCallerAdapter {
             .map_err(|e| InfraError::CallError(format!("WebP encoding task failed: {e}")))??;
         Ok(Some(webp))
     }
-}
-
-fn jpeg_to_webp(jpeg: &[u8]) -> Result<Vec<u8>, AppError> {
-    let rgb = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
-        .map_err(|e| InfraError::CallError(format!("invalid Scryfall JPEG image: {e}")))?
-        .to_rgb8();
-    let webp =
-        webp::Encoder::from_rgb(rgb.as_raw(), rgb.width(), rgb.height()).encode(WEBP_QUALITY);
-    Ok(webp.to_vec())
 }
 
 #[async_trait]

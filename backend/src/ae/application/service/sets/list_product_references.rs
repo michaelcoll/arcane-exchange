@@ -30,6 +30,7 @@ impl ListProductReferencesUseCase for ListProductReferencesService {
 mod tests {
     use super::*;
     use crate::application::repository::MockProductReferenceRepository;
+    use crate::domain::product_reference::ProductImageStatus;
     use crate::domain::purchase::SealedProductType;
     use uuid::Uuid;
 
@@ -42,6 +43,7 @@ mod tests {
             name: "Foundations Play Booster".to_string(),
             tcgplayer_product_id: None,
             cardmarket_product_id: None,
+            image_status: ProductImageStatus::Pending,
         };
         let expected = reference.clone();
         let mut repository = MockProductReferenceRepository::new();

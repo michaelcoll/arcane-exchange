@@ -29,7 +29,8 @@ on les lance.
 - **Backend** : `backend/src/ae/`, binaire `ae`, Axum + SQLx + Postgres.
 - **Web** : `frontend/`, Nuxt 4 en **SPA** (`ssr: false`) ; son serveur Nitro sert les assets
   et **proxifie `/api/v1/**` vers le backend** — le navigateur ne parle jamais au backend en direct.
-  Il sert aussi les images de cartes sous `/card-images/**`, lues dans le dossier que le backend
+  Il sert aussi les images de cartes sous `/card-images/**` et celles des produits sous
+  `/product-images/**`, lues dans le dossier que le backend
   alimente.
 - **iOS** : `ios-app/`, SwiftUI, iOS 26+, Swift 6 strict concurrency, iPhone seulement.
 - **Base** : un seul schéma Postgres, migrations SQLx dans `backend/migrations/`, appliquées au démarrage du
@@ -158,7 +159,12 @@ Tout tourne dans le même processus que l'API, sans ordonnanceur externe :
 - **Références de produit** (ADR-0028) : tâche planifiée quotidienne (cron in-process) ou
   `POST /maintenance/update-product-references`. Le `MtgJsonCaller` lit `SetList.json` ; le use case
   garde les cinq types de produit scellé des sets connus, upsert les références et supprime celles qui
-  ont disparu de MTGJSON, sauf si un achat y est relié (elles sont alors marquées retirées).
+  ont disparu de MTGJSON, sauf si un achat y est relié (elles sont alors marquées retirées). Il met
+  ensuite en file l'enrichissement des images : une `Enricher` télécharge via le `TcgPlayerCaller`
+  l'image 1000×1000 de chaque référence sans image qui a un id TCGplayer, la réencode en WebP et
+  l'écrit sous `{uuid}.webp` dans le dossier des images de cartes. Un « introuvable » ou une erreur la
+  laisse sans image, remise en file au prochain rafraîchissement. Nitro la sert sous
+  `/product-images/**`.
 - **Index de scan** : projection du catalogue servie par `GET /catalog/scan-index`, en JSON gzip avec
   un ETag tiré d'un hash de son contenu. Il est construit une fois, gardé en mémoire, et régénéré
   depuis la table au démarrage puis à la fin de chaque chargement réussi du catalogue ; tant qu'aucun

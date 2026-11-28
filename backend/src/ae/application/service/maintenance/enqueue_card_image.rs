@@ -214,6 +214,7 @@ impl Display for FaceWidths {
 
 #[async_trait]
 impl Enricher for CardImageEnricher {
+    type Key = CardId;
     type Lookup = CardImageLookup;
     const NAME: &'static str = "Card image";
 

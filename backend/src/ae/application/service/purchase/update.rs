@@ -97,7 +97,7 @@ mod tests {
     use crate::application::service::purchase::test_fixtures::{
         booster, day, purchase_id, single_card,
     };
-    use crate::domain::product_reference::ProductReference;
+    use crate::domain::product_reference::{ProductImageStatus, ProductReference};
     use crate::domain::purchase::SealedProductType;
     use crate::domain::set_name::SetCode;
     use uuid::Uuid;
@@ -129,6 +129,7 @@ mod tests {
             name: "Duskmourn Bundle".to_string(),
             tcgplayer_product_id: None,
             cardmarket_product_id: None,
+            image_status: ProductImageStatus::Pending,
         }
     }
 

@@ -33,6 +33,12 @@ export type Purchase = {
    */
   product_reference_id: string | null;
   /**
+   * Sealed product only: image of the Product reference it is linked to, relative to the
+   * frontend (e.g. `/product-images/{id}.webp`); `null` for a product the player typed in, or
+   * while the reference has no image.
+   */
+  image_url: string | null;
+  /**
    * Single card only.
    */
   card: PurchasedCard | null;

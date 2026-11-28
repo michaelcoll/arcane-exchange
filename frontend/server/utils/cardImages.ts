@@ -18,12 +18,39 @@ export function isCardImageFileName(name: string): boolean {
   return CARD_IMAGE_FILE_NAME.test(name);
 }
 
+/**
+ * `{uuid}.webp`, as written by the backend (`product_image_file_name`) in the same folder as the
+ * card images: a Product reference image.
+ */
+const PRODUCT_IMAGE_FILE_NAME =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
+
+export function isProductImageFileName(name: string): boolean {
+  return PRODUCT_IMAGE_FILE_NAME.test(name);
+}
+
 /** The stored image `name` in `dir`, or `null` when the card is still pending. */
-export async function findCardImage(
+export function findCardImage(
   dir: string | undefined,
   name: string,
 ): Promise<{ path: string; size: number } | null> {
-  if (!dir || !isCardImageFileName(name)) return null;
+  return findStoredImage(dir, name, isCardImageFileName);
+}
+
+/** The stored image `name` in `dir`, or `null` when the product has none yet. */
+export function findProductImage(
+  dir: string | undefined,
+  name: string,
+): Promise<{ path: string; size: number } | null> {
+  return findStoredImage(dir, name, isProductImageFileName);
+}
+
+async function findStoredImage(
+  dir: string | undefined,
+  name: string,
+  isValidName: (name: string) => boolean,
+): Promise<{ path: string; size: number } | null> {
+  if (!dir || !isValidName(name)) return null;
   const path = join(dir, name);
   try {
     const stats = await stat(path);

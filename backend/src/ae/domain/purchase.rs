@@ -92,6 +92,8 @@ pub enum PurchaseKind {
         set: SetName,
         /// The Product reference the purchase is linked to, when it is.
         product_reference_id: Option<Uuid>,
+        /// Whether the platform stores an image of the Product reference it is linked to.
+        has_product_image: bool,
     },
     /// The card, finish and quantity added with a purchase price.
     SingleCard {
@@ -185,6 +187,18 @@ pub struct NewSealedProduct {
     pub purchased_on: NaiveDate,
 }
 
+/// The fields of a Purchase an edit replaces: what is `None` is kept.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct PurchaseChanges {
+    pub amount: Option<PurchaseAmount>,
+    pub purchased_on: Option<NaiveDate>,
+    pub product_type: Option<SealedProductType>,
+    pub set_code: Option<SetCode>,
+    /// `Some(None)` clears the name, `None` keeps it.
+    pub name: Option<Option<String>>,
+    pub product_reference_id: Option<Uuid>,
+}
+
 /// The type, set and name a Purchase copies from the Product reference it is linked to, and the
 /// link itself.
 struct ReferenceCopy {
@@ -222,18 +236,6 @@ impl NewSealedProduct {
             purchased_on,
         }
     }
-}
-
-/// The fields of a Purchase an edit replaces: what is `None` is kept.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct PurchaseChanges {
-    pub amount: Option<PurchaseAmount>,
-    pub purchased_on: Option<NaiveDate>,
-    pub product_type: Option<SealedProductType>,
-    pub set_code: Option<SetCode>,
-    /// `Some(None)` clears the name, `None` keeps it.
-    pub name: Option<Option<String>>,
-    pub product_reference_id: Option<Uuid>,
 }
 
 impl PurchaseChanges {
@@ -368,6 +370,7 @@ mod tests {
                         name: "Foundations".to_string(),
                     },
                     product_reference_id: None,
+                    has_product_image: false,
                 },
                 amount: PurchaseAmount::try_new(amount).unwrap(),
                 purchased_on: NaiveDate::from_ymd_opt(2026, 11, 13).unwrap(),

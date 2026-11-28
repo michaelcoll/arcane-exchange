@@ -279,6 +279,13 @@ pub trait EnqueueCardImageUpdateUseCase: Send + Sync {
 
 #[async_trait]
 #[cfg_attr(test, automock)]
+pub trait EnqueueProductImageUpdateUseCase: Send + Sync {
+    /// Queues the Product references still without image that have a TCGplayer id.
+    async fn enqueue_pending_updates(&self) -> Result<usize, AppError>;
+}
+
+#[async_trait]
+#[cfg_attr(test, automock)]
 pub trait EnqueueInclusionRateUpdateUseCase: Send + Sync {
     /// Queues one card per English name that has no inclusion rate yet.
     async fn enqueue_pending_updates(&self) -> Result<usize, AppError>;
@@ -310,8 +317,8 @@ pub trait UpdateCatalogUseCase: Send + Sync {
 #[async_trait]
 #[cfg_attr(test, automock)]
 pub trait RefreshProductReferencesUseCase: Send + Sync {
-    /// Reloads the Product references from MTGJSON (ADR-0028). A failure of the source leaves the
-    /// stored references untouched.
+    /// Reloads the Product references from MTGJSON (ADR-0028), then queues the images they miss.
+    /// A failure of the source leaves the stored references untouched.
     async fn refresh_product_references(&self) -> Result<(), AppError>;
 }
 

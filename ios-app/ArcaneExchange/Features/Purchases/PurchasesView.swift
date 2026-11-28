@@ -131,7 +131,7 @@ struct PurchasesView: View {
     private func row(_ purchase: Purchase) -> some View {
         HStack(spacing: 12) {
             if let type = purchase.product_type, let set = purchase.set {
-                SealedProductPictogramView(type: type, setCode: set.code)
+                SealedProductImageView(imagePath: purchase.image_url, type: type, setCode: set.code)
             } else if let set = PurchaseCopy.set(of: purchase) {
                 SetSymbol(setCode: set.code)
                     .foregroundStyle(.secondary)

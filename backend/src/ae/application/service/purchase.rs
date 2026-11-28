@@ -33,6 +33,7 @@ pub(crate) mod test_fixtures {
                     name: "Foundations".to_string(),
                 },
                 product_reference_id: None,
+                has_product_image: false,
             },
             amount: PurchaseAmount::try_new(499).unwrap(),
             purchased_on: day(),

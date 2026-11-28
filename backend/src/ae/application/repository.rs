@@ -147,6 +147,21 @@ pub trait ProductReferenceRepository: Send + Sync {
     async fn find_by_set(&self, set_code: &SetCode) -> Result<Vec<ProductReference>, AppError>;
     /// The reference with this id, `None` when it is unknown or removed.
     async fn find(&self, id: Uuid) -> Result<Option<ProductReference>, AppError>;
+    /// The id and TCGplayer id of the references whose image is pending, the removed ones and the
+    /// ones without TCGplayer id left out.
+    async fn find_pending_image(&self) -> Result<Vec<(Uuid, u32)>, AppError>;
+    /// Records that the platform stores the image of the reference.
+    async fn mark_image_stored(&self, id: Uuid) -> Result<(), AppError>;
+    /// Records that TCGplayer has no image for the reference, so it is never queued again.
+    async fn mark_image_not_found(&self, id: Uuid) -> Result<(), AppError>;
+}
+
+/// Stored Product reference image files, named after the reference id.
+#[async_trait]
+#[cfg_attr(test, automock)]
+pub trait ProductImageRepository: Send + Sync {
+    /// Writes the WebP image of the reference atomically, replacing any previous file.
+    async fn save_image(&self, id: Uuid, image: &[u8]) -> Result<(), AppError>;
 }
 
 #[async_trait]

@@ -1,8 +1,10 @@
 use crate::application::caller::{MtgJsonCaller, MtgJsonSealedProduct};
 use crate::application::error::{AppError, InfraError};
 use crate::application::repository::{ProductReferenceRepository, SetNameRepository};
-use crate::application::use_case::RefreshProductReferencesUseCase;
-use crate::domain::product_reference::ProductReference;
+use crate::application::use_case::{
+    EnqueueProductImageUpdateUseCase, RefreshProductReferencesUseCase,
+};
+use crate::domain::product_reference::{ProductImageStatus, ProductReference};
 use crate::domain::purchase::SealedProductType;
 use crate::domain::set_name::SetCode;
 use async_trait::async_trait;
@@ -13,6 +15,7 @@ pub struct RefreshProductReferencesService {
     mtgjson_caller: Arc<dyn MtgJsonCaller>,
     set_name_repository: Arc<dyn SetNameRepository>,
     repository: Arc<dyn ProductReferenceRepository>,
+    enqueue_product_images: Arc<dyn EnqueueProductImageUpdateUseCase>,
 }
 
 impl RefreshProductReferencesService {
@@ -20,11 +23,13 @@ impl RefreshProductReferencesService {
         mtgjson_caller: Arc<dyn MtgJsonCaller>,
         set_name_repository: Arc<dyn SetNameRepository>,
         repository: Arc<dyn ProductReferenceRepository>,
+        enqueue_product_images: Arc<dyn EnqueueProductImageUpdateUseCase>,
     ) -> Self {
         Self {
             mtgjson_caller,
             set_name_repository,
             repository,
+            enqueue_product_images,
         }
     }
 }
@@ -57,6 +62,7 @@ fn to_reference(
         name: product.name,
         tcgplayer_product_id: product.tcgplayer_product_id,
         cardmarket_product_id: product.cardmarket_product_id,
+        image_status: ProductImageStatus::Pending,
     })
 }
 
@@ -84,6 +90,12 @@ impl RefreshProductReferencesUseCase for RefreshProductReferencesService {
         self.repository.synchronize(&references).await?;
 
         tracing::info!(count = references.len(), "Product references refreshed");
+
+        let queued = self
+            .enqueue_product_images
+            .enqueue_pending_updates()
+            .await?;
+        tracing::info!(queued, "Product reference images queued");
         Ok(())
     }
 }
@@ -93,6 +105,7 @@ mod tests {
     use super::*;
     use crate::application::caller::MockMtgJsonCaller;
     use crate::application::repository::{MockProductReferenceRepository, MockSetNameRepository};
+    use crate::application::use_case::MockEnqueueProductImageUpdateUseCase;
     use crate::domain::set_name::SetName;
     use uuid::Uuid;
 
@@ -120,6 +133,15 @@ mod tests {
             Box::pin(async move { Ok(products) })
         });
         caller
+    }
+
+    fn images_queued(times: usize) -> MockEnqueueProductImageUpdateUseCase {
+        let mut enqueue = MockEnqueueProductImageUpdateUseCase::new();
+        enqueue
+            .expect_enqueue_pending_updates()
+            .times(times)
+            .returning(|| Box::pin(async { Ok(0) }));
+        enqueue
     }
 
     fn known_sets(codes: &[&str]) -> MockSetNameRepository {
@@ -155,6 +177,7 @@ mod tests {
             Arc::new(caller_returning(products)),
             Arc::new(known_sets(sets)),
             Arc::new(repository),
+            Arc::new(images_queued(1)),
         )
         .refresh_product_references()
         .await
@@ -210,6 +233,7 @@ mod tests {
                 name: "Product 1".to_string(),
                 tcgplayer_product_id: Some(10),
                 cardmarket_product_id: Some(20),
+                image_status: ProductImageStatus::Pending,
             }]
         );
     }
@@ -260,6 +284,7 @@ mod tests {
             Arc::new(caller_returning(Vec::new())),
             Arc::new(known_sets(&["FDN"])),
             Arc::new(repository),
+            Arc::new(images_queued(0)),
         )
         .refresh_product_references()
         .await;
@@ -283,6 +308,7 @@ mod tests {
             Arc::new(caller),
             Arc::new(known_sets(&["FDN"])),
             Arc::new(repository),
+            Arc::new(images_queued(0)),
         )
         .refresh_product_references()
         .await;

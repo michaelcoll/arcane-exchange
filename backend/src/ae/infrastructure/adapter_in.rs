@@ -38,6 +38,18 @@ pub(crate) fn default_page_size() -> u32 {
     crate::domain::pagination::DEFAULT_PAGE_SIZE
 }
 
+/// The URL of the image of the Product reference `id`, served by the frontend under
+/// `/product-images`, `None` while the reference has no image. A reference's file is never
+/// replaced, so the URL can be cached as immutable.
+pub(crate) fn product_image_url(id: uuid::Uuid, has_image: bool) -> Option<String> {
+    has_image.then(|| {
+        format!(
+            "/product-images/{}",
+            crate::domain::product_reference::product_image_file_name(id)
+        )
+    })
+}
+
 /// A set, as several resources show it.
 #[derive(Serialize, Debug, TS, ToSchema)]
 #[serde(rename = "SetInfo")]

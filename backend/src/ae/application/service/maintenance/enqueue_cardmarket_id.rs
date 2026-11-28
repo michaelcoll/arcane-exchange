@@ -32,6 +32,7 @@ impl CardMarketIdEnricher {
 
 #[async_trait]
 impl Enricher for CardMarketIdEnricher {
+    type Key = CardId;
     /// The card's Scryfall id.
     type Lookup = Uuid;
     const NAME: &'static str = "CardMarket id";

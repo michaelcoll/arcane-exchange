@@ -8,4 +8,9 @@ export type ProductReference = {
    * The English name.
    */
   name: string;
+  /**
+   * Image of the product, relative to the frontend (e.g. `/product-images/{id}.webp`); `null`
+   * while the product has none.
+   */
+  image_url: string | null;
 };
