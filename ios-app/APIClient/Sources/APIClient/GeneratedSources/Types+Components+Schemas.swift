@@ -1167,6 +1167,13 @@ extension Components {
                 case product_type
             }
         }
+        /// What a profitability compares the amount of a Purchase to.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ProfitabilityBasisResponse`.
+        @frozen public enum ProfitabilityBasisResponse: String, Codable, Hashable, Sendable, CaseIterable {
+            case sealed = "sealed"
+            case content = "content"
+        }
         /// A card of the content of a Purchase, in a finish.
         ///
         /// - Remark: Generated from `#/components/schemas/PurchaseContentLineResponse`.
@@ -1247,48 +1254,65 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/lines_without_trend`.
             public var lines_without_trend: Swift.Int32
-            /// Profitability: the value of the content minus the amount of the Purchase, in cents,
-            /// negative when the content is worth less than was paid.
+            /// What the profitability is read on; `null` like the cents.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/profitability_basis`.
+            public var profitability_basis: Components.Schemas.ProfitabilityBasisResponse?
+            /// Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
+            /// when it is worth less than was paid. `null` for a closed product without Sealed value.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/profitability_cents`.
-            public var profitability_cents: Swift.Int64
-            /// The profitability as a percentage of the amount of the Purchase.
+            public var profitability_cents: Swift.Int64?
+            /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/profitability_percent`.
-            public var profitability_percent: Swift.Double
+            public var profitability_percent: Swift.Double?
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/purchase`.
             public var purchase: Components.Schemas.PurchaseResponse
+            /// Sealed value of the product, in cents: the current Cardmarket trend price of its Product
+            /// reference. `null` for a product that is not linked, or has no Cardmarket price.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/sealed_value_cents`.
+            public var sealed_value_cents: Swift.Int32?
             /// Creates a new `PurchaseDetailResponse`.
             ///
             /// - Parameters:
             ///   - content:
             ///   - content_value_cents: Sum of the quantities times the trend price of the lines that have one, in cents.
             ///   - lines_without_trend: Lines left out of the value because they have no trend price.
-            ///   - profitability_cents: Profitability: the value of the content minus the amount of the Purchase, in cents,
-            ///   - profitability_percent: The profitability as a percentage of the amount of the Purchase.
+            ///   - profitability_basis: What the profitability is read on; `null` like the cents.
+            ///   - profitability_cents: Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
+            ///   - profitability_percent: The profitability as a percentage of the amount of the Purchase; `null` like the cents.
             ///   - purchase:
+            ///   - sealed_value_cents: Sealed value of the product, in cents: the current Cardmarket trend price of its Product
             public init(
                 content: [Components.Schemas.PurchaseContentLineResponse],
                 content_value_cents: Swift.Int64,
                 lines_without_trend: Swift.Int32,
-                profitability_cents: Swift.Int64,
-                profitability_percent: Swift.Double,
-                purchase: Components.Schemas.PurchaseResponse
+                profitability_basis: Components.Schemas.ProfitabilityBasisResponse? = nil,
+                profitability_cents: Swift.Int64? = nil,
+                profitability_percent: Swift.Double? = nil,
+                purchase: Components.Schemas.PurchaseResponse,
+                sealed_value_cents: Swift.Int32? = nil
             ) {
                 self.content = content
                 self.content_value_cents = content_value_cents
                 self.lines_without_trend = lines_without_trend
+                self.profitability_basis = profitability_basis
                 self.profitability_cents = profitability_cents
                 self.profitability_percent = profitability_percent
                 self.purchase = purchase
+                self.sealed_value_cents = sealed_value_cents
             }
             public enum CodingKeys: String, CodingKey {
                 case content
                 case content_value_cents
                 case lines_without_trend
+                case profitability_basis
                 case profitability_cents
                 case profitability_percent
                 case purchase
+                case sealed_value_cents
             }
         }
         /// - Remark: Generated from `#/components/schemas/PurchaseKindResponse`.

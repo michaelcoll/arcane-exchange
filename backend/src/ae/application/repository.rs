@@ -409,6 +409,12 @@ pub trait PurchaseRepository: Send + Sync {
         id: PurchaseId,
     ) -> Result<Vec<PurchaseContentLine>, AppError>;
 
+    /// The Sealed value of `id` in cents: the last Cardmarket trend price of the Cardmarket id of
+    /// its Product reference. `None` when `id` is not linked, or the reference has no Cardmarket
+    /// id or no price. `PurchaseNotFound` if `id` is not one of `user_id`'s Purchases.
+    async fn sealed_value(&self, user_id: &UserId, id: PurchaseId)
+    -> Result<Option<u32>, AppError>;
+
     /// In one transaction, adds `quantity` copies of the card to the collection like
     /// [`CollectionEntryRepository::add`] and adds the card, its finish and the quantity to the
     /// content of the sealed product `id` (a line already there gets the quantity added).

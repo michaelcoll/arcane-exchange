@@ -87,15 +87,34 @@ package final class PurchaseDetailViewModel {
         return true
     }
 
-    /// The value of the content: the cards without a trend price count for nothing.
+    /// The value of the content, once a card is attached: the cards without a trend price count
+    /// for nothing.
     package var valueLabel: String? {
-        detail.map { Price.euros(cents: Int($0.content_value_cents)) }
+        guard let detail, !detail.content.isEmpty else { return nil }
+        return Price.euros(cents: Int(detail.content_value_cents))
     }
 
-    /// The value minus the price paid, in euros and in percent.
+    /// The Sealed value of the product; nil without a product reference or a Cardmarket price.
+    package var sealedValueLabel: String? {
+        detail?.sealed_value_cents.map { Price.euros(cents: Int($0)) }
+    }
+
+    /// The value minus the price paid, in euros and in percent; nil for a closed product without
+    /// Sealed value.
     package var profitabilityLabel: String? {
-        detail.map {
-            PurchaseCopy.profitability(cents: Int($0.profitability_cents), percent: $0.profitability_percent)
+        guard let cents = detail?.profitability_cents, let percent = detail?.profitability_percent else {
+            return nil
+        }
+        return PurchaseCopy.profitability(cents: Int(cents), percent: percent)
+    }
+
+    /// What the profitability is read on: the Sealed value or the content.
+    package var profitabilityBasisLabel: String? {
+        guard detail?.profitability_cents != nil else { return nil }
+        return switch detail?.profitability_basis {
+        case .sealed: "Calculée sur la valeur du scellé"
+        case .content: "Calculée sur la valeur du contenu"
+        case nil: nil
         }
     }
 

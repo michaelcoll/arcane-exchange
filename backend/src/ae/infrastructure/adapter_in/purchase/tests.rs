@@ -117,6 +117,7 @@ async fn get_purchase_returns_a_single_card_with_its_card_finish_and_quantity() 
             Ok(PurchaseDetail {
                 purchase: single_card_purchase(),
                 content: vec![],
+                sealed_value_cents: None,
             })
         })
     });
@@ -255,6 +256,7 @@ async fn get_purchase_returns_the_purchase_with_its_content_and_profitability() 
                             trend_cents: None,
                         },
                     ],
+                    sealed_value_cents: Some(12_000),
                 })
             })
         });
@@ -294,10 +296,61 @@ async fn get_purchase_returns_the_purchase_with_its_content_and_profitability() 
             ],
             "content_value_cents": 2000,
             "lines_without_trend": 1,
+            "sealed_value_cents": 12000,
             "profitability_cents": -2999,
             "profitability_percent": -2999.0 * 100.0 / 4999.0,
+            "profitability_basis": "content",
         })
     );
+}
+
+#[tokio::test]
+async fn get_purchase_of_a_closed_product_reads_its_profitability_on_the_sealed_value() {
+    let mut mock_uc = MockGetPurchaseUseCase::new();
+    mock_uc.expect_get_purchase().times(1).returning(|_, _| {
+        Box::pin(async {
+            Ok(PurchaseDetail {
+                purchase: purchase(None),
+                content: vec![],
+                sealed_value_cents: Some(5_999),
+            })
+        })
+    });
+    let app = create_router(AppState {
+        get_purchase_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let body = json_of(authed(app, Method::GET, &format!("/purchases/{ID}")).await).await;
+
+    assert_eq!(body["sealed_value_cents"], 5999);
+    assert_eq!(body["profitability_cents"], 1000);
+    assert_eq!(body["profitability_basis"], "sealed");
+}
+
+#[tokio::test]
+async fn get_purchase_of_a_closed_product_without_sealed_value_has_no_profitability() {
+    let mut mock_uc = MockGetPurchaseUseCase::new();
+    mock_uc.expect_get_purchase().times(1).returning(|_, _| {
+        Box::pin(async {
+            Ok(PurchaseDetail {
+                purchase: purchase(None),
+                content: vec![],
+                sealed_value_cents: None,
+            })
+        })
+    });
+    let app = create_router(AppState {
+        get_purchase_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let body = json_of(authed(app, Method::GET, &format!("/purchases/{ID}")).await).await;
+
+    assert_eq!(body["sealed_value_cents"], json!(null));
+    assert_eq!(body["profitability_cents"], json!(null));
+    assert_eq!(body["profitability_percent"], json!(null));
+    assert!(body.get("profitability_basis").is_none() || body["profitability_basis"].is_null());
 }
 
 #[tokio::test]

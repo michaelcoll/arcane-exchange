@@ -8133,7 +8133,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) and its profitability against the amount, in cents and in percent. Nothing of this is stored
+            /// The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value. Nothing of this is stored
             ///
             /// - Remark: Generated from `#/paths//purchases/{id}/get(get_purchase)/responses/200`.
             ///

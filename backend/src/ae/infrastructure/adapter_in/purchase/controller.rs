@@ -71,7 +71,7 @@ pub(crate) async fn list_purchases(
     path = "/purchases/{id}",
     params(("id" = uuid::Uuid, Path, description = "Purchase id")),
     responses(
-        (status = 200, description = "The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) and its profitability against the amount, in cents and in percent. Nothing of this is stored", body = PurchaseDetailResponse),
+        (status = 200, description = "The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value. Nothing of this is stored", body = PurchaseDetailResponse),
         (status = 401, description = "Missing or invalid token"),
         (status = 404, description = "Purchase not found, or not owned by the caller; `code` is `purchase_not_found`"),
     ),

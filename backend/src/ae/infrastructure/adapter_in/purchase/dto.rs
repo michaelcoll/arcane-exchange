@@ -1,7 +1,7 @@
 use crate::domain::error::FunctionalError;
 use crate::domain::purchase::{
-    Purchase, PurchaseContentLine, PurchaseDetail, PurchaseEditRequest, PurchaseKind,
-    PurchasedCard, SealedProductRequest, SealedProductSource, SealedProductType,
+    ProfitabilityBasis, Purchase, PurchaseContentLine, PurchaseDetail, PurchaseEditRequest,
+    PurchaseKind, PurchasedCard, SealedProductRequest, SealedProductSource, SealedProductType,
 };
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::adapter_in::collection::dto::card_image_urls;
@@ -196,6 +196,26 @@ impl From<PurchaseContentLine> for PurchaseContentLineResponse {
     }
 }
 
+/// What a profitability compares the amount of a Purchase to.
+#[derive(Debug, Serialize, TS, ToSchema)]
+#[serde(rename = "ProfitabilityBasis", rename_all = "snake_case")]
+#[ts(export)]
+pub enum ProfitabilityBasisResponse {
+    /// The Sealed value of the product, while no card is attached to it.
+    Sealed,
+    /// The value of the content, from the first card attached.
+    Content,
+}
+
+impl From<ProfitabilityBasis> for ProfitabilityBasisResponse {
+    fn from(basis: ProfitabilityBasis) -> Self {
+        match basis {
+            ProfitabilityBasis::Sealed => Self::Sealed,
+            ProfitabilityBasis::Content => Self::Content,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, TS, ToSchema)]
 #[serde(rename = "PurchaseDetail")]
 #[ts(export)]
@@ -206,20 +226,29 @@ pub struct PurchaseDetailResponse {
     pub content_value_cents: u64,
     /// Lines left out of the value because they have no trend price.
     pub lines_without_trend: u32,
-    /// Profitability: the value of the content minus the amount of the Purchase, in cents,
-    /// negative when the content is worth less than was paid.
-    pub profitability_cents: i64,
-    /// The profitability as a percentage of the amount of the Purchase.
-    pub profitability_percent: f64,
+    /// Sealed value of the product, in cents: the current Cardmarket trend price of its Product
+    /// reference. `null` for a product that is not linked, or has no Cardmarket price.
+    pub sealed_value_cents: Option<u32>,
+    /// Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
+    /// when it is worth less than was paid. `null` for a closed product without Sealed value.
+    pub profitability_cents: Option<i64>,
+    /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+    pub profitability_percent: Option<f64>,
+    /// What the profitability is read on; `null` like the cents.
+    #[schema(value_type = ProfitabilityBasisResponse, required = false)]
+    pub profitability_basis: Option<ProfitabilityBasisResponse>,
 }
 
 impl From<PurchaseDetail> for PurchaseDetailResponse {
     fn from(detail: PurchaseDetail) -> Self {
+        let profitability = detail.profitability();
         Self {
             content_value_cents: detail.content_value_cents(),
             lines_without_trend: detail.lines_without_trend(),
-            profitability_cents: detail.profitability_cents(),
-            profitability_percent: detail.profitability_percent(),
+            sealed_value_cents: detail.sealed_value_cents,
+            profitability_cents: profitability.map(|p| p.cents),
+            profitability_percent: profitability.map(|p| p.percent),
+            profitability_basis: profitability.map(|p| p.basis.into()),
             purchase: detail.purchase.into(),
             content: detail.content.into_iter().map(Into::into).collect(),
         }

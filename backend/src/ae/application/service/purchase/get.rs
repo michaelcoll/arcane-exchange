@@ -25,8 +25,13 @@ impl GetPurchaseUseCase for GetPurchaseService {
     ) -> Result<PurchaseDetail, AppError> {
         let purchase = self.repository.find(&user_id, id).await?;
         let content = self.repository.content(&user_id, id).await?;
+        let sealed_value_cents = self.repository.sealed_value(&user_id, id).await?;
 
-        Ok(PurchaseDetail { purchase, content })
+        Ok(PurchaseDetail {
+            purchase,
+            content,
+            sealed_value_cents,
+        })
     }
 }
 
@@ -64,6 +69,11 @@ mod tests {
             .withf(|user, id| user.as_str() == "user_1" && *id == purchase_id())
             .times(1)
             .returning(|_, _| Box::pin(async { Ok(vec![line()]) }));
+        mock_repository
+            .expect_sealed_value()
+            .withf(|user, id| user.as_str() == "user_1" && *id == purchase_id())
+            .times(1)
+            .returning(|_, _| Box::pin(async { Ok(Some(13_500)) }));
 
         let service = GetPurchaseService::new(Arc::new(mock_repository));
         let detail = service
@@ -73,6 +83,7 @@ mod tests {
 
         assert_eq!(detail.purchase, booster(None));
         assert_eq!(detail.content, vec![line()]);
+        assert_eq!(detail.sealed_value_cents, Some(13_500));
     }
 
     #[tokio::test]
@@ -83,6 +94,7 @@ mod tests {
             .times(1)
             .returning(|_, _| Box::pin(async { Err(FunctionalError::PurchaseNotFound.into()) }));
         mock_repository.expect_content().never();
+        mock_repository.expect_sealed_value().never();
 
         let service = GetPurchaseService::new(Arc::new(mock_repository));
         let result = service
