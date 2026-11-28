@@ -619,6 +619,85 @@ async fn update_purchase_propagates_refusals() {
 }
 
 #[tokio::test]
+async fn update_purchase_links_or_changes_the_product_reference() {
+    let reference_id = Uuid::new_v4();
+    let mut mock_uc = MockUpdatePurchaseUseCase::new();
+    mock_uc
+        .expect_update_purchase()
+        .withf(move |_, _, edit| {
+            edit.product_reference_id == Some(reference_id)
+                && edit.amount_cents.is_none()
+                && edit.name.is_none()
+        })
+        .times(1)
+        .returning(|_, _, _| Box::pin(async { Ok(purchase(None)) }));
+    let app = create_router(AppState {
+        update_purchase_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let response = authed_json(
+        app,
+        Method::PATCH,
+        &format!("/purchases/{ID}"),
+        json!({ "product_reference_id": reference_id }),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn update_purchase_refuses_to_remove_the_product_reference() {
+    let mut mock_uc = MockUpdatePurchaseUseCase::new();
+    mock_uc.expect_update_purchase().never();
+    let app = create_router(AppState {
+        update_purchase_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let response = authed_json(
+        app,
+        Method::PATCH,
+        &format!("/purchases/{ID}"),
+        json!({ "product_reference_id": null }),
+    )
+    .await;
+
+    assert_error(response, StatusCode::BAD_REQUEST, "invalid_request").await;
+}
+
+#[tokio::test]
+async fn update_purchase_refuses_an_unknown_or_removed_product_reference() {
+    let mut mock_uc = MockUpdatePurchaseUseCase::new();
+    mock_uc
+        .expect_update_purchase()
+        .times(1)
+        .returning(|_, _, _| {
+            Box::pin(async { Err(FunctionalError::ProductReferenceNotFound.into()) })
+        });
+    let app = create_router(AppState {
+        update_purchase_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let response = authed_json(
+        app,
+        Method::PATCH,
+        &format!("/purchases/{ID}"),
+        json!({ "product_reference_id": Uuid::new_v4() }),
+    )
+    .await;
+
+    assert_error(
+        response,
+        StatusCode::NOT_FOUND,
+        "product_reference_not_found",
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn delete_purchase_returns_no_content() {
     let mut mock_uc = MockDeletePurchaseUseCase::new();
     mock_uc

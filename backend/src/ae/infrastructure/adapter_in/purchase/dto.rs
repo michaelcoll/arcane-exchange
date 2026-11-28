@@ -333,21 +333,48 @@ pub(crate) struct UpdatePurchaseRequest {
     #[ts(optional)]
     #[schema(value_type = SealedProductTypeParam, required = false)]
     pub(crate) product_type: Option<SealedProductTypeParam>,
-    /// Code of a known set.
+    /// Code of a known set. Refused on a purchase linked to a product reference.
     #[serde(default)]
     #[ts(optional)]
     pub(crate) set_code: Option<String>,
-    /// An empty name clears the stored one.
+    /// An empty name clears the stored one. Refused on a purchase linked to a product reference.
     #[serde(default)]
     #[ts(optional)]
     pub(crate) name: Option<String>,
+    /// Links the purchase to this product reference, or switches it to another one: the reference's
+    /// type, set and name replace the purchase's. Not combinable with `product_type`, `set_code`
+    /// or `name`. Unknown or removed: `product_reference_not_found` (404). An explicit `null`
+    /// would remove the reference, which is refused (`invalid_request`, 400).
+    #[serde(default, deserialize_with = "explicit_null_or_value")]
+    #[ts(optional, type = "string")]
+    #[schema(value_type = Option<String>, format = Uuid, required = false)]
+    pub(crate) product_reference_id: Option<Option<Uuid>>,
+}
+
+/// Tells an absent field (`None`, through `default`) from an explicit `null` (`Some(None)`).
+fn explicit_null_or_value<'de, D>(deserializer: D) -> Result<Option<Option<Uuid>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<Uuid>::deserialize(deserializer).map(Some)
 }
 
 impl UpdatePurchaseRequest {
     pub(crate) fn into_domain(
         self,
     ) -> Result<PurchaseEditRequest, crate::application::error::AppError> {
+        let product_reference_id = match self.product_reference_id {
+            Some(None) => {
+                return Err(FunctionalError::InvalidRequest(
+                    "the product reference of a purchase cannot be removed".to_string(),
+                )
+                .into());
+            }
+            Some(Some(id)) => Some(id),
+            None => None,
+        };
         Ok(PurchaseEditRequest {
+            product_reference_id,
             amount_cents: self.amount_cents,
             purchased_on: self.purchased_on,
             product_type: self.product_type.map(Into::into),

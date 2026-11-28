@@ -8423,7 +8423,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Amount not strictly positive (`invalid_purchase_price`); type, set or name on a single card purchase, which only has an amount and a date (`invalid_request`)
+            /// Amount not strictly positive (`invalid_purchase_price`); type, set, name or product reference on a single card purchase, which only has an amount and a date; a type, set or name on a purchase linked to a product reference, which gets them from it; a product reference given with a type, set or name; a null product reference, which would remove it (`invalid_request`)
             ///
             /// - Remark: Generated from `#/paths//purchases/{id}/patch(update_purchase)/responses/400`.
             ///
@@ -8525,7 +8525,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Purchase not found, or not owned by the caller (`purchase_not_found`); unknown set (`set_not_found`)
+            /// Purchase not found, or not owned by the caller (`purchase_not_found`); unknown set (`set_not_found`); unknown or removed product reference (`product_reference_not_found`)
             ///
             /// - Remark: Generated from `#/paths//purchases/{id}/patch(update_purchase)/responses/404`.
             ///

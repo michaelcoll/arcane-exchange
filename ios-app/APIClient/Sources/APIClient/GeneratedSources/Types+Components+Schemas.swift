@@ -2489,17 +2489,24 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/UpdatePurchaseRequest/amount_cents`.
             public var amount_cents: Swift.Int32?
-            /// An empty name clears the stored one.
+            /// An empty name clears the stored one. Refused on a purchase linked to a product reference.
             ///
             /// - Remark: Generated from `#/components/schemas/UpdatePurchaseRequest/name`.
             public var name: Swift.String?
+            /// Links the purchase to this product reference, or switches it to another one: the reference's
+            /// type, set and name replace the purchase's. Not combinable with `product_type`, `set_code`
+            /// or `name`. Unknown or removed: `product_reference_not_found` (404). An explicit `null`
+            /// would remove the reference, which is refused (`invalid_request`, 400).
+            ///
+            /// - Remark: Generated from `#/components/schemas/UpdatePurchaseRequest/product_reference_id`.
+            public var product_reference_id: Swift.String?
             /// - Remark: Generated from `#/components/schemas/UpdatePurchaseRequest/product_type`.
             public var product_type: Components.Schemas.SealedProductTypeParam?
             /// Day of the purchase, `YYYY-MM-DD`.
             ///
             /// - Remark: Generated from `#/components/schemas/UpdatePurchaseRequest/purchased_on`.
             public var purchased_on: Swift.String?
-            /// Code of a known set.
+            /// Code of a known set. Refused on a purchase linked to a product reference.
             ///
             /// - Remark: Generated from `#/components/schemas/UpdatePurchaseRequest/set_code`.
             public var set_code: Swift.String?
@@ -2507,19 +2514,22 @@ extension Components {
             ///
             /// - Parameters:
             ///   - amount_cents: Amount paid, in cents, strictly positive (`invalid_purchase_price`, 400).
-            ///   - name: An empty name clears the stored one.
+            ///   - name: An empty name clears the stored one. Refused on a purchase linked to a product reference.
+            ///   - product_reference_id: Links the purchase to this product reference, or switches it to another one: the reference's
             ///   - product_type:
             ///   - purchased_on: Day of the purchase, `YYYY-MM-DD`.
-            ///   - set_code: Code of a known set.
+            ///   - set_code: Code of a known set. Refused on a purchase linked to a product reference.
             public init(
                 amount_cents: Swift.Int32? = nil,
                 name: Swift.String? = nil,
+                product_reference_id: Swift.String? = nil,
                 product_type: Components.Schemas.SealedProductTypeParam? = nil,
                 purchased_on: Swift.String? = nil,
                 set_code: Swift.String? = nil
             ) {
                 self.amount_cents = amount_cents
                 self.name = name
+                self.product_reference_id = product_reference_id
                 self.product_type = product_type
                 self.purchased_on = purchased_on
                 self.set_code = set_code
@@ -2527,6 +2537,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case amount_cents
                 case name
+                case product_reference_id
                 case product_type
                 case purchased_on
                 case set_code

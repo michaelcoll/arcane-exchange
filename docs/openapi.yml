@@ -1339,7 +1339,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchaseResponse'
         '400':
-          description: Amount not strictly positive (`invalid_purchase_price`); type, set or name on a single card purchase, which only has an amount and a date (`invalid_request`)
+          description: Amount not strictly positive (`invalid_purchase_price`); type, set, name or product reference on a single card purchase, which only has an amount and a date; a type, set or name on a purchase linked to a product reference, which gets them from it; a product reference given with a type, set or name; a null product reference, which would remove it (`invalid_request`)
           content:
             application/json:
               schema:
@@ -1351,7 +1351,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Purchase not found, or not owned by the caller (`purchase_not_found`); unknown set (`set_not_found`)
+          description: Purchase not found, or not owned by the caller (`purchase_not_found`); unknown set (`set_not_found`); unknown or removed product reference (`product_reference_not_found`)
           content:
             application/json:
               schema:
@@ -3567,7 +3567,17 @@ components:
           type:
           - string
           - 'null'
-          description: An empty name clears the stored one.
+          description: An empty name clears the stored one. Refused on a purchase linked to a product reference.
+        product_reference_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: |-
+            Links the purchase to this product reference, or switches it to another one: the reference's
+            type, set and name replace the purchase's. Not combinable with `product_type`, `set_code`
+            or `name`. Unknown or removed: `product_reference_not_found` (404). An explicit `null`
+            would remove the reference, which is refused (`invalid_request`, 400).
         product_type:
           $ref: '#/components/schemas/SealedProductTypeParam'
         purchased_on:
@@ -3580,7 +3590,7 @@ components:
           type:
           - string
           - 'null'
-          description: Code of a known set.
+          description: Code of a known set. Refused on a purchase linked to a product reference.
     UserProfileResponse:
       type: object
       required:

@@ -13,13 +13,17 @@ patch {
 body:json {
   {
     "amount_cents": 5499,
-    "name": ""
+    "product_reference_id": "00000000-0000-0000-0000-000000000001"
   }
 }
 
 docs {
-  Every field is optional: `amount_cents`, `purchased_on`, `product_type`, `set_code`, `name`
-  (an empty name clears it). A single card purchase only takes `amount_cents` and `purchased_on`.
-  The collection is untouched. `invalid_purchase_price` (400), `invalid_request` (400, type, set or
-  name on a single card purchase), `set_not_found` (404), `purchase_not_found` (404).
+  Every field is optional: `amount_cents`, `purchased_on`, `product_reference_id` (links the
+  purchase to a Product reference, or switches it to another one: its type, set and name replace
+  the purchase's), and for a purchase not linked `product_type`, `set_code`, `name` (an empty name
+  clears it). A single card purchase only takes `amount_cents` and `purchased_on`. The collection
+  is untouched. `invalid_purchase_price` (400), `invalid_request` (400: type, set or name on a
+  single card purchase or on a linked one, a reference given with a type, set or name, a null
+  reference), `set_not_found` (404), `purchase_not_found` (404), `product_reference_not_found`
+  (404).
 }

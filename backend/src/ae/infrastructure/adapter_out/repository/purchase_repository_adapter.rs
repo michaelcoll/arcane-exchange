@@ -356,7 +356,8 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
                 purchased_on = COALESCE($4, purchased_on),
                 product_type = COALESCE($5, product_type),
                 set_code     = COALESCE($6, set_code),
-                name         = CASE WHEN $7 THEN $8 ELSE name END
+                name         = CASE WHEN $7 THEN $8 ELSE name END,
+                product_reference_id = COALESCE($9, product_reference_id)
             WHERE id = $1
               AND user_id = $2
             "#,
@@ -367,7 +368,8 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
             changes.product_type.map(SealedProductType::as_str),
             changes.set_code.map(|code| code.to_string()),
             name_changes,
-            name
+            name,
+            changes.product_reference_id
         )
         .execute(&self.pool)
         .await
@@ -687,6 +689,54 @@ mod tests {
 
         match updated.kind {
             PurchaseKind::SealedProduct { name, .. } => assert_eq!(name, None),
+            other => panic!("Expected a sealed product, got {other:?}"),
+        }
+    }
+
+    #[sqlx::test]
+    async fn update_links_the_purchase_to_a_reference_and_keeps_its_amount_and_date(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let reference_id = Uuid::from_u128(2);
+        sqlx::query(
+            "INSERT INTO product_reference (id, set_code, product_type, name)
+             VALUES ($1, 'FDN', 'BUNDLE', 'Foundations Bundle')",
+        )
+        .bind(reference_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let purchase = repository
+            .create_sealed_product(&user("user-1"), booster(day(4), 777))
+            .await
+            .unwrap();
+
+        let updated = repository
+            .update(
+                &user("user-1"),
+                purchase.id,
+                PurchaseChanges {
+                    product_type: Some(SealedProductType::Bundle),
+                    name: Some(Some("Foundations Bundle".to_string())),
+                    product_reference_id: Some(reference_id),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(updated.amount, purchase.amount);
+        assert_eq!(updated.purchased_on, purchase.purchased_on);
+        match updated.kind {
+            PurchaseKind::SealedProduct {
+                product_type,
+                product_reference_id,
+                name,
+                ..
+            } => {
+                assert_eq!(product_type, SealedProductType::Bundle);
+                assert_eq!(product_reference_id, Some(reference_id));
+                assert_eq!(name.as_deref(), Some("Foundations Bundle"));
+            }
             other => panic!("Expected a sealed product, got {other:?}"),
         }
     }

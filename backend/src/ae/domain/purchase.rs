@@ -171,6 +171,8 @@ pub struct PurchaseEditRequest {
     pub set_code: Option<SetCode>,
     /// An empty or blank name clears the stored one.
     pub name: Option<String>,
+    /// The Product reference to link or switch to: its type, set and name replace the Purchase's.
+    pub product_reference_id: Option<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -231,6 +233,18 @@ pub struct PurchaseChanges {
     pub set_code: Option<SetCode>,
     /// `Some(None)` clears the name, `None` keeps it.
     pub name: Option<Option<String>>,
+    pub product_reference_id: Option<Uuid>,
+}
+
+impl PurchaseChanges {
+    /// Links the Purchase to `reference`, whose type, set and name replace its own.
+    pub fn link_to(&mut self, reference: ProductReference) {
+        let copy = ReferenceCopy::from(reference);
+        self.product_type = Some(copy.product_type);
+        self.set_code = Some(copy.set_code);
+        self.name = Some(Some(copy.name));
+        self.product_reference_id = Some(copy.product_reference_id);
+    }
 }
 
 /// A line of the content of a Purchase: a card in a finish, with the quantity it brought.
