@@ -3,7 +3,7 @@ use async_trait::async_trait;
 
 use crate::application::card_import_job::CardImportJob;
 use crate::domain::binder::{Binder, BinderId, ReceivingBinder};
-use crate::domain::card::{Card, CardId, CollectionEntry, CopyId};
+use crate::domain::card::{Card, CardId, CollectionEntry, CopyId, ImpressionId};
 use crate::domain::card_import::{CardImport, CardImportId};
 use crate::domain::card_offer::CardOfferSortField;
 use crate::domain::catalog::{ScanIndex, TrendPrices};
@@ -354,7 +354,7 @@ pub trait TrendPricesUseCase: Send + Sync {
     /// `InvalidRequest` (`400`) for more than 500 cards.
     async fn get_trend_prices(
         &self,
-        cards: Vec<(SetCode, String)>,
+        cards: Vec<ImpressionId>,
     ) -> Result<Vec<TrendPrices>, AppError>;
 }
 

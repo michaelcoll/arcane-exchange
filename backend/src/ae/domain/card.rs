@@ -4,10 +4,43 @@ use crate::domain::language_code::LanguageCode;
 use crate::domain::price::PriceGuide;
 use crate::domain::rarity_code::RarityCode;
 use crate::domain::set_name::{SetCode, SetName};
+use serde::Serialize;
 use std::fmt::{Display, Formatter};
 
 /// The longest collector number a Card, and the `collector_number` columns, accept.
 pub const MAX_COLLECTOR_NUMBER_LENGTH: usize = 10;
+
+/// Identifies an **Impression**: a set and a collector number, all languages together. Does not
+/// normalize the number: the catalog's form (no leading zeros) is up to the caller.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub struct ImpressionId {
+    pub set_code: SetCode,
+    pub collector_number: String,
+}
+
+impl ImpressionId {
+    pub fn try_new(
+        set_code: impl Into<SetCode>,
+        collector_number: impl Into<String>,
+    ) -> Result<Self, FunctionalError> {
+        let collector_number = collector_number.into();
+        if collector_number.chars().count() > MAX_COLLECTOR_NUMBER_LENGTH {
+            return Err(FunctionalError::InvalidCollectorNumber(format!(
+                "collector number must be {MAX_COLLECTOR_NUMBER_LENGTH} characters or less (got {})",
+                collector_number
+            )));
+        }
+
+        Ok(ImpressionId {
+            set_code: set_code.into(),
+            collector_number,
+        })
+    }
+
+    pub fn new(set_code: impl Into<SetCode>, collector_number: impl Into<String>) -> Self {
+        Self::try_new(set_code, collector_number).expect("invalid collector number")
+    }
+}
 
 /// Identifies a card **definition** in the catalog: one printing, in one language. Does not
 /// carry the finish — a definition is shared by its normal and foil copies (see [`CopyId`]).
@@ -24,16 +57,13 @@ impl CardId {
         collector_number: impl Into<String>,
         language_code: LanguageCode,
     ) -> Result<Self, FunctionalError> {
-        let collector_number = collector_number.into();
-        if collector_number.chars().count() > MAX_COLLECTOR_NUMBER_LENGTH {
-            return Err(FunctionalError::InvalidCollectorNumber(format!(
-                "collector number must be {MAX_COLLECTOR_NUMBER_LENGTH} characters or less (got {})",
-                collector_number
-            )));
-        }
+        let ImpressionId {
+            set_code,
+            collector_number,
+        } = ImpressionId::try_new(set_code, collector_number)?;
 
         Ok(CardId {
-            set_code: set_code.into(),
+            set_code,
             collector_number,
             language_code,
         })
@@ -214,6 +244,17 @@ mod tests {
     fn try_new_card_id_with_valid_collector_number_creates_instance() {
         let result = CardId::try_new("FDN", "1234567890", LanguageCode::EN);
         assert!(result.is_ok());
+    }
+
+    #[test]
+    fn try_new_impression_id_with_too_long_collector_number_returns_error() {
+        let result = ImpressionId::try_new("FDN", "12345678901");
+        match result {
+            Err(FunctionalError::InvalidCollectorNumber(msg)) => {
+                assert!(msg.contains("collector number must be 10 characters or less"))
+            }
+            _ => panic!("Expected InvalidCollectorNumber variant"),
+        }
     }
 
     #[test]

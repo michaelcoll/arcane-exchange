@@ -81,16 +81,15 @@ mod tests {
     use super::*;
     use crate::application::error::InfraError;
     use crate::application::repository::MockCatalogRepository;
+    use crate::domain::card::ImpressionId;
     use crate::domain::rarity_code::RarityCode;
-    use crate::domain::set_name::SetCode;
     use flate2::read::GzDecoder;
     use serde_json::{Value, json};
     use std::io::Read;
 
     fn entry(set: &str, number: &str) -> ScanIndexEntry {
         ScanIndexEntry {
-            set_code: SetCode::new(set),
-            collector_number: number.to_string(),
+            impression: ImpressionId::new(set, number),
             rarity: RarityCode::R,
             name: format!("Card {number}"),
             french_name: Some(format!("Carte {number}")),

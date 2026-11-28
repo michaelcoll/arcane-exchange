@@ -2,6 +2,7 @@ use super::dto::{
     ScanIndexEntryResponse, TrendPriceResponse, TrendPricesRequest, TrendPricesResponse,
 };
 use crate::application::error::AppError;
+use crate::domain::card::ImpressionId;
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::AppState;
 use crate::infrastructure::adapter_in::auth_extractor::AuthenticatedUser;
@@ -89,7 +90,8 @@ pub(crate) async fn get_trend_prices(
                 .iter()
                 .map(|card| card.collector_number.clone()),
         )
-        .collect();
+        .map(|(set_code, number)| ImpressionId::try_new(set_code, number))
+        .collect::<Result<Vec<_>, _>>()?;
 
     let prices = state.trend_prices_use_case.get_trend_prices(keys).await?;
 

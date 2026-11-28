@@ -3,7 +3,7 @@ use serde::Serialize;
 use std::fmt::Display;
 
 /// Serialized as its uppercase code (`"MKM"`), like [`Display`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct SetCode(String);
 
 impl SetCode {

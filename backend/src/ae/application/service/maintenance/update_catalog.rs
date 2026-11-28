@@ -2,7 +2,7 @@ use crate::application::caller::{ScryfallBulkCard, ScryfallCaller};
 use crate::application::error::{AppError, InfraError};
 use crate::application::repository::CatalogRepository;
 use crate::application::use_case::{ScanIndexUseCase, UpdateCatalogUseCase};
-use crate::domain::card::MAX_COLLECTOR_NUMBER_LENGTH;
+use crate::domain::card::ImpressionId;
 use crate::domain::catalog::{CatalogCard, CatalogSet};
 use crate::domain::rarity_code::RarityCode;
 use crate::domain::set_name::SetCode;
@@ -164,10 +164,7 @@ impl CatalogBuilder {
                 }
             }
         }
-        cards.sort_by(|a, b| {
-            (a.set_code.to_string(), &a.collector_number)
-                .cmp(&(b.set_code.to_string(), &b.collector_number))
-        });
+        cards.sort_by(|a, b| a.impression.cmp(&b.impression));
         let catalog = Catalog {
             sets: sets.into_values().collect(),
             cards,
@@ -195,9 +192,8 @@ fn to_catalog_card(entry: Entry) -> Result<(CatalogCard, CatalogSet), String> {
 
     let label = format!("{}/{}", reference.set_code, reference.collector_number);
     let set_code = SetCode::try_new(&reference.set_code).map_err(|e| format!("{label}: {e:?}"))?;
-    if reference.collector_number.chars().count() > MAX_COLLECTOR_NUMBER_LENGTH {
-        return Err(format!("{label}: collector number too long"));
-    }
+    let impression = ImpressionId::try_new(set_code.clone(), reference.collector_number.clone())
+        .map_err(|_| format!("{label}: collector number too long"))?;
     // Scryfall's `bonus` rarity (a card outside the booster slots) is a Special.
     let rarity = match reference.rarity.as_str() {
         "bonus" => RarityCode::S,
@@ -219,8 +215,7 @@ fn to_catalog_card(entry: Entry) -> Result<(CatalogCard, CatalogSet), String> {
         released_at: reference.released_at,
     };
     let card = CatalogCard {
-        set_code,
-        collector_number: reference.collector_number,
+        impression,
         rarity,
         name,
         french_name,
@@ -327,16 +322,22 @@ mod tests {
 
     impl Loaded {
         fn card(&self, set: &str, number: &str) -> Option<&CatalogCard> {
-            self.cards
-                .iter()
-                .find(|card| card.set_code.to_string() == set && card.collector_number == number)
+            self.cards.iter().find(|card| {
+                card.impression.set_code.to_string() == set
+                    && card.impression.collector_number == number
+            })
         }
 
         fn keys(&self) -> Vec<String> {
             let mut keys: Vec<String> = self
                 .cards
                 .iter()
-                .map(|card| format!("{}/{}", card.set_code, card.collector_number))
+                .map(|card| {
+                    format!(
+                        "{}/{}",
+                        card.impression.set_code, card.impression.collector_number
+                    )
+                })
                 .collect();
             keys.sort();
             keys
