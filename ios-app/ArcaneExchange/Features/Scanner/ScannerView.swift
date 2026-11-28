@@ -52,7 +52,7 @@ struct ScannerView: View {
         .onDisappear { scanner.stop() }
         // On opening and whenever a card joins the batch (scanned, replaced or picked from the
         // catalog), not on a quantity change; no network just hides the prices.
-        .task(id: scanner.batch.lines.map { "\($0.set)-\($0.number)" }) {
+        .task(id: scanner.batch.lines.map(\.impression)) {
             await scanner.refreshPrices()
         }
         .sensoryFeedback(.success, trigger: scanner.recognitionCount)

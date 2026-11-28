@@ -3,10 +3,10 @@ import Testing
 @testable import ArcaneExchangeCore
 
 struct ReadingStabiliserTests {
-    let card = RecognisedCard(set: "MOM", number: "123", language: .english, rarity: "R", name: "Elesh Norn",
-                              frenchName: nil)
-    let other = RecognisedCard(set: "MOM", number: "124", language: .english, rarity: "R", name: "Other",
-                               frenchName: nil)
+    let card = RecognisedCard(impression: ImpressionId(set: "MOM", number: "123"), language: .english,
+                              rarity: "R", name: "Elesh Norn", frenchName: nil)
+    let other = RecognisedCard(impression: ImpressionId(set: "MOM", number: "124"), language: .english,
+                               rarity: "R", name: "Other", frenchName: nil)
 
     @Test func retainsACardSeenOnTwoConsecutiveFrames() {
         var stabiliser = ReadingStabiliser()

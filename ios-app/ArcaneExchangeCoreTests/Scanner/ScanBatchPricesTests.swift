@@ -51,9 +51,9 @@ struct ScanBatchPricesTests {
         scan(reprieve, into: scanner, from: 15)
         await scanner.refreshPrices()
 
-        let eleshLine = scanner.batch.lines.first { $0.set == "MOM" && $0.number == "123" }!
-        let foilReprieve = scanner.batch.lines.first { $0.number == "45" && $0.foil }!
-        let reprieveLine = scanner.batch.lines.first { $0.number == "45" && !$0.foil }!
+        let eleshLine = scanner.batch.lines.first { $0.impression == ImpressionId(set: "MOM", number: "123") }!
+        let foilReprieve = scanner.batch.lines.first { $0.impression.number == "45" && $0.foil }!
+        let reprieveLine = scanner.batch.lines.first { $0.impression.number == "45" && !$0.foil }!
         #expect(scanner.lineCents(of: eleshLine) == 2000)
         #expect(scanner.lineCents(of: reprieveLine) == 20)
         #expect(scanner.lineCents(of: foilReprieve) == nil)
@@ -97,12 +97,12 @@ struct ScanBatchPricesTests {
         #expect(api.calls.isEmpty)
     }
 
-    private let line123 = ScanBatchLine(set: "MOM", number: "123", language: .french, foil: false, quantity: 1,
-                                        rarity: "R", name: "Elesh Norn", frenchName: nil)
+    private let line123 = ScanBatchLine(impression: ImpressionId(set: "MOM", number: "123"), language: .french,
+                                        foil: false, quantity: 1, rarity: "R", name: "Elesh Norn", frenchName: nil)
 
     @Test func unitCentsIsOneCopyInItsFinish() async {
         let prices = ScanBatchPrices(api: FakeAPI.trendPrices(["123": (1000, 5000)]))
-        let key = CardKey(set: "MOM", number: "123")
+        let key = ImpressionId(set: "MOM", number: "123")
         await prices.refresh(for: [line123])
 
         #expect(prices.unitCents(of: key, foil: false) == 1000)
@@ -113,14 +113,14 @@ struct ScanBatchPricesTests {
         let prices = ScanBatchPrices(api: FakeAPI.trendPrices(["123": (1000, nil)]))
         await prices.refresh(for: [line123])
 
-        #expect(prices.unitCents(of: CardKey(set: "MOM", number: "123"), foil: true) == nil)
-        #expect(prices.unitCents(of: CardKey(set: "MOM", number: "999"), foil: false) == nil)
+        #expect(prices.unitCents(of: ImpressionId(set: "MOM", number: "123"), foil: true) == nil)
+        #expect(prices.unitCents(of: ImpressionId(set: "MOM", number: "999"), foil: false) == nil)
     }
 
     @Test func unitCentsIsNilBeforeTheAnswerAndWhenTheNetworkFails() async {
         let api = FakeAPI.trendPrices(["123": (1000, nil)])
         let prices = ScanBatchPrices(api: api)
-        let key = CardKey(set: "MOM", number: "123")
+        let key = ImpressionId(set: "MOM", number: "123")
         let lines = [line123]
         #expect(prices.unitCents(of: key, foil: false) == nil)
 

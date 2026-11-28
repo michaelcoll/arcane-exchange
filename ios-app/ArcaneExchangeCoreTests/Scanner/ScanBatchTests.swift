@@ -5,7 +5,7 @@ import Testing
 
 struct ScanBatchTests {
     private func card(_ number: String, set: String = "MOM", language: CardLanguage = .french) -> RecognisedCard {
-        RecognisedCard(set: set, number: number, language: language, rarity: "C", name: "Card \(number)",
+        RecognisedCard(impression: ImpressionId(set: set, number: number), language: language, rarity: "C", name: "Card \(number)",
                        frenchName: nil)
     }
 
@@ -17,8 +17,7 @@ struct ScanBatchTests {
         #expect(added)
         #expect(batch.lines.count == 1)
         #expect(batch.lines[0].quantity == 1)
-        #expect(batch.lines[0].set == "MOM")
-        #expect(batch.lines[0].number == "1")
+        #expect(batch.lines[0].impression == ImpressionId(set: "MOM", number: "1"))
         #expect(batch.lines[0].language == .french)
         #expect(batch.lines[0].foil == false)
         #expect(batch.lines[0].displayName == "Card 1")
@@ -31,7 +30,7 @@ struct ScanBatchTests {
         _ = batch.addFromCamera(card("1"), foil: false)
         _ = batch.addFromCamera(card("2"), foil: false)
 
-        #expect(batch.lines.map(\.number) == ["2", "1"])
+        #expect(batch.lines.map(\.impression.number) == ["2", "1"])
     }
 
     @Test func ignoresTheSameCardReadTwiceInARow() {
@@ -62,7 +61,7 @@ struct ScanBatchTests {
         let added = batch.addFromCamera(card("1"), foil: false)
 
         #expect(added)
-        #expect(batch.lines.map(\.number) == ["1", "2"])
+        #expect(batch.lines.map(\.impression.number) == ["1", "2"])
         #expect(batch.lines[0].quantity == 2)
         #expect(batch.cardCount == 3)
     }
@@ -96,7 +95,7 @@ struct ScanBatchTests {
         let undone = batch.undoLastCameraAdd()
 
         #expect(undone)
-        #expect(batch.lines.map(\.number) == ["1"])
+        #expect(batch.lines.map(\.impression.number) == ["1"])
     }
 
     @Test func undoOnlyTakesOffTheCopyJustAdded() {
@@ -107,7 +106,7 @@ struct ScanBatchTests {
 
         _ = batch.undoLastCameraAdd()
 
-        #expect(batch.lines.first { $0.number == "1" }?.quantity == 1)
+        #expect(batch.lines.first { $0.impression.number == "1" }?.quantity == 1)
         #expect(batch.cardCount == 2)
     }
 
@@ -184,7 +183,7 @@ struct ScanBatchTests {
         let added = batch.addFromCamera(card("1"), foil: false)
 
         #expect(!added)
-        #expect(batch.lines.first { $0.number == "1" }?.quantity == 255)
+        #expect(batch.lines.first { $0.impression.number == "1" }?.quantity == 255)
     }
 
     @Test func clearsTheLinesAndStartsANewBatchIdentity() {

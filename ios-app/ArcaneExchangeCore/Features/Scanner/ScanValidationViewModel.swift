@@ -46,7 +46,7 @@ package final class ScanValidationViewModel {
     package var rejectedLineIDs: Set<ScanBatchLine.Key> {
         Set(scanner.batch.lines.filter { line in
             unknownCards.contains {
-                $0.set_code == line.set && $0.collector_number == line.number
+                ImpressionId(set: $0.set_code, number: $0.collector_number) == line.impression
                     && $0.language_code == line.language.rawValue
             }
         }.map(\.id))
@@ -68,8 +68,8 @@ package final class ScanValidationViewModel {
             batch_id: batch.id.uuidString.lowercased(),
             binder_id: binderID,
             lines: batch.lines.map {
-                .init(collector_number: $0.number, foil: $0.foil, language_code: $0.language.rawValue,
-                      quantity: Int32($0.quantity), set_code: $0.set)
+                .init(collector_number: $0.impression.number, foil: $0.foil, language_code: $0.language.rawValue,
+                      quantity: Int32($0.quantity), set_code: $0.impression.set)
             },
             sealed_product_id: sealedProductID
         )

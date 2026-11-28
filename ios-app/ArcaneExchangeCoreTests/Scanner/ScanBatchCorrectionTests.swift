@@ -5,7 +5,7 @@ import Testing
 
 struct ScanBatchCorrectionTests {
     private func card(_ number: String, set: String = "MOM", language: CardLanguage = .french) -> RecognisedCard {
-        RecognisedCard(set: set, number: number, language: language, rarity: "C", name: "Card \(number)",
+        RecognisedCard(impression: ImpressionId(set: set, number: number), language: language, rarity: "C", name: "Card \(number)",
                        frenchName: nil)
     }
 
@@ -24,12 +24,12 @@ struct ScanBatchCorrectionTests {
 
         #expect(batch.lines.count == 1)
         #expect(batch.lines[0].language == .english)
-        #expect(batch.lines[0].number == "1")
+        #expect(batch.lines[0].impression.number == "1")
     }
 
     @Test func showsTheNameInTheLanguageOfALine() {
-        let elesh = RecognisedCard(set: "MOM", number: "1", language: .english, rarity: "R", name: "Elesh Norn",
-                                   frenchName: "Elesh Norn, Mère des Machines")
+        let elesh = RecognisedCard(impression: ImpressionId(set: "MOM", number: "1"), language: .english,
+                                   rarity: "R", name: "Elesh Norn", frenchName: "Elesh Norn, Mère des Machines")
         var batch = batch((elesh, false))
         #expect(batch.lines[0].displayName == "Elesh Norn")
 
@@ -63,7 +63,7 @@ struct ScanBatchCorrectionTests {
 
         batch.setLanguage(.german, ofLine: middle)
 
-        #expect(batch.lines.map(\.number) == ["3", "2", "1"])
+        #expect(batch.lines.map(\.impression.number) == ["3", "2", "1"])
     }
 
     @Test func mergesTwoLinesMadeIdenticalByACorrection() {
@@ -74,7 +74,7 @@ struct ScanBatchCorrectionTests {
         batch.setLanguage(.english, ofLine: french)
 
         #expect(batch.lines.count == 2)
-        let merged = batch.lines.first { $0.number == "1" }
+        let merged = batch.lines.first { $0.impression.number == "1" }
         #expect(merged?.language == .english)
         #expect(merged?.quantity == 4)
         #expect(batch.cardCount == 5)
@@ -87,14 +87,14 @@ struct ScanBatchCorrectionTests {
 
         batch.setLanguage(.english, ofLine: batch.lines[0].id)
 
-        #expect(batch.lines.first { $0.number == "1" }?.quantity == 255)
+        #expect(batch.lines.first { $0.impression.number == "1" }?.quantity == 255)
     }
 
     @Test func ignoresACorrectionOfAnUnknownLine() {
         var batch = batch((card("1"), false))
         let before = batch
 
-        let unknown = ScanBatchLine.Key(set: "ZZZ", number: "9", language: .english, foil: false)
+        let unknown = ScanBatchLine.Key(impression: ImpressionId(set: "ZZZ", number: "9"), language: .english, foil: false)
         batch.setLanguage(.english, ofLine: unknown)
         batch.setFoil(true, ofLine: unknown)
 
@@ -109,8 +109,7 @@ struct ScanBatchCorrectionTests {
 
         #expect(batch.lines.count == 1)
         let line = batch.lines[0]
-        #expect(line.set == "ONE")
-        #expect(line.number == "99")
+        #expect(line.impression == ImpressionId(set: "ONE", number: "99"))
         #expect(line.displayName == "Card 99")
         #expect(line.quantity == 3)
         #expect(line.language == .german)
@@ -132,7 +131,7 @@ struct ScanBatchCorrectionTests {
 
         batch.addFromCatalog(card("2"), language: .japanese, foil: true)
 
-        #expect(batch.lines.map(\.number) == ["2", "1"])
+        #expect(batch.lines.map(\.impression.number) == ["2", "1"])
         #expect(batch.lines[0].quantity == 1)
         #expect(batch.lines[0].language == .japanese)
         #expect(batch.lines[0].foil)
@@ -143,7 +142,7 @@ struct ScanBatchCorrectionTests {
 
         batch.addFromCatalog(card("1"), language: .french, foil: false)
 
-        #expect(batch.lines.map(\.number) == ["1", "2"])
+        #expect(batch.lines.map(\.impression.number) == ["1", "2"])
         #expect(batch.lines[0].quantity == 2)
     }
 

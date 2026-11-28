@@ -18,13 +18,14 @@ struct CardRecogniserTests {
     @Test func recognisesACardFromItsPrintedLine() {
         let card = CardRecogniser.recognise(lines: ["Elesh Norn", "R 0123", "MOM • FR", "Jean Dupont"], in: index)
 
-        #expect(card == RecognisedCard(set: "MOM", number: "123", language: .french, rarity: "R",
-                                       name: "Elesh Norn", frenchName: "Elesh Norn, Mère des Machines"))
+        #expect(card == RecognisedCard(impression: ImpressionId(set: "MOM", number: "123"), language: .french,
+                                       rarity: "R", name: "Elesh Norn",
+                                       frenchName: "Elesh Norn, Mère des Machines"))
     }
 
     @Test func describesTheCardForVoiceOver() {
-        let card = RecognisedCard(set: "MOM", number: "123", language: .french, rarity: "R",
-                                  name: "Elesh Norn", frenchName: "Elesh Norn, Mère des Machines")
+        let card = RecognisedCard(impression: ImpressionId(set: "MOM", number: "123"), language: .french,
+                                  rarity: "R", name: "Elesh Norn", frenchName: "Elesh Norn, Mère des Machines")
 
         #expect(card.accessibilityLabel(foil: false, unitCents: nil)
             == "Elesh Norn, Mère des Machines, MOM numéro 123")
@@ -53,7 +54,7 @@ struct CardRecogniserTests {
     @Test func dropsLeadingZerosOfTheNumber() {
         let card = CardRecogniser.recognise(lines: ["0005/0280 U", "DMU • EN"], in: index)
 
-        #expect(card?.number == "5")
+        #expect(card?.impression.number == "5")
     }
 
     @Test func dropsASetAndNumberAbsentFromTheIndex() {
@@ -83,7 +84,7 @@ struct CardRecogniserTests {
         // A basic land prints `L`, the index keeps it as a common.
         let card = CardRecogniser.recognise(lines: ["L 0012", "MKM • EN"], in: index)
 
-        #expect(card?.number == "12")
+        #expect(card?.impression.number == "12")
         #expect(card?.rarity == "C")
     }
 
