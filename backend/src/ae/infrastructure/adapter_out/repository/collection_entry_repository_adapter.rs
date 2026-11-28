@@ -147,8 +147,8 @@ async fn recorded_scan_batch(
 
 fn card_columns(card_id: &CardId) -> (String, &str, String) {
     (
-        card_id.set_code.to_string(),
-        card_id.collector_number.as_str(),
+        card_id.impression.set_code.to_string(),
+        card_id.impression.collector_number.as_str(),
         card_id.language_code.to_string(),
     )
 }

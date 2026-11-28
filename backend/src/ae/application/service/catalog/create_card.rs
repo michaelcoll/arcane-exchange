@@ -4,7 +4,7 @@ use crate::application::use_case::{
     CreateCardUseCase, EnqueueCardImageUpdateUseCase, EnqueueCardMarketIdUpdateUseCase,
     EnqueueInclusionRateUpdateUseCase,
 };
-use crate::domain::card::{CardId, ImpressionId};
+use crate::domain::card::CardId;
 use crate::domain::error::FunctionalError;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -44,8 +44,8 @@ impl CreateCardUseCase for CreateCardService {
     #[tracing::instrument(skip(self))]
     async fn create_card(&self, card_id: CardId) -> Result<CardId, AppError> {
         let card_id = CardId::try_new(
-            card_id.set_code,
-            strip_leading_zeros(&card_id.collector_number),
+            card_id.impression.set_code,
+            strip_leading_zeros(&card_id.impression.collector_number),
             card_id.language_code,
         )?;
 
@@ -57,10 +57,7 @@ impl CreateCardUseCase for CreateCardService {
 
         let catalog_card = self
             .catalog_repository
-            .find(&ImpressionId {
-                set_code: card_id.set_code.clone(),
-                collector_number: card_id.collector_number.clone(),
-            })
+            .find(&card_id.impression)
             .await?
             .ok_or(FunctionalError::CardNotInCatalog)?;
 
@@ -102,6 +99,7 @@ mod tests {
         MockEnqueueCardImageUpdateUseCase, MockEnqueueCardMarketIdUpdateUseCase,
         MockEnqueueInclusionRateUpdateUseCase,
     };
+    use crate::domain::card::ImpressionId;
     use crate::domain::catalog::CatalogCard;
     use crate::domain::language_code::LanguageCode;
     use crate::domain::rarity_code::RarityCode;
@@ -291,7 +289,7 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(id.collector_number, "12");
+        assert_eq!(id.impression.collector_number, "12");
     }
 
     #[tokio::test]
@@ -318,8 +316,8 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(zero.collector_number, "0");
-        assert_eq!(promo.collector_number, "H13");
+        assert_eq!(zero.impression.collector_number, "0");
+        assert_eq!(promo.impression.collector_number, "H13");
     }
 
     #[tokio::test]

@@ -545,8 +545,8 @@ impl From<Card> for CollectionCardResponse {
 
         let (image_url, image_back_url) = card_image_urls(&c.id.card_id, c.image);
         Self {
-            set_code: c.id.card_id.set_code.to_string(),
-            collector_number: c.id.card_id.collector_number,
+            set_code: c.id.card_id.impression.set_code.to_string(),
+            collector_number: c.id.card_id.impression.collector_number,
             language_code: c.id.card_id.language_code.to_string(),
             foil: c.id.foil,
             name: c.name,

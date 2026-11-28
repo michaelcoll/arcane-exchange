@@ -368,7 +368,7 @@ mod tests {
         let mut create_card = MockCreateCardUseCase::new();
         create_card.expect_create_card().returning(|card_id| {
             Box::pin(async move {
-                if card_id.collector_number == "12" {
+                if card_id.impression.collector_number == "12" {
                     Ok(card_id)
                 } else {
                     Err(FunctionalError::CardNotInCatalog.into())

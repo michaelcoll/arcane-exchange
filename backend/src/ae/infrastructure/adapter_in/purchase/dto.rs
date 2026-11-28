@@ -77,7 +77,7 @@ impl From<PurchasedCard> for PurchasedCardResponse {
 
         Self {
             set: card.set.into(),
-            collector_number: card.id.collector_number,
+            collector_number: card.id.impression.collector_number,
             language_code: card.id.language_code.to_string(),
             name: card.name,
             image_url,
@@ -193,8 +193,8 @@ impl From<PurchaseContentLine> for PurchaseContentLineResponse {
     fn from(line: PurchaseContentLine) -> Self {
         let (image_url, _) = card_image_urls(&line.card_id, line.image);
         Self {
-            set_code: line.card_id.set_code.to_string(),
-            collector_number: line.card_id.collector_number,
+            set_code: line.card_id.impression.set_code.to_string(),
+            collector_number: line.card_id.impression.collector_number,
             language_code: line.card_id.language_code.to_string(),
             name: line.name,
             image_url,

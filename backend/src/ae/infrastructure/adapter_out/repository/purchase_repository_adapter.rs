@@ -102,7 +102,7 @@ impl TryFrom<PurchaseRow> for Purchase {
                     PurchaseKind::SingleCard {
                         card: PurchasedCard {
                             set: SetName {
-                                code: id.set_code.clone(),
+                                code: id.impression.set_code.clone(),
                                 name: set_name,
                             },
                             id,
@@ -966,7 +966,7 @@ mod tests {
             .iter()
             .map(|line| {
                 (
-                    line.card_id.collector_number.as_str(),
+                    line.card_id.impression.collector_number.as_str(),
                     line.foil,
                     line.quantity,
                 )

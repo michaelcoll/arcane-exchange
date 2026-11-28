@@ -221,8 +221,8 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
         let exists = sqlx::query_scalar!(
             r#"SELECT EXISTS(SELECT 1 FROM card
                  WHERE set_code = $1 AND collector_number = $2 AND language_code = $3)"#,
-            card_id.set_code.to_string(),
-            card_id.collector_number,
+            card_id.impression.set_code.to_string(),
+            card_id.impression.collector_number,
             card_id.language_code.to_string(),
         )
         .fetch_one(&self.pool)
@@ -263,8 +263,8 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
                        AND cp.foil = $4 AND cp.user_id != $5
                      ORDER BY cp.trend ASC NULLS LAST, u.username
                      LIMIT $6 OFFSET $7"#,
-                copy_id.card_id.set_code.to_string(),
-                copy_id.card_id.collector_number,
+                copy_id.card_id.impression.set_code.to_string(),
+                copy_id.card_id.impression.collector_number,
                 copy_id.card_id.language_code.to_string(),
                 copy_id.foil,
                 user_id.as_str(),
@@ -282,8 +282,8 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
                                              (cp.user_id, cp.set_code, cp.collector_number, cp.language_code, cp.foil)
                  WHERE cp.set_code = $1 AND cp.collector_number = $2 AND cp.language_code = $3
                    AND cp.foil = $4 AND cp.user_id != $5"#,
-            copy_id.card_id.set_code.to_string(),
-            copy_id.card_id.collector_number,
+            copy_id.card_id.impression.set_code.to_string(),
+            copy_id.card_id.impression.collector_number,
             copy_id.card_id.language_code.to_string(),
             copy_id.foil,
             user_id.as_str()
@@ -1069,12 +1069,12 @@ mod tests {
         let ids_page0: Vec<_> = page0
             .items
             .iter()
-            .map(|c| c.id.card_id.set_code.to_string())
+            .map(|c| c.id.card_id.impression.set_code.to_string())
             .collect();
         let ids_page1: Vec<_> = page1
             .items
             .iter()
-            .map(|c| c.id.card_id.set_code.to_string())
+            .map(|c| c.id.card_id.impression.set_code.to_string())
             .collect();
         assert!(ids_page0.iter().all(|id| !ids_page1.contains(id)));
     }
@@ -1134,8 +1134,14 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(result.items[0].id.card_id.set_code.to_string(), "AAA");
-        assert_eq!(result.items[1].id.card_id.set_code.to_string(), "ZZZ");
+        assert_eq!(
+            result.items[0].id.card_id.impression.set_code.to_string(),
+            "AAA"
+        );
+        assert_eq!(
+            result.items[1].id.card_id.impression.set_code.to_string(),
+            "ZZZ"
+        );
     }
 
     #[sqlx::test]
@@ -1291,8 +1297,14 @@ mod tests {
 
         assert_eq!(result_a.total, 1);
         assert_eq!(result_b.total, 1);
-        assert_eq!(result_a.items[0].id.card_id.set_code.to_string(), "TS1");
-        assert_eq!(result_b.items[0].id.card_id.set_code.to_string(), "TS2");
+        assert_eq!(
+            result_a.items[0].id.card_id.impression.set_code.to_string(),
+            "TS1"
+        );
+        assert_eq!(
+            result_b.items[0].id.card_id.impression.set_code.to_string(),
+            "TS2"
+        );
     }
 
     /// Records an image for every card after the view was refreshed, as the image enricher does.

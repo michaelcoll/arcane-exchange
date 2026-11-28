@@ -201,8 +201,8 @@ pub enum CardFace {
 pub fn card_image_file_name(card_id: &CardId, face: CardFace) -> String {
     let mut name = format!(
         "{}_{}_{}",
-        card_id.set_code,
-        escape(&card_id.collector_number),
+        card_id.impression.set_code,
+        escape(&card_id.impression.collector_number),
         card_id.language_code
     );
     if face == CardFace::Back {

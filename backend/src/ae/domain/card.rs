@@ -42,12 +42,11 @@ impl ImpressionId {
     }
 }
 
-/// Identifies a card **definition** in the catalog: one printing, in one language. Does not
-/// carry the finish — a definition is shared by its normal and foil copies (see [`CopyId`]).
+/// Identifies a card **definition** in the catalog: one [`ImpressionId`], in one language. Does
+/// not carry the finish — a definition is shared by its normal and foil copies (see [`CopyId`]).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CardId {
-    pub set_code: SetCode,
-    pub collector_number: String,
+    pub impression: ImpressionId,
     pub language_code: LanguageCode,
 }
 
@@ -57,14 +56,8 @@ impl CardId {
         collector_number: impl Into<String>,
         language_code: LanguageCode,
     ) -> Result<Self, FunctionalError> {
-        let ImpressionId {
-            set_code,
-            collector_number,
-        } = ImpressionId::try_new(set_code, collector_number)?;
-
         Ok(CardId {
-            set_code,
-            collector_number,
+            impression: ImpressionId::try_new(set_code, collector_number)?,
             language_code,
         })
     }
@@ -83,7 +76,7 @@ impl Display for CardId {
         write!(
             f,
             "{:>5} {} {}",
-            self.collector_number, self.set_code, self.language_code,
+            self.impression.collector_number, self.impression.set_code, self.language_code,
         )
     }
 }
@@ -126,8 +119,8 @@ impl Display for CopyId {
         write!(
             f,
             "{:>5} {} {} {}",
-            self.card_id.collector_number,
-            self.card_id.set_code,
+            self.card_id.impression.collector_number,
+            self.card_id.impression.set_code,
             if self.foil { "⭑" } else { "·" },
             self.card_id.language_code,
         )
@@ -258,20 +251,16 @@ mod tests {
     }
 
     #[test]
-    fn try_new_card_id_with_too_long_collector_number_returns_error() {
-        let result = CardId::try_new("FDN", "12345678901", LanguageCode::EN);
-        match result {
-            Err(FunctionalError::InvalidCollectorNumber(msg)) => {
-                assert!(msg.contains("collector number must be 10 characters or less"))
-            }
-            _ => panic!("Expected InvalidCollectorNumber variant"),
-        }
+    #[should_panic(expected = "invalid collector number")]
+    fn new_impression_id_with_too_long_collector_number_panics() {
+        ImpressionId::new("FDN", "12345678901");
     }
 
     #[test]
-    #[should_panic(expected = "invalid collector number")]
-    fn new_card_id_with_too_long_collector_number_panics() {
-        CardId::new("FDN", "12345678901", LanguageCode::EN);
+    fn card_id_is_an_impression_and_a_language() {
+        let card_id = CardId::new("FDN", "12", LanguageCode::FR);
+        assert_eq!(card_id.impression, ImpressionId::new("FDN", "12"));
+        assert_eq!(card_id.language_code, LanguageCode::FR);
     }
 
     #[test]

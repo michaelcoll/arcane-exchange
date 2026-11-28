@@ -357,8 +357,11 @@ mod tests {
         assert!(parsed.errors.is_empty());
         assert_eq!(parsed.source_lines, 3);
 
-        assert_eq!(cards[0].card.id.card_id.set_code, SetCode::new("FDN"));
-        assert_eq!(cards[0].card.id.card_id.collector_number, "87");
+        assert_eq!(
+            cards[0].card.id.card_id.impression.set_code,
+            SetCode::new("FDN")
+        );
+        assert_eq!(cards[0].card.id.card_id.impression.collector_number, "87");
         assert_eq!(cards[0].card.id.card_id.language_code, LanguageCode::FR);
         assert!(!cards[0].card.id.foil);
         assert_eq!(cards[0].binder_name, Some("bulk".to_string()));
@@ -373,8 +376,11 @@ mod tests {
         assert_eq!(q0, 3);
         assert_eq!(p0, Some(8));
 
-        assert_eq!(cards[1].card.id.card_id.set_code, SetCode::new("GPT"));
-        assert_eq!(cards[1].card.id.card_id.collector_number, "32");
+        assert_eq!(
+            cards[1].card.id.card_id.impression.set_code,
+            SetCode::new("GPT")
+        );
+        assert_eq!(cards[1].card.id.card_id.impression.collector_number, "32");
         assert_eq!(cards[1].card.id.card_id.language_code, LanguageCode::FR);
         assert!(!cards[1].card.id.foil);
         let CollectionEntry::Mine {
@@ -388,8 +394,11 @@ mod tests {
         assert_eq!(q1, 2);
         assert_eq!(p1, Some(17));
 
-        assert_eq!(cards[2].card.id.card_id.set_code, SetCode::new("FDN"));
-        assert_eq!(cards[2].card.id.card_id.collector_number, "217");
+        assert_eq!(
+            cards[2].card.id.card_id.impression.set_code,
+            SetCode::new("FDN")
+        );
+        assert_eq!(cards[2].card.id.card_id.impression.collector_number, "217");
         assert_eq!(cards[2].card.id.card_id.language_code, LanguageCode::FR);
         assert!(!cards[2].card.id.foil);
         let CollectionEntry::Mine {
@@ -415,8 +424,11 @@ mod tests {
 
         assert_eq!(cards.len(), 1);
         assert_eq!(cards[0].card.name, "Repeal");
-        assert_eq!(cards[0].card.id.card_id.set_code, SetCode::new("GPT"));
-        assert_eq!(cards[0].card.id.card_id.collector_number, "32");
+        assert_eq!(
+            cards[0].card.id.card_id.impression.set_code,
+            SetCode::new("GPT")
+        );
+        assert_eq!(cards[0].card.id.card_id.impression.collector_number, "32");
         assert_eq!(cards[0].card.id.card_id.language_code, LanguageCode::DE);
         assert!(cards[0].card.id.foil);
         assert_eq!(cards[0].binder_name, Some("bulk".to_string()));
@@ -445,8 +457,11 @@ mod tests {
 
         assert_eq!(cards.len(), 1);
         assert_eq!(cards[0].card.name, "Dwynen, Gilt-Leaf Daen");
-        assert_eq!(cards[0].card.id.card_id.set_code, SetCode::new("FDN"));
-        assert_eq!(cards[0].card.id.card_id.collector_number, "217");
+        assert_eq!(
+            cards[0].card.id.card_id.impression.set_code,
+            SetCode::new("FDN")
+        );
+        assert_eq!(cards[0].card.id.card_id.impression.collector_number, "217");
 
         Ok(())
     }
@@ -606,8 +621,11 @@ mod tests {
         let cards = parse_cards(csv).unwrap().cards;
 
         assert_eq!(cards.len(), 1);
-        assert_eq!(cards[0].card.id.card_id.set_code, SetCode::new("FDN"));
-        assert_eq!(cards[0].card.id.card_id.collector_number, "87");
+        assert_eq!(
+            cards[0].card.id.card_id.impression.set_code,
+            SetCode::new("FDN")
+        );
+        assert_eq!(cards[0].card.id.card_id.impression.collector_number, "87");
         assert_eq!(cards[0].binder_name, Some("bulk".to_string()));
         let CollectionEntry::Mine {
             quantity,

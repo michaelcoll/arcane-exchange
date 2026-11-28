@@ -1279,11 +1279,7 @@ mod tests {
         has_back: bool,
     ) -> Option<SearchImage> {
         Some(SearchImage::Local {
-            card_id: CardId {
-                set_code: SetCode::new("TST"),
-                collector_number: "1".to_string(),
-                language_code: language,
-            },
+            card_id: CardId::new("TST", "1", language),
             image: CardImage { source, has_back },
         })
     }

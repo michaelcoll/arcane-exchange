@@ -132,8 +132,8 @@ impl CardRepository for CardRepositoryAdapter {
         );
         qb.push_values(&distinct_cards, |mut b, imported| {
             let card = &imported.card;
-            b.push_bind(card.id.card_id.set_code.to_string())
-                .push_bind(card.id.card_id.collector_number.clone())
+            b.push_bind(card.id.card_id.impression.set_code.to_string())
+                .push_bind(card.id.card_id.impression.collector_number.clone())
                 .push_bind(card.id.card_id.language_code.to_string())
                 .push_bind(card.name.clone())
                 .push_bind(card.rarity_code.to_string())
@@ -182,8 +182,8 @@ impl CardRepository for CardRepositoryAdapter {
             else {
                 panic!("save_all() is only called for cards owned by the importing user");
             };
-            b.push_bind(card.id.card_id.set_code.to_string())
-                .push_bind(card.id.card_id.collector_number.clone())
+            b.push_bind(card.id.card_id.impression.set_code.to_string())
+                .push_bind(card.id.card_id.impression.collector_number.clone())
                 .push_bind(card.id.card_id.language_code.to_string())
                 .push_bind(card.id.foil)
                 .push_bind(user.id.as_str())
@@ -221,8 +221,8 @@ impl CardRepository for CardRepositoryAdapter {
             r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id, cardmarket_id)
                VALUES ($1, $2, $3, $4, $5, $6, $7)
                ON CONFLICT (set_code, collector_number, language_code) DO NOTHING"#,
-            id.set_code.to_string(),
-            id.collector_number,
+            id.impression.set_code.to_string(),
+            id.impression.collector_number,
             id.language_code.to_string(),
             catalog_card.name,
             catalog_card.rarity.to_string(),
@@ -246,8 +246,8 @@ impl CardRepository for CardRepositoryAdapter {
                 SET cardmarket_id = $1
                 WHERE set_code = $2 AND collector_number = $3 AND language_code = $4;"#,
             cardmarket_id.map(|id| id as i32),
-            id.set_code.to_string(),
-            id.collector_number,
+            id.impression.set_code.to_string(),
+            id.impression.collector_number,
             id.language_code.to_string()
         )
         .execute(&self.pool)
@@ -269,8 +269,8 @@ impl CardRepository for CardRepositoryAdapter {
                 WHERE set_code = $3 AND collector_number = $4 AND language_code = $5;"#,
             source.as_str(),
             has_back,
-            id.set_code.to_string(),
-            id.collector_number,
+            id.impression.set_code.to_string(),
+            id.impression.collector_number,
             id.language_code.to_string()
         )
         .execute(&self.pool)
@@ -292,8 +292,8 @@ impl CardRepository for CardRepositoryAdapter {
                  AND (language_code = $3 OR image_source <> $4)
                ORDER BY image_source = $5 DESC, language_code
                LIMIT 1"#,
-            id.set_code.to_string(),
-            id.collector_number,
+            id.impression.set_code.to_string(),
+            id.impression.collector_number,
             LanguageCode::EN.to_string(),
             CardImageSource::GathererLocalized.as_str(),
             CardImageSource::Scryfall.as_str(),
@@ -329,8 +329,8 @@ impl CardRepository for CardRepositoryAdapter {
             CardImageSource::of_english_image(&LanguageCode::EN, image.origin).as_str(),
             CardImageSource::of_fallback(image.origin).as_str(),
             image.has_back,
-            id.set_code.to_string(),
-            id.collector_number,
+            id.impression.set_code.to_string(),
+            id.impression.collector_number,
             id.language_code.to_string(),
             CardImageSource::GathererLocalized.as_str(),
         )
@@ -691,7 +691,7 @@ mod tests {
             .await
             .unwrap()
             .into_iter()
-            .map(|(card_id, _)| card_id.collector_number)
+            .map(|(card_id, _)| card_id.impression.collector_number)
             .collect();
         numbers.sort();
 
