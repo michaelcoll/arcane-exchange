@@ -1265,7 +1265,7 @@ paths:
           format: uuid
       responses:
         '200':
-          description: 'The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) and its profitability against the amount, in cents and in percent. Nothing of this is stored'
+          description: 'The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value. Nothing of this is stored'
           content:
             application/json:
               schema:
@@ -2791,6 +2791,12 @@ components:
           description: The English name.
         product_type:
           $ref: '#/components/schemas/SealedProductTypeParam'
+    ProfitabilityBasisResponse:
+      type: string
+      description: What a profitability compares the amount of a Purchase to.
+      enum:
+      - sealed
+      - content
     PurchaseContentLineResponse:
       type: object
       description: A card of the content of a Purchase, in a finish.
@@ -2838,8 +2844,6 @@ components:
       - content
       - content_value_cents
       - lines_without_trend
-      - profitability_cents
-      - profitability_percent
       properties:
         content:
           type: array
@@ -2855,18 +2859,34 @@ components:
           format: int32
           description: Lines left out of the value because they have no trend price.
           minimum: 0
+        profitability_basis:
+          $ref: '#/components/schemas/ProfitabilityBasisResponse'
+          description: What the profitability is read on; `null` like the cents.
         profitability_cents:
-          type: integer
+          type:
+          - integer
+          - 'null'
           format: int64
           description: |-
-            Profitability: the value of the content minus the amount of the Purchase, in cents,
-            negative when the content is worth less than was paid.
+            Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
+            when it is worth less than was paid. `null` for a closed product without Sealed value.
         profitability_percent:
-          type: number
+          type:
+          - number
+          - 'null'
           format: double
-          description: The profitability as a percentage of the amount of the Purchase.
+          description: The profitability as a percentage of the amount of the Purchase; `null` like the cents.
         purchase:
           $ref: '#/components/schemas/PurchaseResponse'
+        sealed_value_cents:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: |-
+            Sealed value of the product, in cents: the current Cardmarket trend price of its Product
+            reference. `null` for a product that is not linked, or has no Cardmarket price.
+          minimum: 0
     PurchaseKindResponse:
       type: string
       enum:

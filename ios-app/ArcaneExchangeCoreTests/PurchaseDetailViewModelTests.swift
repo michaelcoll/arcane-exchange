@@ -24,17 +24,21 @@ private func line(
 private func detail(
     _ lines: [Components.Schemas.PurchaseContentLineResponse] = [],
     value: Int64 = 0,
-    profitability: Int64 = -499,
-    percent: Double = -100,
+    profitability: Int64? = -499,
+    percent: Double? = -100,
+    basis: Components.Schemas.ProfitabilityBasisResponse? = .content,
+    sealedValue: Int32? = nil,
     withoutTrend: Int32 = 0
 ) -> Operations.get_purchase.Output {
     .ok(.init(body: .json(.init(
         content: lines,
         content_value_cents: value,
         lines_without_trend: withoutTrend,
+        profitability_basis: basis,
         profitability_cents: profitability,
         profitability_percent: percent,
-        purchase: purchase("p-1")
+        purchase: purchase("p-1"),
+        sealed_value_cents: sealedValue
     ))))
 }
 
@@ -71,6 +75,47 @@ struct PurchaseDetailViewModelTests {
         #expect(model.valueLabel == "3\u{00A0}€")
         #expect(model.profitabilityLabel == "−1,99\u{00A0}€ (−40 %)")
         #expect(model.withoutTrendLabel == "1 carte sans prix de tendance, exclue de la valeur")
+    }
+
+    @Test func aClosedProductShowsItsSealedValueAndReadsItsProfitabilityOnIt() async {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in
+            detail(profitability: 1_000, percent: 25, basis: .sealed, sealedValue: 5_000)
+        }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+
+        await model.load()
+
+        #expect(model.sealedValueLabel == "50\u{00A0}€")
+        #expect(model.profitabilityLabel == "+10\u{00A0}€ (+25 %)")
+        #expect(model.profitabilityBasisLabel == "Calculée sur la valeur du scellé")
+        #expect(model.valueLabel == nil)
+    }
+
+    @Test func anOpenedProductReadsItsProfitabilityOnItsContent() async {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in
+            detail([line("Sol Ring", trend: 150)], value: 150, sealedValue: 5_000)
+        }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+
+        await model.load()
+
+        #expect(model.valueLabel == "1,5\u{00A0}€")
+        #expect(model.profitabilityBasisLabel == "Calculée sur la valeur du contenu")
+        #expect(model.sealedValueLabel == "50\u{00A0}€")
+    }
+
+    @Test func aClosedProductWithoutSealedValueShowsNoProfitability() async {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in detail(profitability: nil, percent: nil, basis: nil) }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+
+        await model.load()
+
+        #expect(model.sealedValueLabel == nil)
+        #expect(model.profitabilityLabel == nil)
+        #expect(model.profitabilityBasisLabel == nil)
     }
 
     @Test func aContentWhoseEveryCardHasATrendSaysNothingAboutMissingOnes() async {

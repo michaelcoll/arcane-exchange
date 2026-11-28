@@ -3,7 +3,7 @@ import ArcaneExchangeCore
 import SwiftUI
 
 /// The detail of a sealed product: what it contained, the value of that content at today's trend
-/// prices, and its profitability against its price.
+/// prices, its Sealed value, and its profitability against its price.
 struct PurchaseDetailView: View {
     @State private var model: PurchaseDetailViewModel
     @State private var isPickingReference = false
@@ -25,15 +25,25 @@ struct PurchaseDetailView: View {
             }
             Section {
                 LabeledContent("Prix", value: Price.euros(cents: Int(model.purchase.amount_cents)))
-                if let value = model.valueLabel, let profitability = model.profitabilityLabel {
+                if let sealedValue = model.sealedValueLabel {
+                    LabeledContent("Valeur du scellé", value: sealedValue)
+                }
+                if let value = model.valueLabel {
                     LabeledContent("Valeur du contenu", value: value)
+                }
+                if let profitability = model.profitabilityLabel {
                     LabeledContent("Rentabilité", value: profitability)
                 }
             } header: {
                 Text(PurchaseCopy.subtitle(of: model.purchase))
             } footer: {
-                if let withoutTrend = model.withoutTrendLabel {
-                    Text(withoutTrend)
+                VStack(alignment: .leading) {
+                    if let basis = model.profitabilityBasisLabel {
+                        Text(basis)
+                    }
+                    if let withoutTrend = model.withoutTrendLabel {
+                        Text(withoutTrend)
+                    }
                 }
             }
             if let action = model.linkActionLabel {

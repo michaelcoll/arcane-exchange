@@ -282,6 +282,41 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
     }
 
     #[tracing::instrument(
+        name = "purchase_repo.sealed_value",
+        skip_all,
+        fields(sentry.op = "db")
+    )]
+    async fn sealed_value(
+        &self,
+        user_id: &UserId,
+        id: PurchaseId,
+    ) -> Result<Option<u32>, AppError> {
+        // Ownership first: another player's Purchase is not found, not unpriced.
+        self.find(user_id, id).await?;
+
+        // The last price of the product, read here and never stored with the Purchase.
+        let trend = sqlx::query_scalar!(
+            r#"
+            SELECT cp.trend AS "trend?"
+            FROM purchase p
+                     JOIN product_reference pr ON pr.id = p.product_reference_id
+                     JOIN cardmarket_price cp ON cp.id_produit = pr.cardmarket_product_id
+            WHERE p.id = $1 AND cp.trend IS NOT NULL
+            ORDER BY cp.date DESC
+            LIMIT 1
+            "#,
+            id.0
+        )
+        .fetch_optional(&self.pool)
+        .await?
+        .flatten();
+
+        trend
+            .map(|trend| u32::try_from(trend).map_err(|_| corrupt("trend")))
+            .transpose()
+    }
+
+    #[tracing::instrument(
         name = "purchase_repo.add_card_to_sealed_product",
         skip_all,
         fields(sentry.op = "db")
@@ -1045,6 +1080,128 @@ mod tests {
                 ("No price", false, None),
             ]
         );
+    }
+
+    async fn linked_sealed_product(
+        pool: &PgPool,
+        repository: &PurchaseRepositoryAdapter,
+        cardmarket_product_id: Option<i32>,
+    ) -> PurchaseId {
+        let reference_id = Uuid::from_u128(1);
+        sqlx::query(
+            "INSERT INTO product_reference (id, set_code, product_type, name, cardmarket_product_id)
+             VALUES ($1, 'FDN', 'DISPLAY', 'Foundations Play Booster Display', $2)",
+        )
+        .bind(reference_id)
+        .bind(cardmarket_product_id)
+        .execute(pool)
+        .await
+        .unwrap();
+        let mut product = booster(day(13), 12_000);
+        product.product_reference_id = Some(reference_id);
+        repository
+            .create_sealed_product(&user("user-1"), product)
+            .await
+            .unwrap()
+            .id
+    }
+
+    #[sqlx::test]
+    async fn sealed_value_is_the_last_trend_of_the_cardmarket_id_of_the_reference(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let id = linked_sealed_product(&pool, &repository, Some(777)).await;
+        for (product, date, trend) in [
+            (777, "2026-11-11", 10_000),
+            (777, "2026-11-12", 13_500),
+            (888, "2026-11-13", 1),
+        ] {
+            sqlx::query(
+                "INSERT INTO cardmarket_price (id_produit, date, trend) VALUES ($1, $2::date, $3)",
+            )
+            .bind(product)
+            .bind(date)
+            .bind(trend)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+
+        let value = repository.sealed_value(&user("user-1"), id).await.unwrap();
+
+        assert_eq!(value, Some(13_500));
+    }
+
+    #[sqlx::test]
+    async fn sealed_value_skips_a_day_without_trend_for_the_last_known_one(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let id = linked_sealed_product(&pool, &repository, Some(777)).await;
+        for (date, trend) in [("2026-11-11", Some(10_000)), ("2026-11-12", None)] {
+            sqlx::query(
+                "INSERT INTO cardmarket_price (id_produit, date, trend) VALUES (777, $1::date, $2)",
+            )
+            .bind(date)
+            .bind(trend)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+
+        let value = repository.sealed_value(&user("user-1"), id).await.unwrap();
+
+        assert_eq!(value, Some(10_000));
+    }
+
+    #[sqlx::test]
+    async fn sealed_value_is_absent_without_a_link_a_cardmarket_id_or_a_price(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let unlinked = sealed_product(&repository, "user-1").await;
+        sqlx::query(
+            "INSERT INTO cardmarket_price (id_produit, date, trend) VALUES (777, '2026-11-12', 500)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        assert_eq!(
+            repository
+                .sealed_value(&user("user-1"), unlinked)
+                .await
+                .unwrap(),
+            None
+        );
+
+        let without_id = linked_sealed_product(&pool, &repository, None).await;
+        assert_eq!(
+            repository
+                .sealed_value(&user("user-1"), without_id)
+                .await
+                .unwrap(),
+            None
+        );
+    }
+
+    #[sqlx::test]
+    async fn sealed_value_without_a_price_for_the_cardmarket_id_is_absent(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let id = linked_sealed_product(&pool, &repository, Some(999)).await;
+
+        assert_eq!(
+            repository.sealed_value(&user("user-1"), id).await.unwrap(),
+            None
+        );
+    }
+
+    #[sqlx::test]
+    async fn sealed_value_of_the_purchase_of_another_player_is_not_found(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let theirs = sealed_product(&repository, "user-2").await;
+
+        let result = repository.sealed_value(&user("user-1"), theirs).await;
+
+        assert!(matches!(
+            result,
+            Err(AppError::Functional(FunctionalError::PurchaseNotFound))
+        ));
     }
 
     #[sqlx::test]

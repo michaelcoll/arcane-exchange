@@ -264,6 +264,29 @@ pub struct PurchaseContentLine {
 pub struct PurchaseDetail {
     pub purchase: Purchase,
     pub content: Vec<PurchaseContentLine>,
+    /// The Sealed value of the product, in cents: the current Cardmarket trend price of its
+    /// Product reference, read when the Purchase is read and never stored. `None` when the
+    /// Purchase is not linked, or the reference has no Cardmarket price.
+    pub sealed_value_cents: Option<u32>,
+}
+
+/// What a Profitability compares the amount of a Purchase to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProfitabilityBasis {
+    /// The Sealed value, while the content is empty.
+    Sealed,
+    /// The value of the content, from the first line.
+    Content,
+}
+
+/// The Profitability of a Purchase: its current value minus its amount.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Profitability {
+    pub basis: ProfitabilityBasis,
+    /// Positive when the value is above what was paid.
+    pub cents: i64,
+    /// `cents` as a percentage of the amount of the Purchase.
+    pub percent: f64,
 }
 
 impl PurchaseDetail {
@@ -286,15 +309,25 @@ impl PurchaseDetail {
             .count() as u32
     }
 
-    /// The Profitability of the Purchase in cents: the value of the content minus the amount of
-    /// the Purchase, positive when the content is worth more than was paid.
-    pub fn profitability_cents(&self) -> i64 {
-        self.content_value_cents() as i64 - i64::from(self.purchase.amount.cents())
-    }
+    /// The Profitability of the Purchase: on the value of the content from the first line, on the
+    /// Sealed value while the content is empty. `None` for a closed product without Sealed value.
+    pub fn profitability(&self) -> Option<Profitability> {
+        let (basis, value_cents) = if self.content.is_empty() {
+            (
+                ProfitabilityBasis::Sealed,
+                u64::from(self.sealed_value_cents?),
+            )
+        } else {
+            (ProfitabilityBasis::Content, self.content_value_cents())
+        };
+        let amount_cents = f64::from(self.purchase.amount.cents());
+        let cents = value_cents as i64 - amount_cents as i64;
 
-    /// [`Self::profitability_cents`] as a percentage of the amount of the Purchase.
-    pub fn profitability_percent(&self) -> f64 {
-        self.profitability_cents() as f64 * 100.0 / f64::from(self.purchase.amount.cents())
+        Some(Profitability {
+            basis,
+            cents,
+            percent: cents as f64 * 100.0 / amount_cents,
+        })
     }
 }
 
@@ -316,6 +349,14 @@ mod tests {
     }
 
     fn detail(amount: i32, content: Vec<PurchaseContentLine>) -> PurchaseDetail {
+        detail_with_sealed_value(amount, content, None)
+    }
+
+    fn detail_with_sealed_value(
+        amount: i32,
+        content: Vec<PurchaseContentLine>,
+        sealed_value_cents: Option<u32>,
+    ) -> PurchaseDetail {
         PurchaseDetail {
             purchase: Purchase {
                 id: PurchaseId(Uuid::nil()),
@@ -332,6 +373,7 @@ mod tests {
                 purchased_on: NaiveDate::from_ymd_opt(2026, 11, 13).unwrap(),
             },
             content,
+            sealed_value_cents,
         }
     }
 
@@ -344,26 +386,57 @@ mod tests {
 
         assert_eq!(detail.content_value_cents(), 550);
         assert_eq!(detail.lines_without_trend(), 1);
-        assert_eq!(detail.profitability_cents(), 50);
-        assert_eq!(detail.profitability_percent(), 10.0);
+    }
+
+    #[test]
+    fn profitability_reads_the_content_from_the_first_line() {
+        let detail = detail_with_sealed_value(
+            500,
+            vec![line(2, Some(100)), line(1, Some(350)), line(3, None)],
+            Some(9_000),
+        );
+
+        assert_eq!(
+            detail.profitability(),
+            Some(Profitability {
+                basis: ProfitabilityBasis::Content,
+                cents: 50,
+                percent: 10.0,
+            })
+        );
     }
 
     #[test]
     fn profitability_is_negative_when_the_content_is_worth_less_than_the_amount() {
         let detail = detail(400, vec![line(1, Some(100))]);
 
-        assert_eq!(detail.profitability_cents(), -300);
-        assert_eq!(detail.profitability_percent(), -75.0);
+        assert_eq!(
+            detail.profitability(),
+            Some(Profitability {
+                basis: ProfitabilityBasis::Content,
+                cents: -300,
+                percent: -75.0,
+            })
+        );
     }
 
     #[test]
-    fn an_empty_content_is_worth_nothing() {
-        let detail = detail(400, vec![]);
+    fn a_closed_product_reads_its_profitability_on_the_sealed_value() {
+        let detail = detail_with_sealed_value(400, vec![], Some(500));
 
-        assert_eq!(detail.content_value_cents(), 0);
-        assert_eq!(detail.lines_without_trend(), 0);
-        assert_eq!(detail.profitability_cents(), -400);
-        assert_eq!(detail.profitability_percent(), -100.0);
+        assert_eq!(
+            detail.profitability(),
+            Some(Profitability {
+                basis: ProfitabilityBasis::Sealed,
+                cents: 100,
+                percent: 25.0,
+            })
+        );
+    }
+
+    #[test]
+    fn a_closed_product_without_sealed_value_has_no_profitability() {
+        assert_eq!(detail(400, vec![]).profitability(), None);
     }
 
     #[test]
