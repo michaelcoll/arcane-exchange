@@ -1,9 +1,9 @@
 use crate::application::error::AppError;
 use crate::application::repository::CatalogRepository;
 use crate::application::use_case::TrendPricesUseCase;
+use crate::domain::card::ImpressionId;
 use crate::domain::catalog::TrendPrices;
 use crate::domain::error::FunctionalError;
-use crate::domain::set_name::SetCode;
 use async_trait::async_trait;
 use std::sync::Arc;
 
@@ -25,7 +25,7 @@ impl TrendPricesUseCase for TrendPricesService {
     #[tracing::instrument(skip_all, fields(cards = cards.len()))]
     async fn get_trend_prices(
         &self,
-        cards: Vec<(SetCode, String)>,
+        cards: Vec<ImpressionId>,
     ) -> Result<Vec<TrendPrices>, AppError> {
         if cards.len() > TREND_PRICES_MAX_CARDS {
             return Err(FunctionalError::InvalidRequest(format!(
@@ -33,9 +33,12 @@ impl TrendPricesUseCase for TrendPricesService {
             ))
             .into());
         }
-        let cards: Vec<(SetCode, String)> = cards
+        let cards: Vec<ImpressionId> = cards
             .into_iter()
-            .map(|(set_code, number)| (set_code, without_leading_zeros(&number)))
+            .map(|impression| ImpressionId {
+                collector_number: without_leading_zeros(&impression.collector_number),
+                ..impression
+            })
             .collect();
 
         self.repository.trend_prices(&cards).await
@@ -57,8 +60,8 @@ mod tests {
     use super::*;
     use crate::application::repository::MockCatalogRepository;
 
-    fn card(set_code: &str, number: &str) -> (SetCode, String) {
-        (SetCode::new(set_code), number.to_string())
+    fn card(set_code: &str, number: &str) -> ImpressionId {
+        ImpressionId::new(set_code, number)
     }
 
     #[tokio::test]

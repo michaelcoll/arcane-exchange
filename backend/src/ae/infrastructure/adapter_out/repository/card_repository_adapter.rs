@@ -1167,8 +1167,7 @@ mod tests {
 
     fn catalog_card(cardmarket_id: Option<u32>) -> crate::domain::catalog::CatalogCard {
         crate::domain::catalog::CatalogCard {
-            set_code: crate::domain::set_name::SetCode::new("MKM"),
-            collector_number: "12".to_string(),
+            impression: crate::domain::card::ImpressionId::new("MKM", "12"),
             rarity: RarityCode::M,
             name: "English Name".to_string(),
             french_name: Some("Nom français".to_string()),

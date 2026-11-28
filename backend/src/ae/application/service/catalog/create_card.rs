@@ -4,7 +4,7 @@ use crate::application::use_case::{
     CreateCardUseCase, EnqueueCardImageUpdateUseCase, EnqueueCardMarketIdUpdateUseCase,
     EnqueueInclusionRateUpdateUseCase,
 };
-use crate::domain::card::CardId;
+use crate::domain::card::{CardId, ImpressionId};
 use crate::domain::error::FunctionalError;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -57,7 +57,10 @@ impl CreateCardUseCase for CreateCardService {
 
         let catalog_card = self
             .catalog_repository
-            .find(&card_id.set_code, &card_id.collector_number)
+            .find(&ImpressionId {
+                set_code: card_id.set_code.clone(),
+                collector_number: card_id.collector_number.clone(),
+            })
             .await?
             .ok_or(FunctionalError::CardNotInCatalog)?;
 
@@ -102,13 +105,11 @@ mod tests {
     use crate::domain::catalog::CatalogCard;
     use crate::domain::language_code::LanguageCode;
     use crate::domain::rarity_code::RarityCode;
-    use crate::domain::set_name::SetCode;
     use uuid::Uuid;
 
     fn catalog_card(number: &str, cardmarket_id: Option<u32>) -> CatalogCard {
         CatalogCard {
-            set_code: SetCode::new("MKM"),
-            collector_number: number.to_string(),
+            impression: ImpressionId::new("MKM", number),
             rarity: RarityCode::R,
             name: "Sample Card".to_string(),
             french_name: Some("Carte exemple".to_string()),
@@ -120,10 +121,8 @@ mod tests {
 
     fn catalog_with(catalog_card: Option<CatalogCard>) -> MockCatalogRepository {
         let mut catalog = MockCatalogRepository::new();
-        catalog.expect_find().returning(move |set_code, number| {
-            let found = catalog_card
-                .clone()
-                .filter(|p| &p.set_code == set_code && p.collector_number == number);
+        catalog.expect_find().returning(move |impression| {
+            let found = catalog_card.clone().filter(|p| &p.impression == impression);
             Box::pin(async move { Ok(found) })
         });
         catalog
@@ -300,10 +299,12 @@ mod tests {
         let mut catalog = MockCatalogRepository::new();
         catalog
             .expect_find()
-            .withf(|_, number| number == "0" || number == "H13")
+            .withf(|impression| {
+                impression.collector_number == "0" || impression.collector_number == "H13"
+            })
             .times(2)
-            .returning(|_, number| {
-                let found = catalog_card(number, None);
+            .returning(|impression| {
+                let found = catalog_card(&impression.collector_number, None);
                 Box::pin(async move { Ok(Some(found)) })
             });
         let service = service(catalog, cards(true), cardmarket_ids(2), images(2));

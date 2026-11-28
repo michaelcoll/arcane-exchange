@@ -4,10 +4,10 @@ use crate::application::service::catalog::scan_index::ScanIndexService;
 use crate::application::use_case::{
     MockScanIndexUseCase, MockTrendPricesUseCase, ScanIndexUseCase,
 };
+use crate::domain::card::ImpressionId;
 use crate::domain::catalog::{ScanIndex, ScanIndexEntry, TrendPrices};
 use crate::domain::error::FunctionalError;
 use crate::domain::rarity_code::RarityCode;
-use crate::domain::set_name::SetCode;
 use crate::infrastructure::testing::{
     BEARER, assert_error, assert_routes_refuse_anonymous, authed, authed_json, json_of, send,
 };
@@ -95,15 +95,13 @@ async fn the_served_body_decodes_as_the_documented_entries() {
     repository.expect_scan_index_entries().returning(|| {
         let entries = vec![
             ScanIndexEntry {
-                set_code: SetCode::new("MID"),
-                collector_number: "2".to_string(),
+                impression: ImpressionId::new("MID", "2"),
                 rarity: RarityCode::U,
                 name: "Ambitious Farmhand // Seasoned Cathar".to_string(),
                 french_name: Some("Fermière ambitieuse // Cathare aguerrie".to_string()),
             },
             ScanIndexEntry {
-                set_code: SetCode::new("MKM"),
-                collector_number: "12".to_string(),
+                impression: ImpressionId::new("MKM", "12"),
                 rarity: RarityCode::M,
                 name: "Delney, Streetwise Lookout".to_string(),
                 french_name: None,
@@ -210,8 +208,8 @@ async fn the_trend_prices_answer_each_requested_card_in_order_with_absent_prices
         .withf(|cards| {
             *cards
                 == [
-                    (SetCode::new("MKM"), "012".to_string()),
-                    (SetCode::new("LEA"), "161".to_string()),
+                    ImpressionId::new("MKM", "012"),
+                    ImpressionId::new("LEA", "161"),
                 ]
         })
         .returning(|_| {

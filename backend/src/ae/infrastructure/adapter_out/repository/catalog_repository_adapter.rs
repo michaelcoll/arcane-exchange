@@ -1,5 +1,6 @@
 use crate::application::error::AppError;
 use crate::application::repository::CatalogRepository;
+use crate::domain::card::ImpressionId;
 use crate::domain::catalog::{CatalogCard, CatalogSet, ScanIndexEntry, TrendPrices};
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::adapter_out::repository::entities::{
@@ -61,8 +62,8 @@ impl CatalogRepository for CatalogRepositoryAdapter {
             qb.push_values(
                 chunk.iter().zip(cardmarket_ids),
                 |mut b, (card, cardmarket_id)| {
-                    b.push_bind(card.set_code.to_string())
-                        .push_bind(card.collector_number.clone())
+                    b.push_bind(card.impression.set_code.to_string())
+                        .push_bind(card.impression.collector_number.clone())
                         .push_bind(card.rarity.to_string())
                         .push_bind(card.name.clone())
                         .push_bind(card.french_name.clone())
@@ -79,17 +80,13 @@ impl CatalogRepository for CatalogRepositoryAdapter {
     }
 
     #[tracing::instrument(name = "catalog_repo.find", skip_all, fields(sentry.op = "db"))]
-    async fn find(
-        &self,
-        set_code: &SetCode,
-        collector_number: &str,
-    ) -> Result<Option<CatalogCard>, AppError> {
+    async fn find(&self, impression: &ImpressionId) -> Result<Option<CatalogCard>, AppError> {
         let row = sqlx::query!(
             "SELECT rarity, name, french_name, scryfall_id, cardmarket_id, image_url
              FROM catalog_card
              WHERE set_code = $1 AND collector_number = $2",
-            set_code.to_string(),
-            collector_number,
+            impression.set_code.to_string(),
+            impression.collector_number,
         )
         .fetch_optional(&self.pool)
         .await?;
@@ -97,8 +94,7 @@ impl CatalogRepository for CatalogRepositoryAdapter {
         Ok(row
             .map(|row| {
                 Ok::<_, AppError>(CatalogCard {
-                    set_code: set_code.clone(),
-                    collector_number: collector_number.to_string(),
+                    impression: impression.clone(),
                     rarity: from_db_rarity(&row.rarity)?,
                     name: row.name,
                     french_name: row.french_name,
@@ -111,12 +107,9 @@ impl CatalogRepository for CatalogRepositoryAdapter {
     }
 
     #[tracing::instrument(name = "catalog_repo.trend_prices", skip_all, fields(sentry.op = "db"))]
-    async fn trend_prices(
-        &self,
-        cards: &[(SetCode, String)],
-    ) -> Result<Vec<TrendPrices>, AppError> {
-        let set_codes: Vec<String> = cards.iter().map(|(code, _)| code.to_string()).collect();
-        let numbers: Vec<String> = cards.iter().map(|(_, number)| number.clone()).collect();
+    async fn trend_prices(&self, cards: &[ImpressionId]) -> Result<Vec<TrendPrices>, AppError> {
+        let set_codes: Vec<String> = cards.iter().map(|c| c.set_code.to_string()).collect();
+        let numbers: Vec<String> = cards.iter().map(|c| c.collector_number.clone()).collect();
 
         // The latest price of the catalog's Cardmarket id, not `mv_last_cardmarket_prices`: that
         // view is built from `card`, which a card nobody owns is not in. The primary key
@@ -168,8 +161,12 @@ impl CatalogRepository for CatalogRepositoryAdapter {
         rows.into_iter()
             .map(|row| {
                 Ok(ScanIndexEntry {
-                    set_code: SetCode::try_new(row.set_code)?,
-                    collector_number: row.collector_number,
+                    impression: ImpressionId::try_new(
+                        SetCode::try_new(&row.set_code)
+                            .map_err(|_| invalid_db_value("set code", &row.set_code))?,
+                        &row.collector_number,
+                    )
+                    .map_err(|_| invalid_db_value("collector number", &row.collector_number))?,
                     rarity: from_db_rarity(&row.rarity)?,
                     name: row.name,
                     french_name: row.french_name,
@@ -204,8 +201,7 @@ mod tests {
 
     fn catalog_card(set_code: &str, number: &str) -> CatalogCard {
         CatalogCard {
-            set_code: SetCode::new(set_code),
-            collector_number: number.to_string(),
+            impression: ImpressionId::new(set_code, number),
             rarity: RarityCode::R,
             name: format!("Card {number}"),
             french_name: Some(format!("Carte {number}")),
@@ -217,8 +213,10 @@ mod tests {
 
     async fn catalog_with(pool: &PgPool, cards: &[CatalogCard]) -> CatalogRepositoryAdapter {
         let adapter = CatalogRepositoryAdapter::new(pool.clone());
-        let mut sets: Vec<CatalogSet> =
-            cards.iter().map(|c| set(&c.set_code.to_string())).collect();
+        let mut sets: Vec<CatalogSet> = cards
+            .iter()
+            .map(|c| set(&c.impression.set_code.to_string()))
+            .collect();
         sets.sort_by_key(|s| s.code.to_string());
         sets.dedup_by_key(|s| s.code.to_string());
         adapter.replace_all(&sets, cards).await.unwrap();
@@ -444,8 +442,8 @@ mod tests {
             .await
             .unwrap();
 
-        let found = adapter.find(&SetCode::new("MKM"), "12").await.unwrap();
-        let found_bare = adapter.find(&SetCode::new("MKM"), "13").await.unwrap();
+        let found = adapter.find(&key("MKM", "12")).await.unwrap();
+        let found_bare = adapter.find(&key("MKM", "13")).await.unwrap();
 
         assert_eq!(found, Some(card));
         assert_eq!(found_bare, Some(without_cardmarket_id));
@@ -459,14 +457,8 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(
-            adapter.find(&SetCode::new("MKM"), "13").await.unwrap(),
-            None
-        );
-        assert_eq!(
-            adapter.find(&SetCode::new("TMKM"), "12").await.unwrap(),
-            None
-        );
+        assert_eq!(adapter.find(&key("MKM", "13")).await.unwrap(), None);
+        assert_eq!(adapter.find(&key("TMKM", "12")).await.unwrap(), None);
     }
 
     #[sqlx::test]
@@ -494,14 +486,18 @@ mod tests {
 
         let keys: Vec<String> = entries
             .iter()
-            .map(|e| format!("{}/{}", e.set_code, e.collector_number))
+            .map(|e| {
+                format!(
+                    "{}/{}",
+                    e.impression.set_code, e.impression.collector_number
+                )
+            })
             .collect();
         assert_eq!(keys, vec!["MKM/7", "MKM/12", "PLST/100"]);
         assert_eq!(
             entries[1],
             ScanIndexEntry {
-                set_code: SetCode::new("MKM"),
-                collector_number: "12".to_string(),
+                impression: key("MKM", "12"),
                 rarity: RarityCode::R,
                 name: "Card 12".to_string(),
                 french_name: Some("Carte 12".to_string()),
@@ -544,8 +540,8 @@ mod tests {
         .unwrap();
     }
 
-    fn key(set_code: &str, number: &str) -> (SetCode, String) {
-        (SetCode::new(set_code), number.to_string())
+    fn key(set_code: &str, number: &str) -> ImpressionId {
+        ImpressionId::new(set_code, number)
     }
 
     #[sqlx::test]

@@ -1,3 +1,4 @@
+use crate::domain::card::ImpressionId;
 use crate::domain::rarity_code::RarityCode;
 use crate::domain::set_name::SetCode;
 use chrono::NaiveDate;
@@ -16,9 +17,8 @@ pub struct CatalogSet {
 /// One card of the catalog, keyed by set and collector number: no language, no finish.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogCard {
-    pub set_code: SetCode,
-    /// As Scryfall gives it, without leading zeros (`12`, `H13`, `★`).
-    pub collector_number: String,
+    /// The collector number as Scryfall gives it, without leading zeros (`12`, `H13`, `★`).
+    pub impression: ImpressionId,
     pub rarity: RarityCode,
     pub name: String,
     pub french_name: Option<String>,
@@ -36,9 +36,10 @@ pub struct CatalogCard {
 /// out when Scryfall has none).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ScanIndexEntry {
-    pub set_code: SetCode,
-    /// Purely numeric, as in the catalog (no leading zeros).
-    pub collector_number: String,
+    /// The collector number is purely numeric, as in the catalog (no leading zeros). Flattened:
+    /// the wire shape keeps `set_code` and `collector_number` side by side.
+    #[serde(flatten)]
+    pub impression: ImpressionId,
     pub rarity: RarityCode,
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
