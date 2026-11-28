@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE product_reference SET image_status = 'not_found' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2513546e3a98c5cdbea8bb38575c6b212d34d9cb9a0ca4ca6569bd0559074366"
+}

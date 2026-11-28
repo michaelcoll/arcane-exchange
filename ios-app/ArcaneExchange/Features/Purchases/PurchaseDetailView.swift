@@ -18,8 +18,13 @@ struct PurchaseDetailView: View {
         List {
             if let type = model.purchase.product_type, let set = model.purchase.set {
                 Section {
-                    SealedProductPictogramView(type: type, setCode: set.code, size: 96)
-                        .frame(maxWidth: .infinity)
+                    SealedProductImageView(
+                        imagePath: model.purchase.image_url,
+                        type: type,
+                        setCode: set.code,
+                        size: 96
+                    )
+                    .frame(maxWidth: .infinity)
                 }
                 .listRowBackground(Color.clear)
             }

@@ -1,6 +1,6 @@
 use crate::application::error::AppError;
 use crate::application::repository::ProductReferenceRepository;
-use crate::domain::product_reference::ProductReference;
+use crate::domain::product_reference::{ProductImageStatus, ProductReference};
 use crate::domain::purchase::SealedProductType;
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::adapter_out::repository::repository_error;
@@ -90,7 +90,7 @@ impl ProductReferenceRepository for ProductReferenceRepositoryAdapter {
     #[tracing::instrument(name = "product_reference_repo.find_by_set", skip_all, fields(sentry.op = "db"))]
     async fn find_by_set(&self, set_code: &SetCode) -> Result<Vec<ProductReference>, AppError> {
         let rows = sqlx::query!(
-            "SELECT id, set_code, product_type, name, tcgplayer_product_id, cardmarket_product_id
+            "SELECT id, set_code, product_type, name, tcgplayer_product_id, cardmarket_product_id, image_status
             FROM product_reference
             WHERE set_code = $1 AND NOT removed
             ORDER BY product_type, name, id",
@@ -108,6 +108,7 @@ impl ProductReferenceRepository for ProductReferenceRepositoryAdapter {
                     row.name,
                     row.tcgplayer_product_id,
                     row.cardmarket_product_id,
+                    &row.image_status,
                 )
             })
             .collect()
@@ -116,7 +117,7 @@ impl ProductReferenceRepository for ProductReferenceRepositoryAdapter {
     #[tracing::instrument(name = "product_reference_repo.find", skip_all, fields(sentry.op = "db"))]
     async fn find(&self, id: Uuid) -> Result<Option<ProductReference>, AppError> {
         sqlx::query!(
-            "SELECT id, set_code, product_type, name, tcgplayer_product_id, cardmarket_product_id
+            "SELECT id, set_code, product_type, name, tcgplayer_product_id, cardmarket_product_id, image_status
             FROM product_reference
             WHERE id = $1 AND NOT removed",
             id
@@ -131,9 +132,51 @@ impl ProductReferenceRepository for ProductReferenceRepositoryAdapter {
                 row.name,
                 row.tcgplayer_product_id,
                 row.cardmarket_product_id,
+                &row.image_status,
             )
         })
         .transpose()
+    }
+
+    #[tracing::instrument(name = "product_reference_repo.find_pending_image", skip_all, fields(sentry.op = "db"))]
+    async fn find_pending_image(&self) -> Result<Vec<(Uuid, u32)>, AppError> {
+        sqlx::query!(
+            r#"SELECT id, tcgplayer_product_id AS "tcgplayer_product_id!"
+            FROM product_reference
+            WHERE image_status = 'pending' AND NOT removed AND tcgplayer_product_id IS NOT NULL
+            ORDER BY id"#
+        )
+        .fetch_all(&self.pool)
+        .await?
+        .into_iter()
+        .map(|row| {
+            let tcgplayer_product_id =
+                u32::try_from(row.tcgplayer_product_id).map_err(repository_error)?;
+            Ok((row.id, tcgplayer_product_id))
+        })
+        .collect()
+    }
+
+    #[tracing::instrument(name = "product_reference_repo.mark_image_stored", skip_all, fields(sentry.op = "db"))]
+    async fn mark_image_stored(&self, id: Uuid) -> Result<(), AppError> {
+        sqlx::query!(
+            "UPDATE product_reference SET image_status = 'stored' WHERE id = $1",
+            id
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    #[tracing::instrument(name = "product_reference_repo.mark_image_not_found", skip_all, fields(sentry.op = "db"))]
+    async fn mark_image_not_found(&self, id: Uuid) -> Result<(), AppError> {
+        sqlx::query!(
+            "UPDATE product_reference SET image_status = 'not_found' WHERE id = $1",
+            id
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 }
 
@@ -144,6 +187,7 @@ fn reference_from_db(
     name: String,
     tcgplayer_product_id: Option<i32>,
     cardmarket_product_id: Option<i32>,
+    image_status: &str,
 ) -> Result<ProductReference, AppError> {
     Ok(ProductReference {
         id,
@@ -153,6 +197,8 @@ fn reference_from_db(
         name,
         tcgplayer_product_id: external_id_from_db(tcgplayer_product_id)?,
         cardmarket_product_id: external_id_from_db(cardmarket_product_id)?,
+        image_status: ProductImageStatus::from_str_opt(image_status)
+            .ok_or_else(|| repository_error(format!("unknown image status {image_status}")))?,
     })
 }
 
@@ -181,6 +227,7 @@ mod tests {
             name: name.to_string(),
             tcgplayer_product_id: Some(1000 + n as u32),
             cardmarket_product_id: None,
+            image_status: ProductImageStatus::Pending,
         }
     }
 
@@ -272,6 +319,81 @@ mod tests {
         link_purchase(&pool, id(1)).await;
         repository.synchronize(&[]).await.unwrap();
         assert_eq!(repository.find(id(1)).await.unwrap(), None);
+    }
+
+    #[sqlx::test]
+    async fn a_new_reference_is_pending_and_marking_it_stored_survives_a_synchronization(
+        pool: PgPool,
+    ) {
+        let repository = ProductReferenceRepositoryAdapter::new(pool);
+        let stored = reference(1, "FDN", SealedProductType::Booster, "Booster");
+        repository
+            .synchronize(std::slice::from_ref(&stored))
+            .await
+            .unwrap();
+        assert_eq!(
+            repository.find_pending_image().await.unwrap(),
+            vec![(id(1), 1001)]
+        );
+
+        repository.mark_image_stored(id(1)).await.unwrap();
+        repository
+            .synchronize(std::slice::from_ref(&stored))
+            .await
+            .unwrap();
+
+        assert!(repository.find_pending_image().await.unwrap().is_empty());
+        assert_eq!(
+            repository.find(id(1)).await.unwrap().unwrap().image_status,
+            ProductImageStatus::Stored
+        );
+    }
+
+    #[sqlx::test]
+    async fn a_reference_not_found_on_tcgplayer_is_never_pending_again(pool: PgPool) {
+        let repository = ProductReferenceRepositoryAdapter::new(pool);
+        let stored = reference(1, "FDN", SealedProductType::Booster, "Booster");
+        repository
+            .synchronize(std::slice::from_ref(&stored))
+            .await
+            .unwrap();
+
+        repository.mark_image_not_found(id(1)).await.unwrap();
+        repository
+            .synchronize(std::slice::from_ref(&stored))
+            .await
+            .unwrap();
+
+        assert!(repository.find_pending_image().await.unwrap().is_empty());
+        assert_eq!(
+            repository.find(id(1)).await.unwrap().unwrap().image_status,
+            ProductImageStatus::NotFound
+        );
+    }
+
+    #[sqlx::test]
+    async fn a_reference_without_tcgplayer_id_or_removed_is_never_pending_image(pool: PgPool) {
+        let repository = ProductReferenceRepositoryAdapter::new(pool.clone());
+        repository
+            .synchronize(&[
+                ProductReference {
+                    tcgplayer_product_id: None,
+                    ..reference(1, "FDN", SealedProductType::Booster, "No TCGplayer id")
+                },
+                reference(2, "FDN", SealedProductType::Booster, "Removed"),
+            ])
+            .await
+            .unwrap();
+        link_purchase(&pool, id(2)).await;
+        repository
+            .synchronize(&[ProductReference {
+                tcgplayer_product_id: None,
+                ..reference(1, "FDN", SealedProductType::Booster, "No TCGplayer id")
+            }])
+            .await
+            .unwrap();
+
+        assert!(repository.find_pending_image().await.unwrap().is_empty());
     }
 
     #[sqlx::test]

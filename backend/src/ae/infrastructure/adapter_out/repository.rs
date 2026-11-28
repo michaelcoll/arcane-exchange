@@ -3,7 +3,6 @@ use sqlx::postgres::PgArguments;
 use sqlx::{Arguments, Error, Postgres};
 
 pub mod binder_repository_adapter;
-pub mod card_image_file_repository_adapter;
 pub mod card_import_repository_adapter;
 pub mod card_prices_view_repository_adapter;
 pub mod card_repository_adapter;
@@ -16,6 +15,7 @@ pub mod collection_stats_repository_adapter;
 #[cfg(test)]
 pub mod common_repository_tests;
 pub mod entities;
+pub mod image_file_repository_adapter;
 pub mod inclusion_rate_repository_adapter;
 pub mod product_reference_repository_adapter;
 pub mod purchase_repository_adapter;

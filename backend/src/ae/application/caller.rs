@@ -28,6 +28,14 @@ pub trait MtgJsonCaller: Send + Sync {
     async fn get_sealed_products(&self) -> Result<Vec<MtgJsonSealedProduct>, AppError>;
 }
 
+#[async_trait]
+#[cfg_attr(test, automock)]
+pub trait TcgPlayerCaller: Send + Sync {
+    /// The 1000 × 1000 image of the product, converted to WebP, or `None` when TCGplayer has none
+    /// for it. A technical failure (timeout, 5xx) is an error.
+    async fn get_product_image(&self, product_id: u32) -> Result<Option<Vec<u8>>, AppError>;
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MtgJsonSealedProduct {
     pub uuid: Uuid,

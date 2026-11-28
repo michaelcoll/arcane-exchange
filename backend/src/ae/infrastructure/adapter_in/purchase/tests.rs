@@ -40,6 +40,7 @@ fn purchase(name: Option<&str>) -> Purchase {
                 name: "Foundations".to_string(),
             },
             product_reference_id: None,
+            has_product_image: false,
         },
         amount: PurchaseAmount::try_new(4999).unwrap(),
         purchased_on: day(),
@@ -56,6 +57,7 @@ fn purchase_json(name: serde_json::Value) -> serde_json::Value {
         "name": name,
         "set": { "code": "FDN", "name": "Foundations" },
         "product_reference_id": null,
+        "image_url": null,
         "card": null,
         "foil": null,
         "quantity": null,
@@ -96,6 +98,7 @@ fn single_card_purchase_json() -> serde_json::Value {
         "name": null,
         "set": null,
         "product_reference_id": null,
+        "image_url": null,
         "card": {
             "set": { "code": "FDN", "name": "Foundations" },
             "collector_number": "87",
@@ -573,6 +576,44 @@ async fn create_purchase_refuses_a_reference_given_with_a_type_a_set_or_a_name()
 
         assert_error(response, StatusCode::BAD_REQUEST, "invalid_request").await;
     }
+}
+
+#[tokio::test]
+async fn a_linked_purchase_exposes_the_image_of_its_reference_when_it_has_one() {
+    let reference_id = Uuid::from_u128(7);
+    let mut get = MockGetPurchaseUseCase::new();
+    get.expect_get_purchase().returning(move |_, _| {
+        Box::pin(async move {
+            let mut linked = purchase(None);
+            if let PurchaseKind::SealedProduct {
+                product_reference_id,
+                has_product_image,
+                ..
+            } = &mut linked.kind
+            {
+                *product_reference_id = Some(reference_id);
+                *has_product_image = true;
+            }
+            Ok(PurchaseDetail {
+                purchase: linked,
+                content: vec![],
+                sealed_value_cents: None,
+            })
+        })
+    });
+    let app = create_router(AppState {
+        get_purchase_use_case: Arc::new(get),
+        ..AppState::for_testing()
+    });
+
+    let response = authed(app, Method::GET, &format!("/purchases/{ID}")).await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_of(response).await;
+    assert_eq!(
+        body["purchase"]["image_url"],
+        "/product-images/00000000-0000-0000-0000-000000000007.webp"
+    );
 }
 
 #[tokio::test]

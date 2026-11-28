@@ -7511,13 +7511,13 @@ public enum Operations {
                 /// Creates a new `NoContent`.
                 public init() {}
             }
-            /// Product references reloaded from MTGJSON
+            /// Product references reloaded from MTGJSON, and the pending product images queued
             ///
             /// - Remark: Generated from `#/paths//maintenance/update-product-references/post(update_product_references)/responses/204`.
             ///
             /// HTTP response code: `204 noContent`.
             case noContent(Operations.update_product_references.Output.NoContent)
-            /// Product references reloaded from MTGJSON
+            /// Product references reloaded from MTGJSON, and the pending product images queued
             ///
             /// - Remark: Generated from `#/paths//maintenance/update-product-references/post(update_product_references)/responses/204`.
             ///

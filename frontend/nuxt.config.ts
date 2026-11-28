@@ -147,6 +147,12 @@ export default defineNuxtConfig({
           rateLimiter: false,
         },
       },
+      // Product images (server/routes/product-images): same folder, same reasons.
+      '/product-images/**': {
+        security: {
+          rateLimiter: false,
+        },
+      },
       '/api/v1/**': {
         proxy: {
           to: `http://${process.env.NUXT_BACKEND_HOSTNAME}:8080/**`,
@@ -172,7 +178,8 @@ export default defineNuxtConfig({
     headers: {
       contentSecurityPolicy: {
         'img-src': [
-          // Card images are served by the frontend itself (/card-images).
+          // Card and product images are served by the frontend itself (/card-images,
+          // /product-images).
           "'self'",
           'data:',
           // Clerk-hosted avatars and OAuth provider icons on the sign-in/profile UI.

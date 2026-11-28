@@ -115,6 +115,7 @@ erDiagram
         integer tcgplayer_product_id
         integer cardmarket_product_id
         boolean removed "not null, default: false"
+        text image_status "not null, default: 'pending'::text"
     }
     purchase {
         uuid id PK "default: gen_random_uuid()"
@@ -268,6 +269,7 @@ erDiagram
 ### product_reference
 
 - index `product_reference_set_idx` (`set_code`)
+- check constraint `product_reference_image_status_check`: `CHECK ((image_status = ANY (ARRAY['pending'::text, 'stored'::text, 'not_found'::text])))`
 - check constraint `product_reference_product_type_check`: `CHECK (((product_type)::text = ANY ((ARRAY['BOOSTER'::character varying, 'DISPLAY'::character varying, 'BUNDLE'::character varying, 'PRERELEASE_PACK'::character varying, 'PRECONSTRUCTED_DECK'::character varying])::text[])))`
 
 ### purchase

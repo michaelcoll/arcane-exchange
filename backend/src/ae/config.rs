@@ -13,6 +13,7 @@ pub struct Config {
     pub scryfall_base_url: String,
     pub gatherer_base_url: String,
     pub mtgjson_base_url: String,
+    pub tcgplayer_cdn_base_url: String,
     pub clerk_frontend_api_url: String,
     /// Folder the card images are written to, shared with the frontend that serves them.
     pub card_images_dir: PathBuf,
@@ -40,6 +41,8 @@ impl Config {
                 .unwrap_or_else(|_| "https://gatherer.wizards.com".to_string()),
             mtgjson_base_url: env::var("MTGJSON_BASE_URL")
                 .unwrap_or_else(|_| "https://mtgjson.com".to_string()),
+            tcgplayer_cdn_base_url: env::var("TCGPLAYER_CDN_BASE_URL")
+                .unwrap_or_else(|_| "https://tcgplayer-cdn.tcgplayer.com".to_string()),
             clerk_frontend_api_url: env::var("CLERK_FRONTEND_API_URL")
                 .expect("CLERK_FRONTEND_API_URL must be set in environment variables"),
             card_images_dir: env::var("CARD_IMAGES_DIR")
@@ -79,6 +82,7 @@ mod tests {
         "SCRYFALL_BASE_URL",
         "GATHERER_BASE_URL",
         "MTGJSON_BASE_URL",
+        "TCGPLAYER_CDN_BASE_URL",
         "CLERK_FRONTEND_API_URL",
         "CARD_IMAGES_DIR",
     ];
@@ -122,6 +126,10 @@ mod tests {
         assert_eq!(config.scryfall_base_url, "https://api.scryfall.com");
         assert_eq!(config.gatherer_base_url, "https://gatherer.wizards.com");
         assert_eq!(config.mtgjson_base_url, "https://mtgjson.com");
+        assert_eq!(
+            config.tcgplayer_cdn_base_url,
+            "https://tcgplayer-cdn.tcgplayer.com"
+        );
         assert_eq!(config.clerk_frontend_api_url, "https://clerk.example.com");
         assert_eq!(config.card_images_dir, PathBuf::from("/data/card-images"));
 

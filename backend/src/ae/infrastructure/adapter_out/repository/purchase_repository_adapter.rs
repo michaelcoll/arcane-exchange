@@ -36,6 +36,7 @@ struct PurchaseRow {
     set_code: Option<String>,
     set_name: Option<String>,
     product_reference_id: Option<Uuid>,
+    has_product_image: Option<bool>,
     // Single card only: the one line of content and its card.
     card_set_code: Option<String>,
     card_set_name: Option<String>,
@@ -68,6 +69,7 @@ impl TryFrom<PurchaseRow> for Purchase {
                         .ok_or_else(|| corrupt(&product_type))?,
                     name: row.name,
                     product_reference_id: row.product_reference_id,
+                    has_product_image: row.has_product_image.unwrap_or(false),
                     set: SetName {
                         code: SetCode::try_new(set_code).map_err(|_| corrupt("set code"))?,
                         name: set_name,
@@ -147,6 +149,7 @@ macro_rules! select_purchases {
             r#"
             SELECT p.id, p.kind, p.amount_cents, p.purchased_on, p.product_type, p.name,
                    p.set_code, sn.name AS "set_name?", p.product_reference_id,
+                   (pr.image_status = 'stored') AS "has_product_image?",
                    pc.set_code AS "card_set_code?", csn.name AS "card_set_name?",
                    pc.collector_number AS "collector_number?", pc.language_code AS "language_code?",
                    c.name AS "card_name?", c.image_source AS "image_source?",
@@ -154,6 +157,7 @@ macro_rules! select_purchases {
                    pc.quantity AS "quantity?"
             FROM purchase p
                      LEFT JOIN set_name sn ON sn.set_code = p.set_code
+                     LEFT JOIN product_reference pr ON pr.id = p.product_reference_id
                      LEFT JOIN purchase_content pc ON pc.purchase_id = p.id AND p.kind = 'single_card'
                      LEFT JOIN card c ON (c.set_code, c.collector_number, c.language_code) =
                                          (pc.set_code, pc.collector_number, pc.language_code)
@@ -513,6 +517,7 @@ mod tests {
                     name: "Foundations".to_string()
                 },
                 product_reference_id: None,
+                has_product_image: false,
             }
         );
         assert_eq!(purchase.amount.cents(), 499);
@@ -521,6 +526,40 @@ mod tests {
             repository.find(&user("user-1"), purchase.id).await.unwrap(),
             purchase
         );
+    }
+
+    #[sqlx::test]
+    async fn a_linked_purchase_tells_whether_its_reference_has_an_image(pool: PgPool) {
+        let repository = setup(&pool).await;
+        for (n, image_status) in [(1, "stored"), (2, "pending"), (3, "not_found")] {
+            sqlx::query(
+                "INSERT INTO product_reference (id, set_code, product_type, name, image_status)
+                 VALUES ($1, 'FDN', 'BOOSTER', 'Booster', $2)",
+            )
+            .bind(Uuid::from_u128(n))
+            .bind(image_status)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let mut images = Vec::new();
+        for n in [1, 2, 3] {
+            let mut product = booster(day(13), 499);
+            product.product_reference_id = Some(Uuid::from_u128(n));
+            let purchase = repository
+                .create_sealed_product(&user("user-1"), product)
+                .await
+                .unwrap();
+            let PurchaseKind::SealedProduct {
+                has_product_image, ..
+            } = purchase.kind
+            else {
+                panic!("Expected a sealed product");
+            };
+            images.push(has_product_image);
+        }
+
+        assert_eq!(images, vec![true, false, false]);
     }
 
     #[sqlx::test]
@@ -696,6 +735,7 @@ mod tests {
                     name: "Set DSK".to_string()
                 },
                 product_reference_id: None,
+                has_product_image: false,
             }
         );
     }

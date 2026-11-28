@@ -5,6 +5,7 @@ use crate::domain::purchase::{
 };
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::adapter_in::collection::dto::card_image_urls;
+use crate::infrastructure::adapter_in::product_image_url;
 use crate::infrastructure::adapter_in::{SetInfoResponse, default_page_size};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -108,6 +109,10 @@ pub struct PurchaseResponse {
     /// Sealed product only: the Product reference it is linked to; `null` for a product the
     /// player typed in.
     pub product_reference_id: Option<String>,
+    /// Sealed product only: image of the Product reference it is linked to, relative to the
+    /// frontend (e.g. `/product-images/{id}.webp`); `null` for a product the player typed in, or
+    /// while the reference has no image.
+    pub image_url: Option<String>,
     /// Single card only.
     #[schema(value_type = PurchasedCardResponse, required = false)]
     pub card: Option<PurchasedCardResponse>,
@@ -128,6 +133,7 @@ impl From<Purchase> for PurchaseResponse {
             name: None,
             set: None,
             product_reference_id: None,
+            image_url: None,
             card: None,
             foil: None,
             quantity: None,
@@ -139,10 +145,13 @@ impl From<Purchase> for PurchaseResponse {
                 name,
                 set,
                 product_reference_id,
+                has_product_image,
             } => Self {
                 product_type: Some(product_type.into()),
                 name,
                 set: Some(set.into()),
+                image_url: product_reference_id
+                    .and_then(|id| product_image_url(id, has_product_image)),
                 product_reference_id: product_reference_id.map(|id| id.to_string()),
                 ..response
             },

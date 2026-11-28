@@ -1140,6 +1140,11 @@ extension Components {
         public struct ProductReferenceResponse: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ProductReferenceResponse/id`.
             public var id: Swift.String
+            /// Image of the product, relative to the frontend (e.g. `/product-images/{id}.webp`); `null`
+            /// while the product has none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ProductReferenceResponse/image_url`.
+            public var image_url: Swift.String?
             /// The English name.
             ///
             /// - Remark: Generated from `#/components/schemas/ProductReferenceResponse/name`.
@@ -1150,19 +1155,23 @@ extension Components {
             ///
             /// - Parameters:
             ///   - id:
+            ///   - image_url: Image of the product, relative to the frontend (e.g. `/product-images/{id}.webp`); `null`
             ///   - name: The English name.
             ///   - product_type:
             public init(
                 id: Swift.String,
+                image_url: Swift.String? = nil,
                 name: Swift.String,
                 product_type: Components.Schemas.SealedProductTypeParam
             ) {
                 self.id = id
+                self.image_url = image_url
                 self.name = name
                 self.product_type = product_type
             }
             public enum CodingKeys: String, CodingKey {
                 case id
+                case image_url
                 case name
                 case product_type
             }
@@ -1336,6 +1345,12 @@ extension Components {
             public var foil: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/id`.
             public var id: Swift.String
+            /// Sealed product only: image of the Product reference it is linked to, relative to the
+            /// frontend (e.g. `/product-images/{id}.webp`); `null` for a product the player typed in, or
+            /// while the reference has no image.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseResponse/image_url`.
+            public var image_url: Swift.String?
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/kind`.
             public var kind: Components.Schemas.PurchaseKindResponse
             /// Sealed product only: the optional name the player gave it.
@@ -1370,6 +1385,7 @@ extension Components {
             ///   - card: Single card only.
             ///   - foil: Single card only: whether the copies are foil.
             ///   - id:
+            ///   - image_url: Sealed product only: image of the Product reference it is linked to, relative to the
             ///   - kind:
             ///   - name: Sealed product only: the optional name the player gave it.
             ///   - product_reference_id: Sealed product only: the Product reference it is linked to; `null` for a product the
@@ -1382,6 +1398,7 @@ extension Components {
                 card: Components.Schemas.PurchasedCardResponse? = nil,
                 foil: Swift.Bool? = nil,
                 id: Swift.String,
+                image_url: Swift.String? = nil,
                 kind: Components.Schemas.PurchaseKindResponse,
                 name: Swift.String? = nil,
                 product_reference_id: Swift.String? = nil,
@@ -1394,6 +1411,7 @@ extension Components {
                 self.card = card
                 self.foil = foil
                 self.id = id
+                self.image_url = image_url
                 self.kind = kind
                 self.name = name
                 self.product_reference_id = product_reference_id
@@ -1407,6 +1425,7 @@ extension Components {
                 case card
                 case foil
                 case id
+                case image_url
                 case kind
                 case name
                 case product_reference_id

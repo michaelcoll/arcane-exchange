@@ -3,7 +3,7 @@ use crate::application::use_case::{
     MockGetSetUseCase, MockListProductReferencesUseCase, MockListSetsUseCase,
 };
 use crate::domain::error::FunctionalError;
-use crate::domain::product_reference::ProductReference;
+use crate::domain::product_reference::{ProductImageStatus, ProductReference};
 use crate::domain::purchase::SealedProductType;
 use crate::domain::set_name::{SetCode, SetName};
 use crate::domain::user::UserId;
@@ -154,21 +154,30 @@ fn product_references_app(use_case: MockListProductReferencesUseCase) -> axum::R
 }
 
 #[tokio::test]
-async fn list_product_references_gives_the_identity_type_and_name_of_each_reference() {
+async fn list_product_references_gives_the_identity_type_name_and_image_of_each_reference() {
     let mut mock = MockListProductReferencesUseCase::new();
     mock.expect_list_product_references()
         .withf(|set_code| *set_code == SetCode::new("FDN"))
         .times(1)
         .returning(|set_code| {
             Box::pin(async move {
-                Ok(vec![ProductReference {
+                let display = ProductReference {
                     id: Uuid::from_u128(1),
-                    set_code,
+                    set_code: set_code.clone(),
                     product_type: SealedProductType::Display,
                     name: "Foundations Play Booster Display".to_string(),
                     tcgplayer_product_id: Some(27257),
                     cardmarket_product_id: Some(210128),
-                }])
+                    image_status: ProductImageStatus::Stored,
+                };
+                let without_image = ProductReference {
+                    id: Uuid::from_u128(2),
+                    image_status: ProductImageStatus::NotFound,
+                    name: "Foundations Bundle".to_string(),
+                    product_type: SealedProductType::Bundle,
+                    ..display.clone()
+                };
+                Ok(vec![display, without_image])
             })
         });
 
@@ -185,7 +194,13 @@ async fn list_product_references_gives_the_identity_type_and_name_of_each_refere
         json!([{
             "id": "00000000-0000-0000-0000-000000000001",
             "product_type": "DISPLAY",
-            "name": "Foundations Play Booster Display"
+            "name": "Foundations Play Booster Display",
+            "image_url": "/product-images/00000000-0000-0000-0000-000000000001.webp"
+        }, {
+            "id": "00000000-0000-0000-0000-000000000002",
+            "product_type": "BUNDLE",
+            "name": "Foundations Bundle",
+            "image_url": null
         }])
     );
 }
