@@ -1,0 +1,21 @@
+meta {
+  name: list-product-references
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/sets/:set_code/product-references
+  body: none
+  auth: none
+}
+
+params:path {
+  set_code: FDN
+}
+
+docs {
+  The Product references of the set, without the removed ones, by type then name. Each one has
+  its `id`, `product_type`, English `name` and `image_url` (`null` while it has no image).
+  `invalid_set_code` (400).
+}

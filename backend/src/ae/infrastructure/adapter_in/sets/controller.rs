@@ -3,6 +3,7 @@ use crate::domain::set_name::SetCode;
 use crate::infrastructure::AppState;
 use crate::infrastructure::adapter_in::SetInfoResponse;
 use crate::infrastructure::adapter_in::auth_extractor::AuthenticatedUser;
+use crate::infrastructure::adapter_in::sets::dto::ProductReferenceResponse;
 use axum::extract::{FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
 use axum::routing::get;
@@ -12,6 +13,10 @@ pub fn create_set_router() -> axum::Router<AppState> {
     axum::Router::new()
         .route("/", get(list_sets))
         .route("/{set_code}", get(get_set))
+        .route(
+            "/{set_code}/product-references",
+            get(list_product_references),
+        )
 }
 
 #[derive(Deserialize, Default)]
@@ -71,4 +76,29 @@ pub(crate) async fn get_set(
     let set = state.get_set_use_case.get_set(code).await?;
 
     Ok(axum::Json(set.into()))
+}
+
+#[utoipa::path(
+    get,
+    path = "/sets/{set_code}/product-references",
+    params(
+        ("set_code" = String, Path, description = "Set code, 3 to 6 characters"),
+    ),
+    responses(
+        (status = 200, description = "The Product references of the set, without the removed ones, by type then name", body = Vec<ProductReferenceResponse>),
+        (status = 400, description = "Invalid set code"),
+    ),
+    tag = "sets",
+)]
+pub(crate) async fn list_product_references(
+    State(state): State<AppState>,
+    Path(set_code): Path<String>,
+) -> Result<axum::Json<Vec<ProductReferenceResponse>>, AppError> {
+    let code = SetCode::try_new(set_code)?;
+    let references = state
+        .list_product_references_use_case
+        .list_product_references(code)
+        .await?;
+
+    Ok(axum::Json(references.into_iter().map(Into::into).collect()))
 }

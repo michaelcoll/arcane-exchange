@@ -107,6 +107,15 @@ erDiagram
         integer trend
         integer avg
     }
+    product_reference {
+        uuid id PK
+        character_varying(6) set_code FK "not null"
+        character_varying(30) product_type "not null"
+        text name "not null"
+        integer tcgplayer_product_id
+        integer cardmarket_product_id
+        boolean removed "not null, default: false"
+    }
     purchase {
         uuid id PK "default: gen_random_uuid()"
         character_varying(50) user_id FK "not null"
@@ -117,6 +126,7 @@ erDiagram
         character_varying(30) product_type
         character_varying(6) set_code FK
         text name
+        uuid product_reference_id FK
     }
     purchase_content {
         uuid purchase_id PK, FK
@@ -190,6 +200,8 @@ erDiagram
     card ||--o{ collection_entry : "set_code, collector_number, language_code"
     users ||--o{ collection_entry : "user_id"
     users ||--o{ collection_rarity_filters : "user_id"
+    set_name ||--o{ product_reference : "set_code"
+    product_reference |o--o{ purchase : "product_reference_id"
     set_name |o--o{ purchase : "set_code"
     users ||--o{ purchase : "user_id"
     purchase ||--o{ purchase_content : "purchase_id"
@@ -252,6 +264,11 @@ erDiagram
 ### mv_last_cardmarket_prices
 
 - unique index `mv_last_cardmarket_prices_unique` (`set_code`, `collector_number`, `foil`)
+
+### product_reference
+
+- index `product_reference_set_idx` (`set_code`)
+- check constraint `product_reference_product_type_check`: `CHECK (((product_type)::text = ANY ((ARRAY['BOOSTER'::character varying, 'DISPLAY'::character varying, 'BUNDLE'::character varying, 'PRERELEASE_PACK'::character varying, 'PRECONSTRUCTED_DECK'::character varying])::text[])))`
 
 ### purchase
 

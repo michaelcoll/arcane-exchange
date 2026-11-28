@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE product_reference SET removed = TRUE WHERE id <> ALL($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fa73fd5789d2fbd1c1e1a2aac69438d0c209d4f4609c0eff9241aee2cecfa693"
+}

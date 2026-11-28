@@ -1,0 +1,16 @@
+meta {
+  name: update product references
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/maintenance/update-product-references
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -5,6 +5,7 @@ mod dto;
 pub mod edhrec_caller_adapter;
 pub mod gatherer_caller_adapter;
 mod http;
+pub mod mtgjson_caller_adapter;
 pub mod scryfall_caller_adapter;
 
 impl From<reqwest::Error> for AppError {

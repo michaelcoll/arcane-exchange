@@ -1162,6 +1162,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnqueueResponse'
+  /maintenance/update-product-references:
+    post:
+      tags:
+      - maintenance
+      operationId: update_product_references
+      responses:
+        '204':
+          description: Product references reloaded from MTGJSON
   /purchases:
     get:
       tags:
@@ -1560,6 +1568,33 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: No set found for this set_code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /sets/{set_code}/product-references:
+    get:
+      tags:
+      - sets
+      operationId: list_product_references
+      parameters:
+      - name: set_code
+        in: path
+        description: Set code, 3 to 6 characters
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The Product references of the set, without the removed ones, by type then name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductReferenceResponse'
+        '400':
+          description: Invalid set code
           content:
             application/json:
               schema:
@@ -2732,6 +2767,20 @@ components:
         trend:
           type: integer
           format: int64
+    ProductReferenceResponse:
+      type: object
+      required:
+      - id
+      - product_type
+      - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: The English name.
+        product_type:
+          $ref: '#/components/schemas/SealedProductTypeParam'
     PurchaseContentLineResponse:
       type: object
       description: A card of the content of a Purchase, in a finish.

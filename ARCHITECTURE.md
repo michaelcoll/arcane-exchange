@@ -155,6 +155,10 @@ Tout tourne dans le même processus que l'API, sans ordonnanceur externe :
   est lu en flux, ligne par ligne, par le `ScryfallCaller` ; les règles (tokens écartés, une impression par
   set et numéro) vivent dans le use case. Le catalogue remplace l'ancien en une transaction en fin de
   lecture : un échec le laisse intact. Il ne crée aucune Card et n'alimente aucune file.
+- **Références de produit** (ADR-0028) : tâche planifiée quotidienne (cron in-process) ou
+  `POST /maintenance/update-product-references`. Le `MtgJsonCaller` lit `SetList.json` ; le use case
+  garde les cinq types de produit scellé des sets connus, upsert les références et supprime celles qui
+  ont disparu de MTGJSON, sauf si un achat y est relié (elles sont alors marquées retirées).
 - **Index de scan** : projection du catalogue servie par `GET /catalog/scan-index`, en JSON gzip avec
   un ETag tiré d'un hash de son contenu. Il est construit une fois, gardé en mémoire, et régénéré
   depuis la table au démarrage puis à la fin de chaque chargement réussi du catalogue ; tant qu'aucun

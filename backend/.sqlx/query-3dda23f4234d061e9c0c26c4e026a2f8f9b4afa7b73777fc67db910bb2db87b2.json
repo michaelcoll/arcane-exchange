@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM product_reference pr\n            WHERE pr.id <> ALL($1)\n              AND NOT EXISTS (SELECT 1 FROM purchase p WHERE p.product_reference_id = pr.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3dda23f4234d061e9c0c26c4e026a2f8f9b4afa7b73777fc67db910bb2db87b2"
+}

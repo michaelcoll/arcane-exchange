@@ -3,7 +3,8 @@
 use crate::application::error::{AppError, InfraError};
 use crate::application::use_case::{
     MockEnqueueCardImageUpdateUseCase, MockEnqueueCardMarketIdUpdateUseCase,
-    MockEnqueueInclusionRateUpdateUseCase, MockImportPriceUseCase, MockUpdateCatalogUseCase,
+    MockEnqueueInclusionRateUpdateUseCase, MockImportPriceUseCase,
+    MockRefreshProductReferencesUseCase, MockUpdateCatalogUseCase,
 };
 use crate::domain::error::FunctionalError;
 use crate::infrastructure::testing::{anonymous, assert_error, json_of};
@@ -36,6 +37,13 @@ fn card_images_app(use_case: MockEnqueueCardImageUpdateUseCase) -> axum::Router 
 fn catalog_app(use_case: MockUpdateCatalogUseCase) -> axum::Router {
     create_router(AppState {
         update_catalog_use_case: Arc::new(use_case),
+        ..AppState::for_testing()
+    })
+}
+
+fn product_references_app(use_case: MockRefreshProductReferencesUseCase) -> axum::Router {
+    create_router(AppState {
+        refresh_product_references_use_case: Arc::new(use_case),
         ..AppState::for_testing()
     })
 }
@@ -312,6 +320,42 @@ async fn update_catalog_returns_error_on_failure() {
         catalog_app(mock_update),
         Method::POST,
         "/maintenance/update-catalog",
+    )
+    .await;
+
+    assert_error(response, StatusCode::INTERNAL_SERVER_ERROR, "internal").await;
+}
+
+#[tokio::test]
+async fn update_product_references_returns_no_content_without_authentication() {
+    let mut mock_refresh = MockRefreshProductReferencesUseCase::new();
+    mock_refresh
+        .expect_refresh_product_references()
+        .times(1)
+        .returning(|| Box::pin(async { Ok(()) }));
+
+    let response = anonymous(
+        product_references_app(mock_refresh),
+        Method::POST,
+        "/maintenance/update-product-references",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn update_product_references_returns_error_on_failure() {
+    let mut mock_refresh = MockRefreshProductReferencesUseCase::new();
+    mock_refresh
+        .expect_refresh_product_references()
+        .times(1)
+        .returning(|| Box::pin(async { Err(repository_error("Load failed")) }));
+
+    let response = anonymous(
+        product_references_app(mock_refresh),
+        Method::POST,
+        "/maintenance/update-product-references",
     )
     .await;
 

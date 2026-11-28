@@ -12,6 +12,7 @@ use crate::domain::collection_entry::{CardEntries, CollectionEntryId};
 use crate::domain::collection_stats::CollectionStats;
 use crate::domain::pagination::{PageRequest, Paginated};
 use crate::domain::price::PriceHistoryEntry;
+use crate::domain::product_reference::ProductReference;
 use crate::domain::purchase::{
     Purchase, PurchaseAmount, PurchaseDetail, PurchaseEditRequest, PurchaseId, SealedProductRequest,
 };
@@ -302,6 +303,24 @@ pub trait UpdateCatalogUseCase: Send + Sync {
     /// Reloads the catalog from the Scryfall bulk. A failure leaves the previous catalog in place.
     /// A call made while a load is running is ignored (and logged): there is one load at a time.
     async fn update_catalog(&self) -> Result<(), AppError>;
+}
+
+#[async_trait]
+#[cfg_attr(test, automock)]
+pub trait RefreshProductReferencesUseCase: Send + Sync {
+    /// Reloads the Product references from MTGJSON (ADR-0028). A failure of the source leaves the
+    /// stored references untouched.
+    async fn refresh_product_references(&self) -> Result<(), AppError>;
+}
+
+#[async_trait]
+#[cfg_attr(test, automock)]
+pub trait ListProductReferencesUseCase: Send + Sync {
+    /// The Product references of a set, without the removed ones.
+    async fn list_product_references(
+        &self,
+        set_code: SetCode,
+    ) -> Result<Vec<ProductReference>, AppError>;
 }
 
 #[async_trait]

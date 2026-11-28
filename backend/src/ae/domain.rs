@@ -12,6 +12,7 @@ pub mod inclusion_rate;
 pub mod language_code;
 pub mod pagination;
 pub mod price;
+pub mod product_reference;
 pub mod purchase;
 pub mod rarity_code;
 pub mod rarity_trade_filter;

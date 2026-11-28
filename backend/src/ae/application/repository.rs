@@ -12,6 +12,7 @@ use crate::domain::collection_stats::CollectionStats;
 use crate::domain::inclusion_rate::InclusionRate;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::price::{FullPriceGuide, PriceHistoryEntry};
+use crate::domain::product_reference::ProductReference;
 use crate::domain::purchase::{
     NewSealedProduct, NewSingleCardPurchase, Purchase, PurchaseChanges, PurchaseContentLine,
     PurchaseId,
@@ -132,6 +133,17 @@ pub trait SetNameRepository: Send + Sync {
     /// a card of.
     async fn find_all(&self, owner: Option<UserId>) -> Result<Vec<SetName>, AppError>;
     async fn find_by_code(&self, code: SetCode) -> Result<Option<SetName>, AppError>;
+}
+
+#[async_trait]
+#[cfg_attr(test, automock)]
+pub trait ProductReferenceRepository: Send + Sync {
+    /// Makes the stored references match `references`, in one transaction: each one is written
+    /// (and no longer marked removed). A stored reference absent from `references` is deleted, or
+    /// marked removed when a purchase is linked to it.
+    async fn synchronize(&self, references: &[ProductReference]) -> Result<(), AppError>;
+    /// The references of a set, without the removed ones, by type then name.
+    async fn find_by_set(&self, set_code: &SetCode) -> Result<Vec<ProductReference>, AppError>;
 }
 
 #[async_trait]
