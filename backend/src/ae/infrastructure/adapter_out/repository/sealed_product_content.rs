@@ -75,8 +75,8 @@ pub(super) async fn add_content_line(
             DO UPDATE SET quantity = purchase_content.quantity + EXCLUDED.quantity
         "#,
         id.0,
-        card_id.set_code.to_string(),
-        card_id.collector_number,
+        card_id.impression.set_code.to_string(),
+        card_id.impression.collector_number,
         card_id.language_code.to_string(),
         foil,
         i32::from(quantity)

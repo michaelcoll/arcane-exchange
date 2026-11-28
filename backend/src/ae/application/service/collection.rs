@@ -32,8 +32,12 @@ mod test_fixtures {
             .returning(|card_id| {
                 Box::pin(async move {
                     Ok(CardId::new(
-                        card_id.set_code,
-                        card_id.collector_number.trim_start_matches('0').to_string(),
+                        card_id.impression.set_code,
+                        card_id
+                            .impression
+                            .collector_number
+                            .trim_start_matches('0')
+                            .to_string(),
                         card_id.language_code,
                     ))
                 })

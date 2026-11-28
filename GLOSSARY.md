@@ -23,8 +23,8 @@ L'identité d'une Impression : la paire set / numéro de collection, sans langue
 _Avoid_ : clé « set-numéro » reconstruite à la main
 
 **CardId** :
-L'identité d'une Card : le triplet set / numéro de collection / langue. C'est la seule clé métier
-d'une carte ; les identifiants des catalogues externes n'en font jamais partie.
+L'identité d'une Card : une ImpressionId et une langue (set / numéro de collection / langue). C'est
+la seule clé métier d'une carte ; les identifiants des catalogues externes n'en font jamais partie.
 _Avoid_ : scryfall_id, cardmarket_id comme identité
 
 **Catalogue** :

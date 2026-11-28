@@ -204,8 +204,8 @@ impl IntoResponse for AppError {
                 cards
                     .iter()
                     .map(|card| UnknownCardResponse {
-                        set_code: card.set_code.to_string(),
-                        collector_number: card.collector_number.clone(),
+                        set_code: card.impression.set_code.to_string(),
+                        collector_number: card.impression.collector_number.clone(),
                         language_code: card.language_code.to_string(),
                     })
                     .collect(),

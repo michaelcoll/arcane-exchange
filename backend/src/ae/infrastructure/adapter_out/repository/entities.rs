@@ -1,6 +1,6 @@
 use crate::application::error::InfraError;
 use crate::application::repository::{CardImageLookup, InclusionRateLookup};
-use crate::domain::card::{Card, CardId, CollectionEntry, CopyId};
+use crate::domain::card::{Card, CardId, CollectionEntry, CopyId, ImpressionId};
 use crate::domain::card_image::{CardImage, CardImageSource};
 use crate::domain::inclusion_rate::InclusionRate;
 use crate::domain::language_code::LanguageCode;
@@ -107,8 +107,11 @@ pub(super) fn card_id_from_db(
     language_code: &str,
 ) -> Result<CardId, InfraError> {
     Ok(CardId {
-        set_code: SetCode::try_new(set_code).map_err(|_| invalid_db_value("set code", set_code))?,
-        collector_number,
+        impression: ImpressionId {
+            set_code: SetCode::try_new(set_code)
+                .map_err(|_| invalid_db_value("set code", set_code))?,
+            collector_number,
+        },
         language_code: LanguageCode::try_new(language_code)
             .map_err(|_| invalid_db_value("language code", language_code))?,
     })
@@ -657,7 +660,7 @@ impl TryFrom<CardWithPriceEntity> for Card {
 
         let card_id = card_id_from_db(&e.set_code, e.collector_number, &e.language_code)?;
         Ok(Card {
-            set_name: SetName::new(card_id.set_code.clone(), e.set_name),
+            set_name: SetName::new(card_id.impression.set_code.clone(), e.set_name),
             id: CopyId {
                 card_id,
                 foil: e.foil,
@@ -871,9 +874,9 @@ mod tests {
 
         let card_id = CardId::try_from(entity).unwrap();
 
-        assert_eq!(card_id.collector_number, "123");
+        assert_eq!(card_id.impression.collector_number, "123");
         assert_eq!(card_id.language_code, LanguageCode::FR);
-        assert_eq!(card_id.set_code.to_string(), "FDN");
+        assert_eq!(card_id.impression.set_code.to_string(), "FDN");
     }
 
     #[test]
@@ -1138,10 +1141,13 @@ mod tests {
 
         let trade_card = TradeCard::try_from(entity).unwrap();
 
-        assert_eq!(trade_card.card_id.card_id.collector_number, "87");
+        assert_eq!(trade_card.card_id.card_id.impression.collector_number, "87");
         assert_eq!(trade_card.card_id.card_id.language_code, LanguageCode::FR);
         assert!(trade_card.card_id.foil);
-        assert_eq!(trade_card.card_id.card_id.set_code.to_string(), "FDN");
+        assert_eq!(
+            trade_card.card_id.card_id.impression.set_code.to_string(),
+            "FDN"
+        );
         assert_eq!(trade_card.owner_user_id, UserId::new("owner-1"));
         assert_eq!(trade_card.quantity, 3);
     }

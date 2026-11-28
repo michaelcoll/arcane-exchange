@@ -45,8 +45,8 @@ async fn find_collection_entry_quantity(
                 WHERE user_id = $1 AND set_code = $2 AND collector_number = $3
                   AND language_code = $4 AND foil = $5"#,
         user_id.as_str(),
-        copy_id.card_id.set_code.to_string(),
-        copy_id.card_id.collector_number,
+        copy_id.card_id.impression.set_code.to_string(),
+        copy_id.card_id.impression.collector_number,
         copy_id.card_id.language_code.to_string(),
         copy_id.foil,
     )
@@ -70,8 +70,8 @@ async fn find_proposed_quantity(
                 WHERE user_id = $1 AND set_code = $2 AND collector_number = $3
                   AND language_code = $4 AND foil = $5"#,
         owner_id.as_str(),
-        copy_id.card_id.set_code.to_string(),
-        copy_id.card_id.collector_number,
+        copy_id.card_id.impression.set_code.to_string(),
+        copy_id.card_id.impression.collector_number,
         copy_id.card_id.language_code.to_string(),
         copy_id.foil,
     )
@@ -104,8 +104,8 @@ async fn is_card_reserved_elsewhere(
                    AND t.id != $6
                    AND t.status IN ('ONE_ACCEPTED', 'FULLY_ACCEPTED')
                ) AS "reserved!""#,
-        copy_id.card_id.set_code.to_string(),
-        copy_id.card_id.collector_number,
+        copy_id.card_id.impression.set_code.to_string(),
+        copy_id.card_id.impression.collector_number,
         copy_id.card_id.language_code.to_string(),
         copy_id.foil,
         owner_id.as_str(),
@@ -388,8 +388,8 @@ impl TradeRepository for TradeRepositoryAdapter {
                      AND language_code = $4 AND foil = $5 AND owner_user_id = $6
                ) AS "present!""#,
             trade_id.0,
-            copy_id.card_id.set_code.to_string(),
-            copy_id.card_id.collector_number,
+            copy_id.card_id.impression.set_code.to_string(),
+            copy_id.card_id.impression.collector_number,
             copy_id.card_id.language_code.to_string(),
             copy_id.foil,
             owner_id.as_str(),
@@ -442,8 +442,8 @@ impl TradeRepository for TradeRepositoryAdapter {
             r#"INSERT INTO trade_card (trade_id, set_code, collector_number, language_code, foil, owner_user_id, quantity)
                 VALUES ($1, $2, $3, $4, $5, $6, 1)"#,
             trade_id.0,
-            copy_id.card_id.set_code.to_string(),
-            copy_id.card_id.collector_number,
+            copy_id.card_id.impression.set_code.to_string(),
+            copy_id.card_id.impression.collector_number,
             copy_id.card_id.language_code.to_string(),
             copy_id.foil,
             owner_id.as_str(),
@@ -474,8 +474,8 @@ impl TradeRepository for TradeRepositoryAdapter {
                 WHERE trade_id = $1 AND set_code = $2 AND collector_number = $3
                   AND language_code = $4 AND foil = $5 AND owner_user_id = $6"#,
             trade_id.0,
-            copy_id.card_id.set_code.to_string(),
-            copy_id.card_id.collector_number,
+            copy_id.card_id.impression.set_code.to_string(),
+            copy_id.card_id.impression.collector_number,
             copy_id.card_id.language_code.to_string(),
             copy_id.foil,
             owner_id.as_str(),

@@ -399,11 +399,7 @@ async fn search_cards_exposes_reserved_only_when_the_search_has_it() {
 async fn search_cards_serves_a_downloaded_image_from_the_card_images_and_the_scryfall_one_as_is() {
     let mut local = make_card("FDN", "42");
     local.image = Some(SearchImage::Local {
-        card_id: CardId {
-            set_code: SetCode::new("FDN"),
-            collector_number: "42".to_string(),
-            language_code: LanguageCode::FR,
-        },
+        card_id: CardId::new("FDN", "42", LanguageCode::FR),
         image: CardImage {
             source: CardImageSource::GathererLocalized,
             has_back: true,

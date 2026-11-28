@@ -59,8 +59,8 @@ impl CardImageEnricher {
         let images = match self
             .gatherer_caller
             .get_card(
-                card_id.set_code.clone(),
-                card_id.collector_number.clone(),
+                card_id.impression.set_code.clone(),
+                card_id.impression.collector_number.clone(),
                 language.clone(),
                 name.to_string(),
             )

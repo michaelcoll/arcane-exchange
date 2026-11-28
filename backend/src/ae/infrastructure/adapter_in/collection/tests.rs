@@ -1106,7 +1106,8 @@ mod entries {
         mock.expect_get_collection_entries()
             .times(1)
             .withf(|_, card_id| {
-                card_id.collector_number == "1" && card_id.set_code.to_string() == "FDN"
+                card_id.impression.collector_number == "1"
+                    && card_id.impression.set_code.to_string() == "FDN"
             })
             .returning(|_, _| Box::pin(async { Ok(card_entries()) }));
         let app = create_router(AppState {
@@ -1155,8 +1156,8 @@ mod entries {
             .times(1)
             .withf(
                 |_, card_id, foil, quantity, binder_id, purchase_price, sealed_product_id| {
-                    card_id.set_code.to_string() == "MKM"
-                        && card_id.collector_number == "H13"
+                    card_id.impression.set_code.to_string() == "MKM"
+                        && card_id.impression.collector_number == "H13"
                         && card_id.language_code.to_string() == "JA"
                         && *foil
                         && *quantity == 4
@@ -1235,7 +1236,7 @@ mod entries {
             .withf(
                 |user_id, card_id, foil, quantity, binder_id, purchase_price, sealed_product_id| {
                     user_id.as_str() == "test-user-id"
-                        && card_id.set_code.to_string() == "MKM"
+                        && card_id.impression.set_code.to_string() == "MKM"
                         && *foil
                         && *quantity == 4
                         && binder_id.map(|id| id.0) == Some(Uuid::nil())
