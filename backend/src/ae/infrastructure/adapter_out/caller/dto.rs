@@ -1,4 +1,4 @@
-use crate::application::caller::{ScryfallBulkCard, ScryfallBulkCardFace};
+use crate::application::caller::{MtgJsonSealedProduct, ScryfallBulkCard, ScryfallBulkCardFace};
 use crate::domain::price::{FullPriceGuide, Price, PriceGuide};
 use chrono::{DateTime, NaiveDate, Utc};
 
@@ -230,5 +230,57 @@ mod tests {
         ]));
 
         assert_eq!(card.normal_image_urls(), None);
+    }
+}
+
+/// What `SetList.json` of MTGJSON answers. Only the sealed products of each set are read.
+#[derive(Debug, serde::Deserialize)]
+pub struct MtgJsonSetList {
+    pub data: Vec<MtgJsonSet>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MtgJsonSet {
+    pub code: String,
+    #[serde(default)]
+    pub sealed_product: Vec<MtgJsonSealedProductLine>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct MtgJsonSealedProductLine {
+    pub uuid: uuid::Uuid,
+    pub category: String,
+    pub subtype: Option<String>,
+    pub name: String,
+    #[serde(default)]
+    pub identifiers: MtgJsonIdentifiers,
+}
+
+/// The external ids of a product, which MTGJSON gives as strings.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MtgJsonIdentifiers {
+    pub tcgplayer_product_id: Option<String>,
+    pub mcm_id: Option<String>,
+}
+
+impl MtgJsonSet {
+    pub fn into_sealed_products(self) -> impl Iterator<Item = MtgJsonSealedProduct> {
+        let set_code = self.code;
+        self.sealed_product
+            .into_iter()
+            .map(move |product| MtgJsonSealedProduct {
+                uuid: product.uuid,
+                set_code: set_code.clone(),
+                category: product.category,
+                subtype: product.subtype,
+                name: product.name,
+                tcgplayer_product_id: product
+                    .identifiers
+                    .tcgplayer_product_id
+                    .and_then(|id| id.parse().ok()),
+                cardmarket_product_id: product.identifiers.mcm_id.and_then(|id| id.parse().ok()),
+            })
     }
 }

@@ -22,6 +22,28 @@ pub trait CardMarketCaller: Send + Sync {
 
 #[async_trait]
 #[cfg_attr(test, automock)]
+pub trait MtgJsonCaller: Send + Sync {
+    /// Every sealed product of every set MTGJSON lists, whatever its category: filtering is the
+    /// caller's job.
+    async fn get_sealed_products(&self) -> Result<Vec<MtgJsonSealedProduct>, AppError>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MtgJsonSealedProduct {
+    pub uuid: Uuid,
+    /// The code of the set MTGJSON files the product under.
+    pub set_code: String,
+    /// The MTGJSON category (`booster_pack`, `booster_box`, `deck`...).
+    pub category: String,
+    pub subtype: Option<String>,
+    /// The English name.
+    pub name: String,
+    pub tcgplayer_product_id: Option<u32>,
+    pub cardmarket_product_id: Option<u32>,
+}
+
+#[async_trait]
+#[cfg_attr(test, automock)]
 pub trait EdhRecCaller: Send + Sync {
     /// The inclusion rate of the card named `card_name` (English name; the front face for a
     /// double-faced card), or `None` when EDHREC has no page for it. A technical failure (timeout,

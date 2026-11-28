@@ -25,6 +25,7 @@ use super::purchase::dto::{
     UpdatePurchaseRequest,
 };
 use super::search::dto::{PaginatedSearchResponse, SearchCardResponse};
+use super::sets::dto::ProductReferenceResponse;
 use super::stats::dto::StatsResponse;
 use super::trade::dto::{
     AddTradeCardRequest, CreateTradeRequest, CreateTradeResponse, PaginatedTradesResponse,
@@ -84,6 +85,7 @@ use utoipa::OpenApi;
         super::maintenance::controller::trigger_price_update,
         super::maintenance::controller::update_cardmarket_ids,
         super::maintenance::controller::update_catalog,
+        super::maintenance::controller::update_product_references,
         super::maintenance::controller::update_inclusion_rates,
         super::user::controller::register,
         super::user::controller::get_user_profile,
@@ -99,6 +101,7 @@ use utoipa::OpenApi;
         super::autocomplete::controller::autocomplete_user,
         super::sets::controller::list_sets,
         super::sets::controller::get_set,
+        super::sets::controller::list_product_references,
     ),
     components(schemas(
         PriceGuideResponse,
@@ -116,6 +119,7 @@ use utoipa::OpenApi;
         RarityCodeParam,
         CollectionStatsResponse,
         SetInfoResponse,
+        ProductReferenceResponse,
         BinderInfoResponse,
         CardEntriesResponse,
         CollectionEntryDetailResponse,

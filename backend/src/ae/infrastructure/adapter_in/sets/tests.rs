@@ -1,6 +1,10 @@
 use crate::application::error::{AppError, InfraError};
-use crate::application::use_case::{MockGetSetUseCase, MockListSetsUseCase};
+use crate::application::use_case::{
+    MockGetSetUseCase, MockListProductReferencesUseCase, MockListSetsUseCase,
+};
 use crate::domain::error::FunctionalError;
+use crate::domain::product_reference::ProductReference;
+use crate::domain::purchase::SealedProductType;
 use crate::domain::set_name::{SetCode, SetName};
 use crate::domain::user::UserId;
 use crate::infrastructure::testing::{anonymous, assert_error, authed, json_of};
@@ -8,6 +12,7 @@ use crate::infrastructure::{AppState, create_router};
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 use std::sync::Arc;
+use uuid::Uuid;
 
 fn app_with(
     list_sets_use_case: MockListSetsUseCase,
@@ -139,4 +144,60 @@ async fn get_set_propagates_not_found_from_use_case() {
     let response = anonymous(app, Method::GET, "/sets/XXX").await;
 
     assert_error(response, StatusCode::NOT_FOUND, "set_not_found").await;
+}
+
+fn product_references_app(use_case: MockListProductReferencesUseCase) -> axum::Router {
+    create_router(AppState {
+        list_product_references_use_case: Arc::new(use_case),
+        ..AppState::for_testing()
+    })
+}
+
+#[tokio::test]
+async fn list_product_references_gives_the_identity_type_and_name_of_each_reference() {
+    let mut mock = MockListProductReferencesUseCase::new();
+    mock.expect_list_product_references()
+        .withf(|set_code| *set_code == SetCode::new("FDN"))
+        .times(1)
+        .returning(|set_code| {
+            Box::pin(async move {
+                Ok(vec![ProductReference {
+                    id: Uuid::from_u128(1),
+                    set_code,
+                    product_type: SealedProductType::Display,
+                    name: "Foundations Play Booster Display".to_string(),
+                    tcgplayer_product_id: Some(27257),
+                    cardmarket_product_id: Some(210128),
+                }])
+            })
+        });
+
+    let response = anonymous(
+        product_references_app(mock),
+        Method::GET,
+        "/sets/fdn/product-references",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        json_of(response).await,
+        json!([{
+            "id": "00000000-0000-0000-0000-000000000001",
+            "product_type": "DISPLAY",
+            "name": "Foundations Play Booster Display"
+        }])
+    );
+}
+
+#[tokio::test]
+async fn list_product_references_returns_bad_request_for_invalid_set_code() {
+    let response = anonymous(
+        product_references_app(MockListProductReferencesUseCase::new()),
+        Method::GET,
+        "/sets/AB/product-references",
+    )
+    .await;
+
+    assert_error(response, StatusCode::BAD_REQUEST, "invalid_set_code").await;
 }

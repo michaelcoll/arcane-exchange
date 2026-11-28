@@ -32,6 +32,7 @@ use crate::application::service::maintenance::enqueue_card_image::CardImageEnric
 use crate::application::service::maintenance::enqueue_cardmarket_id::CardMarketIdEnricher;
 use crate::application::service::maintenance::enqueue_inclusion_rate::InclusionRateEnricher;
 use crate::application::service::maintenance::import_price::ImportPriceService;
+use crate::application::service::maintenance::refresh_product_references::RefreshProductReferencesService;
 use crate::application::service::maintenance::update_catalog::UpdateCatalogService;
 use crate::application::service::purchase::create_sealed_product::CreateSealedProductService;
 use crate::application::service::purchase::delete::DeletePurchaseService;
@@ -42,6 +43,7 @@ use crate::application::service::search::search_cards::SearchCardsService;
 use crate::application::service::search::search_sets::SearchSetsService;
 use crate::application::service::sets::get::GetSetService;
 use crate::application::service::sets::list::ListSetsService;
+use crate::application::service::sets::list_product_references::ListProductReferencesService;
 use crate::application::service::showcase::get::ShowcaseService;
 use crate::application::service::stats::get::StatsService;
 use crate::application::service::trade::abandon::AbandonTradeService;
@@ -87,6 +89,7 @@ use crate::application::use_case::{
     AttachCardToSealedProductUseCase, CreateSealedProductUseCase, DeletePurchaseUseCase,
     GetPurchaseUseCase, ListPurchasesUseCase, UpdatePurchaseUseCase,
 };
+use crate::application::use_case::{ListProductReferencesUseCase, RefreshProductReferencesUseCase};
 use crate::config::Config;
 use crate::infrastructure::adapter_in::autocomplete::controller::create_autocomplete_router;
 use crate::infrastructure::adapter_in::binder::controller::create_binder_router;
@@ -102,6 +105,7 @@ use crate::infrastructure::adapter_in::user::controller::create_user_router;
 use crate::infrastructure::adapter_in::with_error_body;
 use crate::infrastructure::adapter_out::caller::cardmarket_caller_adapter::CardMarketCallerAdapter;
 use crate::infrastructure::adapter_out::caller::edhrec_caller_adapter::EdhRecCallerAdapter;
+use crate::infrastructure::adapter_out::caller::mtgjson_caller_adapter::MtgJsonCallerAdapter;
 use crate::infrastructure::adapter_out::clerk_token_validator_adapter::ClerkTokenValidatorAdapter;
 use crate::infrastructure::adapter_out::repository::binder_repository_adapter::BinderRepositoryAdapter;
 use crate::infrastructure::adapter_out::repository::card_prices_view_repository_adapter::CardPricesViewRepositoryAdapter;
@@ -110,6 +114,7 @@ use crate::infrastructure::adapter_out::repository::collection_entry_repository_
 use crate::infrastructure::adapter_out::repository::collection_price_history_repository_adapter::CollectionPriceHistoryRepositoryAdapter;
 use crate::infrastructure::adapter_out::repository::collection_rarity_filters_repository_adapter::CollectionRarityFiltersRepositoryAdapter;
 use crate::infrastructure::adapter_out::repository::collection_stats_repository_adapter::CollectionStatsRepositoryAdapter;
+use crate::infrastructure::adapter_out::repository::product_reference_repository_adapter::ProductReferenceRepositoryAdapter;
 use crate::infrastructure::adapter_out::repository::purchase_repository_adapter::PurchaseRepositoryAdapter;
 use crate::infrastructure::adapter_out::repository::receiving_binder_repository_adapter::ReceivingBinderRepositoryAdapter;
 use crate::infrastructure::adapter_out::repository::search_repository_adapter::SearchRepositoryAdapter;
@@ -201,6 +206,8 @@ pub struct AppState {
     pub get_set_use_case: Arc<dyn GetSetUseCase>,
     pub card_import_query_use_case: Arc<dyn GetCardImportUseCase>,
     pub update_catalog_use_case: Arc<dyn UpdateCatalogUseCase>,
+    pub refresh_product_references_use_case: Arc<dyn RefreshProductReferencesUseCase>,
+    pub list_product_references_use_case: Arc<dyn ListProductReferencesUseCase>,
     pub scan_index_use_case: Arc<dyn ScanIndexUseCase>,
     pub trend_prices_use_case: Arc<dyn TrendPricesUseCase>,
 }
@@ -226,6 +233,7 @@ struct Repositories {
     card_import: Arc<CardImportRepositoryAdapter>,
     catalog: Arc<CatalogRepositoryAdapter>,
     inclusion_rate: Arc<InclusionRateRepositoryAdapter>,
+    product_reference: Arc<ProductReferenceRepositoryAdapter>,
 }
 
 fn create_repositories(pool: &Pool<Postgres>) -> Repositories {
@@ -254,6 +262,7 @@ fn create_repositories(pool: &Pool<Postgres>) -> Repositories {
         card_import: Arc::new(CardImportRepositoryAdapter::new(pool.clone())),
         catalog: Arc::new(CatalogRepositoryAdapter::new(pool.clone())),
         inclusion_rate: Arc::new(InclusionRateRepositoryAdapter::new(pool.clone())),
+        product_reference: Arc::new(ProductReferenceRepositoryAdapter::new(pool.clone())),
     }
 }
 
@@ -269,6 +278,7 @@ struct Callers {
     edh_rec: Arc<EdhRecCallerAdapter>,
     scryfall: Arc<ScryfallCallerAdapter>,
     gatherer: Arc<GathererCallerAdapter>,
+    mtgjson: Arc<MtgJsonCallerAdapter>,
 }
 
 fn create_callers(config: &Config) -> Callers {
@@ -286,6 +296,7 @@ fn create_callers(config: &Config) -> Callers {
             config.scryfall_rate_limit_tokens,
         )),
         gatherer: Arc::new(GathererCallerAdapter::new(config.gatherer_base_url.clone())),
+        mtgjson: Arc::new(MtgJsonCallerAdapter::new(config.mtgjson_base_url.clone())),
     }
 }
 
@@ -491,6 +502,14 @@ fn create_app_state(
     let update_catalog_service: Arc<dyn UpdateCatalogUseCase> = Arc::new(
         UpdateCatalogService::new(callers.scryfall, repos.catalog, scan_index_service.clone()),
     );
+    let refresh_product_references_service: Arc<dyn RefreshProductReferencesUseCase> =
+        Arc::new(RefreshProductReferencesService::new(
+            callers.mtgjson,
+            repos.set_name.clone(),
+            repos.product_reference.clone(),
+        ));
+    let list_product_references_service: Arc<dyn ListProductReferencesUseCase> =
+        Arc::new(ListProductReferencesService::new(repos.product_reference));
     let list_sets_service = Arc::new(ListSetsService::new(repos.set_name.clone()));
     let get_set_service = Arc::new(GetSetService::new(repos.set_name));
 
@@ -550,6 +569,8 @@ fn create_app_state(
         get_set_use_case: get_set_service,
         card_import_query_use_case: card_import_query_service,
         update_catalog_use_case: update_catalog_service,
+        refresh_product_references_use_case: refresh_product_references_service,
+        list_product_references_use_case: list_product_references_service,
         scan_index_use_case: scan_index_service,
         trend_prices_use_case: trend_prices_service,
     }
@@ -585,6 +606,21 @@ async fn schedule_catalog_update_job(update_catalog_use_case: Arc<dyn UpdateCata
         async move {
             if let Err(e) = service.update_catalog().await {
                 tracing::error!(error = %e, "failed to update the catalog");
+            }
+        }
+    })
+    .await;
+}
+
+async fn schedule_product_references_refresh_job(
+    refresh_product_references_use_case: Arc<dyn RefreshProductReferencesUseCase>,
+) {
+    // Daily, after the catalog update.
+    schedule_job("0 0 5 * * *", move || {
+        let service = refresh_product_references_use_case.clone();
+        async move {
+            if let Err(e) = service.refresh_product_references().await {
+                tracing::error!(error = %e, "failed to refresh the product references");
             }
         }
     })
@@ -709,6 +745,8 @@ pub async fn create_infra(pool: Pool<Postgres>, config: &Config) -> Router {
 
     schedule_price_import_job(app_state.import_price_use_case.clone()).await;
     schedule_catalog_update_job(app_state.update_catalog_use_case.clone()).await;
+    schedule_product_references_refresh_job(app_state.refresh_product_references_use_case.clone())
+        .await;
     schedule_inclusion_rate_refresh_job(enqueue_inclusion_rate_use_case).await;
 
     create_router(app_state)

@@ -12,6 +12,10 @@ pub fn create_maintenance_router() -> axum::Router<AppState> {
         .route("/update-cardmarket-ids", post(update_cardmarket_ids))
         .route("/update-card-images", post(update_card_images))
         .route("/update-catalog", post(update_catalog))
+        .route(
+            "/update-product-references",
+            post(update_product_references),
+        )
         .route("/update-inclusion-rates", post(update_inclusion_rates))
 }
 
@@ -25,6 +29,25 @@ pub fn create_maintenance_router() -> axum::Router<AppState> {
 )]
 pub(crate) async fn update_catalog(State(state): State<AppState>) -> Result<StatusCode, AppError> {
     state.update_catalog_use_case.update_catalog().await?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    post,
+    path = "/maintenance/update-product-references",
+    responses(
+        (status = 204, description = "Product references reloaded from MTGJSON"),
+    ),
+    tag = "maintenance",
+)]
+pub(crate) async fn update_product_references(
+    State(state): State<AppState>,
+) -> Result<StatusCode, AppError> {
+    state
+        .refresh_product_references_use_case
+        .refresh_product_references()
+        .await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
