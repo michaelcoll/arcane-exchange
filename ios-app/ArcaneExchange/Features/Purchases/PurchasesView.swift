@@ -2,9 +2,9 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
-/// The Achats screen, opened from the Collection tab: the player's purchases, most recent
-/// first, a form to record a sealed product, and the edition and deletion of a purchase.
-/// Deleting one never removes a card from the collection.
+/// The Achats scellés screen, pushed from the Collection tab: the player's sealed products, most
+/// recent first, a form to record one, and the edition and deletion of a purchase. Deleting one
+/// never removes a card from the collection.
 struct PurchasesView: View {
     private enum FormTarget: Identifiable {
         case create
@@ -23,66 +23,59 @@ struct PurchasesView: View {
     @State private var form: FormTarget?
     @State private var purchaseToDelete: Purchase?
 
-    @Environment(\.dismiss) private var dismiss
-
     init(api: any APIProtocol) {
         self.api = api
         _model = State(initialValue: PurchasesViewModel(api: api))
     }
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle("Achats")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Nouvel achat", systemImage: "plus") { form = .create }
-                            .disabled(model.isWriting)
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        CloseButton { dismiss() }
-                    }
+        // No stack of its own: the screen is pushed on the one of the Collection tab.
+        content
+            .navigationTitle("Achats scellés")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Nouvel achat", systemImage: "plus") { form = .create }
+                        .disabled(model.isWriting)
                 }
-                .task { await model.reload() }
-                .sheet(item: $form) { target in
-                    PurchaseFormView(api: api, editing: editedPurchase(in: target)) {
-                        Task { await model.reload() }
-                    }
+            }
+            .task { await model.reload() }
+            .sheet(item: $form) { target in
+                PurchaseFormView(api: api, editing: editedPurchase(in: target)) {
+                    Task { await model.reload() }
                 }
-                .confirmationDialog(
-                    "Supprimer cet achat ?",
-                    isPresented: Binding(get: { purchaseToDelete != nil }, set: {
+            }
+            .confirmationDialog(
+                "Supprimer cet achat ?",
+                isPresented: Binding(get: { purchaseToDelete != nil }, set: {
+                    if !$0 {
+                        purchaseToDelete = nil
+                    }
+                }),
+                titleVisibility: .visible,
+                presenting: purchaseToDelete
+            ) { purchase in
+                Button("Supprimer « \(PurchaseCopy.title(of: purchase)) »", role: .destructive) {
+                    Task { await model.delete(purchase) }
+                }
+                Button("Annuler", role: .cancel) {}
+            } message: { _ in
+                Text("Les cartes de ta collection ne sont pas retirées.")
+            }
+            .alert(
+                "Suppression impossible",
+                isPresented: Binding(
+                    get: { model.writeError != nil },
+                    set: {
                         if !$0 {
-                            purchaseToDelete = nil
+                            model.writeError = nil
                         }
-                    }),
-                    titleVisibility: .visible,
-                    presenting: purchaseToDelete
-                ) { purchase in
-                    Button("Supprimer « \(PurchaseCopy.title(of: purchase)) »", role: .destructive) {
-                        Task { await model.delete(purchase) }
                     }
-                    Button("Annuler", role: .cancel) {}
-                } message: { _ in
-                    Text("Les cartes de ta collection ne sont pas retirées.")
-                }
-                .alert(
-                    "Suppression impossible",
-                    isPresented: Binding(
-                        get: { model.writeError != nil },
-                        set: {
-                            if !$0 {
-                                model.writeError = nil
-                            }
-                        }
-                    ),
-                    presenting: model.writeError,
-                    actions: { _ in Button("OK", role: .cancel) {} },
-                    message: { Text($0) }
-                )
-        }
-        .presentationDetents([.large])
+                ),
+                presenting: model.writeError,
+                actions: { _ in Button("OK", role: .cancel) {} },
+                message: { Text($0) }
+            )
     }
 
     private func editedPurchase(in target: FormTarget) -> Purchase? {
@@ -110,7 +103,7 @@ struct PurchasesView: View {
         case .empty:
             ContentUnavailableView(
                 "Aucun achat",
-                systemImage: "bag",
+                systemImage: "shippingbox",
                 description: Text("Enregistre un booster, une display ou un deck pour suivre ce que tu dépenses.")
             )
         case .content:
@@ -122,7 +115,6 @@ struct PurchasesView: View {
                 } label: {
                     row(purchase)
                 }
-                .task { await model.paginator.loadMore(after: purchase) }
             }
             .refreshableToCompletion { await model.reload() }
         }

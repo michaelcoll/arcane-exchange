@@ -14,7 +14,8 @@ use crate::domain::pagination::{PageRequest, Paginated};
 use crate::domain::price::PriceHistoryEntry;
 use crate::domain::product_reference::ProductReference;
 use crate::domain::purchase::{
-    Purchase, PurchaseAmount, PurchaseDetail, PurchaseEditRequest, PurchaseId, SealedProductRequest,
+    Purchase, PurchaseAmount, PurchaseDetail, PurchaseEditRequest, PurchaseId, PurchaseKindFilter,
+    SealedProductRequest,
 };
 use crate::domain::rarity_trade_filter::{RarityTradeFilter, RarityTradeFilterRule};
 use crate::domain::scan_batch::{ScanBatchId, ScanBatchLine, ScanBatchOutcome};
@@ -167,10 +168,12 @@ pub trait DeleteBinderUseCase: Send + Sync {
 #[async_trait]
 #[cfg_attr(test, automock)]
 pub trait ListPurchasesUseCase: Send + Sync {
-    /// The player's Purchases, by purchase date then creation date, both most recent first.
+    /// The player's Purchases, by purchase date then creation date, both most recent first,
+    /// narrowed to one kind when `kind` is given.
     async fn list_purchases(
         &self,
         user_id: UserId,
+        kind: Option<PurchaseKindFilter>,
         page: PageRequest,
     ) -> Result<Paginated<Purchase>, AppError>;
 }

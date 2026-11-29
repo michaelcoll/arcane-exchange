@@ -2,7 +2,7 @@ use crate::application::error::AppError;
 use crate::application::repository::PurchaseRepository;
 use crate::application::use_case::ListPurchasesUseCase;
 use crate::domain::pagination::{PageRequest, Paginated};
-use crate::domain::purchase::Purchase;
+use crate::domain::purchase::{Purchase, PurchaseKindFilter};
 use crate::domain::user::UserId;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -25,11 +25,12 @@ impl ListPurchasesUseCase for ListPurchasesService {
     async fn list_purchases(
         &self,
         user_id: UserId,
+        kind: Option<PurchaseKindFilter>,
         page: PageRequest,
     ) -> Result<Paginated<Purchase>, AppError> {
         let pagination = page.paginate(PURCHASES_MAX_OFFSET)?;
 
-        self.repository.list(&user_id, pagination).await
+        self.repository.list(&user_id, kind, pagination).await
     }
 }
 
@@ -45,11 +46,14 @@ mod tests {
         let mut mock_repository = MockPurchaseRepository::new();
         mock_repository
             .expect_list()
-            .withf(|user, pagination| {
-                user.as_str() == "user_1" && pagination.page() == 1 && pagination.limit() == 10
+            .withf(|user, kind, pagination| {
+                user.as_str() == "user_1"
+                    && *kind == Some(PurchaseKindFilter::SealedProduct)
+                    && pagination.page() == 1
+                    && pagination.limit() == 10
             })
             .times(1)
-            .returning(|_, pagination| {
+            .returning(|_, _, pagination| {
                 Box::pin(async move {
                     Ok(Paginated {
                         items: vec![booster(None)],
@@ -63,6 +67,7 @@ mod tests {
         let page = service
             .list_purchases(
                 UserId::new("user_1"),
+                Some(PurchaseKindFilter::SealedProduct),
                 PageRequest {
                     page: 1,
                     page_size: 10,
@@ -83,6 +88,7 @@ mod tests {
         let result = service
             .list_purchases(
                 UserId::new("user_1"),
+                None,
                 PageRequest {
                     page: 21,
                     page_size: 100,

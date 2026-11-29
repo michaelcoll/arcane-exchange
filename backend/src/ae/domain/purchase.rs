@@ -84,6 +84,23 @@ pub struct PurchasedCard {
     pub image: Option<CardImage>,
 }
 
+/// The kind of Purchase a list is narrowed to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PurchaseKindFilter {
+    SealedProduct,
+    SingleCard,
+}
+
+impl PurchaseKindFilter {
+    /// The value of the `purchase.kind` column.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SealedProduct => "sealed_product",
+            Self::SingleCard => "single_card",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PurchaseKind {
     SealedProduct {

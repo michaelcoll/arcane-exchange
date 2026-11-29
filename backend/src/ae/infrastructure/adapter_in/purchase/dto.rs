@@ -1,7 +1,8 @@
 use crate::domain::error::FunctionalError;
 use crate::domain::purchase::{
     ProfitabilityBasis, Purchase, PurchaseContentLine, PurchaseDetail, PurchaseEditRequest,
-    PurchaseKind, PurchasedCard, SealedProductRequest, SealedProductSource, SealedProductType,
+    PurchaseKind, PurchaseKindFilter, PurchasedCard, SealedProductRequest, SealedProductSource,
+    SealedProductType,
 };
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::adapter_in::collection::dto::card_image_urls;
@@ -48,12 +49,30 @@ impl From<SealedProductType> for SealedProductTypeParam {
     }
 }
 
-#[derive(Debug, Serialize, TS, ToSchema)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS, ToSchema)]
 #[serde(rename = "PurchaseKind", rename_all = "snake_case")]
 #[ts(export)]
 pub enum PurchaseKindResponse {
     SealedProduct,
     SingleCard,
+}
+
+/// The `kind` query parameter of the list of Purchases.
+#[derive(Debug, Clone, Copy, Deserialize, TS, ToSchema)]
+#[serde(rename = "PurchaseKindFilter", rename_all = "snake_case")]
+#[ts(export)]
+pub enum PurchaseKindFilterParam {
+    SealedProduct,
+    SingleCard,
+}
+
+impl From<PurchaseKindFilterParam> for PurchaseKindFilter {
+    fn from(param: PurchaseKindFilterParam) -> Self {
+        match param {
+            PurchaseKindFilterParam::SealedProduct => PurchaseKindFilter::SealedProduct,
+            PurchaseKindFilterParam::SingleCard => PurchaseKindFilter::SingleCard,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, TS, ToSchema)]
@@ -281,6 +300,7 @@ pub(crate) struct PurchasesParams {
     pub(crate) page: u32,
     #[serde(default = "default_page_size")]
     pub(crate) page_size: u32,
+    pub(crate) kind: Option<PurchaseKindFilterParam>,
 }
 
 #[derive(Debug, Deserialize, TS, ToSchema)]

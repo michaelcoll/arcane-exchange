@@ -21,8 +21,8 @@ use super::collection::dto::{
 use super::maintenance::dto::EnqueueResponse;
 use super::purchase::dto::{
     CreateSealedProductRequest, PaginatedPurchasesResponse, PurchaseContentLineResponse,
-    PurchaseDetailResponse, PurchaseKindResponse, PurchaseResponse, SealedProductTypeParam,
-    UpdatePurchaseRequest,
+    PurchaseDetailResponse, PurchaseKindFilterParam, PurchaseKindResponse, PurchaseResponse,
+    SealedProductTypeParam, UpdatePurchaseRequest,
 };
 use super::search::dto::{PaginatedSearchResponse, SearchCardResponse};
 use super::sets::dto::ProductReferenceResponse;
@@ -140,6 +140,7 @@ use utoipa::OpenApi;
         BinderNameRequest,
         PurchaseResponse,
         PurchaseKindResponse,
+        PurchaseKindFilterParam,
         PurchaseDetailResponse,
         PurchaseContentLineResponse,
         SealedProductTypeParam,

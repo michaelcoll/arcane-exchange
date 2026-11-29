@@ -52,32 +52,53 @@ private func page(_ items: [Purchase], total: Int64? = nil) -> Operations.list_p
 
 @MainActor
 struct PurchasesViewModelTests {
-    @Test func listsASingleCardPurchaseAmongTheOthers() async {
+    @Test func readsEveryPageOfTheSealedProductsBeforeShowingThem() async {
         let api = FakeAPI()
-        api.onListPurchases = { _ in page([singleCardPurchase("2"), purchase("1")]) }
-        let model = PurchasesViewModel(api: api)
-
-        await model.reload()
-
-        #expect(model.paginator.items.map(\.id) == ["2", "1"])
-        #expect(model.paginator.items.first?.card?.name == "Gobelin")
-        #expect(model.paginator.items.first?.quantity == 4)
-    }
-
-    @Test func deletesASingleCardPurchaseLikeAnyOther() async {
-        let api = FakeAPI()
-        api.onListPurchases = { _ in page([singleCardPurchase("2")]) }
-        nonisolated(unsafe) var deleted: String?
-        api.onDeletePurchase = { input in
-            deleted = input.path.id
-            return .noContent(.init())
+        nonisolated(unsafe) var asked: [Int32?] = []
+        api.onListPurchases = { input in
+            asked.append(input.query.page)
+            switch input.query.page {
+            case 0: return page([purchase("3"), purchase("2")], total: 3)
+            default: return page([purchase("1")], total: 3)
+            }
         }
         let model = PurchasesViewModel(api: api)
+
         await model.reload()
 
-        await model.delete(singleCardPurchase("2"))
+        #expect(asked == [0, 1])
+        #expect(model.paginator.items.map(\.id) == ["3", "2", "1"])
+        #expect(!model.paginator.hasMore)
+        #expect(model.paginator.phase == .content)
+    }
 
-        #expect(deleted == "2")
+    @Test func asksOnlyForTheSealedProducts() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var kinds: [Components.Schemas.PurchaseKindFilterParam?] = []
+        api.onListPurchases = { input in
+            kinds.append(input.query.kind)
+            return page([purchase("1")])
+        }
+        let model = PurchasesViewModel(api: api)
+
+        await model.reload()
+
+        #expect(kinds == [.sealed_product])
+    }
+
+    @Test func showsTheTranslatedMessageWhenALaterPageFails() async {
+        let api = FakeAPI()
+        api.onListPurchases = { input in
+            if input.query.page == 0 {
+                return page([purchase("2")], total: 2)
+            }
+            throw APIError(code: "internal", status: 500)
+        }
+        let model = PurchasesViewModel(api: api)
+
+        await model.reload()
+
+        #expect(model.paginator.phase == .failed("Erreur technique, réessaie plus tard."))
     }
 
     @Test func loadsThePurchasesInTheOrderOfTheAPI() async {
@@ -92,7 +113,7 @@ struct PurchasesViewModelTests {
         #expect(model.paginator.phase == .content)
     }
 
-    @Test func asksTheFirstPageWithTheStandardPageSize() async {
+    @Test func asksTheFirstPageWithTheLargestPageSize() async {
         let api = FakeAPI()
         nonisolated(unsafe) var asked: (Int32?, Int32?)?
         api.onListPurchases = { input in
@@ -104,7 +125,7 @@ struct PurchasesViewModelTests {
         await model.reload()
 
         #expect(asked?.0 == 0)
-        #expect(asked?.1 == Paginator<Purchase>.pageSize)
+        #expect(asked?.1 == 100)
         #expect(model.paginator.phase == .empty)
     }
 

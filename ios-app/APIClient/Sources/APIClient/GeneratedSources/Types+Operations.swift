@@ -7563,17 +7563,24 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/purchases/GET/query/page_size`.
                 public var page_size: Swift.Int32?
+                /// Only the Purchases of this kind, in the page and in the total (default: all kinds)
+                ///
+                /// - Remark: Generated from `#/paths/purchases/GET/query/kind`.
+                public var kind: Components.Schemas.PurchaseKindFilterParam?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - page: Page number, 0-based (default 0). `page * page_size` must not exceed 2000
                 ///   - page_size: Items per page, 1 to 100 (default 20)
+                ///   - kind: Only the Purchases of this kind, in the page and in the total (default: all kinds)
                 public init(
                     page: Swift.Int32? = nil,
-                    page_size: Swift.Int32? = nil
+                    page_size: Swift.Int32? = nil,
+                    kind: Components.Schemas.PurchaseKindFilterParam? = nil
                 ) {
                     self.page = page
                     self.page_size = page_size
+                    self.kind = kind
                 }
             }
             public var query: Operations.list_purchases.Input.Query
@@ -7682,7 +7689,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Pagination out of bounds
+            /// Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`
             ///
             /// - Remark: Generated from `#/paths//purchases/get(list_purchases)/responses/400`.
             ///

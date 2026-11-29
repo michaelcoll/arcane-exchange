@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT COUNT(*) AS \"total!\" FROM purchase WHERE user_id = $1",
+  "query": "\n            SELECT COUNT(*) AS \"total!\"\n            FROM purchase\n            WHERE user_id = $1\n              AND ($2::text IS NULL OR kind = $2)\n            ",
   "describe": {
     "columns": [
       {
@@ -12,6 +12,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -19,5 +20,5 @@
       null
     ]
   },
-  "hash": "f7fca32a8afdff3f1635f42e6215114b34ac52cabfd1a7f9819f726dc6bdf4b5"
+  "hash": "4fc908a9855872dc9982388b0dcc6639640cc84e8a66b05ea55b8595a8e19c4a"
 }

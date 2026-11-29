@@ -3675,6 +3675,13 @@ public struct Client: APIProtocol {
                     name: "page_size",
                     value: input.query.page_size
                 )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "kind",
+                    value: input.query.kind
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept

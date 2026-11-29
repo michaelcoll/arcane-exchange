@@ -12,7 +12,6 @@ struct CollectionView: View {
     @State private var isShowingFilters = false
     @Environment(CollectionImportSignal.self) private var importSignal
     @State private var isShowingAddCard = false
-    @State private var isShowingPurchases = false
     @State private var path = NavigationPath()
     @Namespace private var cardTransition
 
@@ -34,9 +33,11 @@ struct CollectionView: View {
                         })
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: { isShowingPurchases = true }, label: {
-                            Label("Achats", systemImage: "bag")
-                        })
+                        NavigationLink {
+                            PurchasesView(api: api)
+                        } label: {
+                            Label("Achats scellés", systemImage: "shippingbox")
+                        }
                     }
                 }
                 .refreshableToCompletion { await model.paginator.reload() }
@@ -66,9 +67,6 @@ struct CollectionView: View {
                     CatalogSearchView(api: api) {
                         Task { await model.reloadAfterImport() }
                     }
-                }
-                .sheet(isPresented: $isShowingPurchases) {
-                    PurchasesView(api: api)
                 }
         }
         .tradeNavigation(path: $path)
