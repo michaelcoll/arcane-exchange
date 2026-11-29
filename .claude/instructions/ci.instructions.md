@@ -34,8 +34,9 @@ Points qui ne se lisent pas dans les YAML :
   d'Angular CLI) construisait en fait une app vide dans `frontend/development/` ; il a été supprimé.
 - **`docs/openapi.yml` reste à la racine** alors que `check-openapi` lance le générateur depuis `backend/` : il
   résout sa sortie depuis le manifeste du crate, pas depuis le dossier courant.
-- **iOS** : seul pipeline sur macOS, `macos-26` épinglé car `clerk-ios` >= 1.2.0 exige Xcode 26
-  (`swift-tools-version: 6.2`). Simulateur uniquement — pas de signature, de provisioning ni de TestFlight. Le job
+- **iOS** : seul pipeline sur macOS. Le job `test` tourne sur l'image `xcode-27` avec Xcode 27.2 sélectionné, la
+  version locale : un compilateur Swift plus ancien abandonne des expressions que le local compile. Le job `lint`
+  reste sur `macos-26`, SwiftFormat et SwiftLint n'ont pas besoin de Xcode. Simulateur uniquement — pas de signature, de provisioning ni de TestFlight. Le job
   `test` ne construit pas dans un job séparé : `xcodebuild test` build déjà l'app et le bundle de tests
   (`ArcaneExchangeCoreTests`, sans app hôte : l'app n'est pas lancée sur le simulateur). Une étape vérifie ensuite
   sur l'app construite qu'aucun module n'est lié deux fois et qu'aucune bibliothèque n'y manque.
