@@ -21,4 +21,12 @@ struct AppRouterTests {
         #expect(router.tab == .collection)
         #expect(router.pendingTrade == nil)
     }
+
+    @Test func aPendingSealedProductSelectsTheScanner() {
+        let router = AppRouter()
+        router.scan(sealedProductID: "s-1")
+
+        #expect(router.tab == .scanner)
+        #expect(router.pendingSealedProductID == "s-1")
+    }
 }

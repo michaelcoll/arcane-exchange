@@ -41,6 +41,14 @@ package final class ScanValidationViewModel {
         sealedProducts = read.products
     }
 
+    /// Takes the sealed product the router holds as the initial choice, and clears it there. The
+    /// player can still change it before sending.
+    package func takePendingSealedProduct(from router: AppRouter) {
+        guard let id = router.pendingSealedProductID else { return }
+        sealedProductID = id
+        router.pendingSealedProductID = nil
+    }
+
     /// The lines of the batch the catalog refused, for the list to flag. Follows the batch: a line
     /// the player removed or corrected away is no longer flagged.
     package var rejectedLineIDs: Set<ScanBatchLine.Key> {

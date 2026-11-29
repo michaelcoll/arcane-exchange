@@ -241,4 +241,36 @@ struct ScanValidationViewModelTests {
         #expect(model.binderID == nil)
         #expect(model.sealedProductID == nil)
     }
+
+    @Test func theSealedProductPendingInTheRouterIsTheInitialChoiceThenCleared() {
+        let router = AppRouter()
+        router.scan(sealedProductID: "s-1")
+        let model = ScanValidationViewModel(scanner: scanner(), api: FakeAPI())
+
+        model.takePendingSealedProduct(from: router)
+
+        #expect(model.sealedProductID == "s-1")
+        #expect(router.pendingSealedProductID == nil)
+    }
+
+    @Test func theInitialSealedProductCanStillBeChanged() {
+        let router = AppRouter()
+        router.scan(sealedProductID: "s-1")
+        let model = ScanValidationViewModel(scanner: scanner(), api: FakeAPI())
+        model.takePendingSealedProduct(from: router)
+
+        model.sealedProductID = "s-2"
+        model.takePendingSealedProduct(from: router)
+
+        #expect(model.sealedProductID == "s-2")
+    }
+
+    @Test func withoutPendingSealedProductTheChoiceIsLeftAlone() {
+        let model = ScanValidationViewModel(scanner: scanner(), api: FakeAPI())
+        model.sealedProductID = "s-2"
+
+        model.takePendingSealedProduct(from: AppRouter())
+
+        #expect(model.sealedProductID == "s-2")
+    }
 }

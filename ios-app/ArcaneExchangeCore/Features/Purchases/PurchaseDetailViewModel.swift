@@ -55,6 +55,13 @@ package final class PurchaseDetailViewModel {
         return purchase.product_reference_id == nil ? "Relier à un produit" : "Changer de produit"
     }
 
+    /// "Ouvrir et scanner" on a closed product, "Scanner d'autres cartes" on an opened one (a card
+    /// is attached); nil for a single card purchase, or until the detail is loaded.
+    package var scanActionLabel: String? {
+        guard purchase.kind == .sealed_product, let detail else { return nil }
+        return detail.content.isEmpty ? "Ouvrir et scanner" : "Scanner d'autres cartes"
+    }
+
     /// Opens the picker on the purchase's set, with nothing picked.
     package func startLinking() {
         choice.setCode = purchase.set?.code
