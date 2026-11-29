@@ -9,14 +9,20 @@ func purchase(
     name: String? = nil,
     set: (String, String) = ("FDN", "Foundations"),
     cents: Int32 = 499,
-    on day: String = "2026-11-13"
+    on day: String = "2026-11-13",
+    cards: Int32? = nil,
+    profitability: Int64? = nil,
+    percent: Double? = nil
 ) -> Purchase {
     Purchase(
         amount_cents: cents,
+        cards_count: cards,
         id: id,
         kind: .sealed_product,
         name: name,
         product_type: type,
+        profitability_cents: profitability,
+        profitability_percent: percent,
         purchased_on: day,
         set: .init(code: set.0, name: set.1)
     )
@@ -137,6 +143,58 @@ struct PurchasesViewModelTests {
         await model.reload()
 
         #expect(model.paginator.phase == .failed("Erreur technique, réessaie plus tard."))
+    }
+
+    @Test func separatesTheClosedProductsFromTheOpenedOnes() async {
+        let api = FakeAPI()
+        api.onListPurchases = { _ in
+            page([
+                purchase("closed", cards: 0, profitability: 100, percent: 20),
+                purchase("unknown"),
+                purchase("opened", cards: 3, profitability: -50, percent: -10)
+            ])
+        }
+        let model = PurchasesViewModel(api: api)
+
+        await model.reload()
+
+        #expect(model.closedProducts.map(\.id) == ["closed", "unknown"])
+        #expect(model.months.flatMap(\.purchases).map(\.id) == ["opened"])
+    }
+
+    @Test func groupsTheOpenedProductsByMonthMostRecentFirstWithTheirNetGain() async {
+        let api = FakeAPI()
+        api.onListPurchases = { _ in
+            page([
+                purchase("a", on: "2026-11-20", cards: 5, profitability: 1000),
+                purchase("b", on: "2026-11-02", cards: 2, profitability: -300),
+                purchase("c", on: "2026-10-30", cards: 1, profitability: -200),
+                purchase("d", on: "2026-11-01", cards: 1)
+            ])
+        }
+        let model = PurchasesViewModel(api: api)
+
+        await model.reload()
+
+        #expect(model.months.map(\.id) == ["2026-11", "2026-10"])
+        #expect(model.months.map(\.title) == ["novembre 2026", "octobre 2026"])
+        #expect(model.months.map(\.netCents) == [700, -200])
+        #expect(model.months[0].purchases.map(\.id) == ["a", "b", "d"])
+    }
+
+    @Test func totalsTheMonthsOverEveryPageRead() async {
+        let api = FakeAPI()
+        api.onListPurchases = { input in
+            if input.query.page == 0 {
+                return page([purchase("a", cards: 1, profitability: 500)], total: 2)
+            }
+            return page([purchase("b", cards: 1, profitability: 250)], total: 2)
+        }
+        let model = PurchasesViewModel(api: api)
+
+        await model.reload()
+
+        #expect(model.months.map(\.netCents) == [750])
     }
 
     @Test func deletesAPurchaseThenReloadsTheList() async {

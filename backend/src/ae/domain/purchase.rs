@@ -308,6 +308,64 @@ pub struct Profitability {
     pub percent: f64,
 }
 
+impl Profitability {
+    /// The Profitability of a Purchase of `amount`: on the value of the content from the first
+    /// line, on the Sealed value while the content is empty. `None` for a closed product without
+    /// Sealed value.
+    fn read(
+        amount: PurchaseAmount,
+        has_content: bool,
+        content_value_cents: u64,
+        sealed_value_cents: Option<u32>,
+    ) -> Option<Self> {
+        let (basis, value_cents) = if has_content {
+            (ProfitabilityBasis::Content, content_value_cents)
+        } else {
+            (ProfitabilityBasis::Sealed, u64::from(sealed_value_cents?))
+        };
+        let amount_cents = f64::from(amount.cents());
+        let cents = value_cents as i64 - amount_cents as i64;
+
+        Some(Self {
+            basis,
+            cents,
+            percent: cents as f64 * 100.0 / amount_cents,
+        })
+    }
+}
+
+/// What a list of Purchases shows of a sealed product Purchase, read with it and never stored.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PurchaseSummary {
+    /// The cards attached to the Purchase, counting the quantities.
+    pub cards_count: u32,
+    /// Like [`PurchaseDetail::content_value_cents`].
+    pub content_value_cents: u64,
+    /// Like [`PurchaseDetail::sealed_value_cents`].
+    pub sealed_value_cents: Option<u32>,
+}
+
+/// A Purchase of a list. `summary` is `None` for a single card Purchase.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PurchaseListItem {
+    pub purchase: Purchase,
+    pub summary: Option<PurchaseSummary>,
+}
+
+impl PurchaseListItem {
+    /// The same Profitability as [`PurchaseDetail::profitability`]. `None` for a single card
+    /// Purchase.
+    pub fn profitability(&self) -> Option<Profitability> {
+        let summary = self.summary.as_ref()?;
+        Profitability::read(
+            self.purchase.amount,
+            summary.cards_count > 0,
+            summary.content_value_cents,
+            summary.sealed_value_cents,
+        )
+    }
+}
+
 impl PurchaseDetail {
     /// The sum of the quantities times the trend price of the lines that have one, in cents.
     pub fn content_value_cents(&self) -> u64 {
@@ -331,22 +389,12 @@ impl PurchaseDetail {
     /// The Profitability of the Purchase: on the value of the content from the first line, on the
     /// Sealed value while the content is empty. `None` for a closed product without Sealed value.
     pub fn profitability(&self) -> Option<Profitability> {
-        let (basis, value_cents) = if self.content.is_empty() {
-            (
-                ProfitabilityBasis::Sealed,
-                u64::from(self.sealed_value_cents?),
-            )
-        } else {
-            (ProfitabilityBasis::Content, self.content_value_cents())
-        };
-        let amount_cents = f64::from(self.purchase.amount.cents());
-        let cents = value_cents as i64 - amount_cents as i64;
-
-        Some(Profitability {
-            basis,
-            cents,
-            percent: cents as f64 * 100.0 / amount_cents,
-        })
+        Profitability::read(
+            self.purchase.amount,
+            !self.content.is_empty(),
+            self.content_value_cents(),
+            self.sealed_value_cents,
+        )
     }
 }
 
@@ -457,6 +505,48 @@ mod tests {
     #[test]
     fn a_closed_product_without_sealed_value_has_no_profitability() {
         assert_eq!(detail(400, vec![]).profitability(), None);
+    }
+
+    fn list_item(summary: Option<PurchaseSummary>) -> PurchaseListItem {
+        PurchaseListItem {
+            purchase: detail(400, vec![]).purchase,
+            summary,
+        }
+    }
+
+    #[test]
+    fn a_list_item_reads_the_same_profitability_as_the_detail() {
+        let closed = list_item(Some(PurchaseSummary {
+            cards_count: 0,
+            content_value_cents: 0,
+            sealed_value_cents: Some(500),
+        }));
+        let opened = list_item(Some(PurchaseSummary {
+            cards_count: 3,
+            content_value_cents: 99,
+            sealed_value_cents: Some(500),
+        }));
+
+        assert_eq!(
+            closed.profitability(),
+            detail_with_sealed_value(400, vec![], Some(500)).profitability()
+        );
+        assert_eq!(
+            opened.profitability(),
+            detail_with_sealed_value(400, vec![line(3, Some(33))], Some(500)).profitability()
+        );
+    }
+
+    #[test]
+    fn a_closed_list_item_without_sealed_value_or_a_single_card_has_no_profitability() {
+        let unpriced = list_item(Some(PurchaseSummary {
+            cards_count: 0,
+            content_value_cents: 0,
+            sealed_value_cents: None,
+        }));
+
+        assert_eq!(unpriced.profitability(), None);
+        assert_eq!(list_item(None).profitability(), None);
     }
 
     #[test]

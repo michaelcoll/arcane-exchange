@@ -32,7 +32,7 @@ pub fn create_purchase_router() -> axum::Router<AppState> {
         ("kind" = Option<PurchaseKindFilterParam>, Query, description = "Only the Purchases of this kind, in the page and in the total (default: all kinds)"),
     ),
     responses(
-        (status = 200, description = "The Purchases of the authenticated user, by purchase date then creation date, most recent first", body = PaginatedPurchasesResponse),
+        (status = 200, description = "The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value; a single card Purchase carries none of them", body = PaginatedPurchasesResponse),
         (status = 400, description = "Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`"),
         (status = 401, description = "Missing or invalid token"),
     ),

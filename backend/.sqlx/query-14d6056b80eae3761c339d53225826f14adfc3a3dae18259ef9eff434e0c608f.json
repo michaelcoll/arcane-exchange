@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT p.id,\n                   COALESCE(SUM(pc.quantity), 0)::bigint AS \"cards_count!\",\n                   COALESCE(SUM(pc.quantity::bigint * lp.trend), 0)::bigint AS \"content_value_cents!\",\n            \n                (SELECT cp.trend\n                 FROM product_reference pr\n                          JOIN cardmarket_price cp ON cp.id_produit = pr.cardmarket_product_id\n                 WHERE pr.id = p.product_reference_id AND cp.trend IS NOT NULL\n                 ORDER BY cp.date DESC\n                 LIMIT 1) AS \"sealed_value_cents?\"\n                \n            FROM purchase p\n                     LEFT JOIN purchase_content pc ON pc.purchase_id = p.id\n                     LEFT JOIN mv_last_cardmarket_prices lp\n                               ON (lp.set_code, lp.collector_number, lp.foil) =\n                                  (pc.set_code, pc.collector_number, pc.foil)\n            WHERE p.id = ANY($1)\n            GROUP BY p.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "purchase",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "cards_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "content_value_cents!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "sealed_value_cents?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "14d6056b80eae3761c339d53225826f14adfc3a3dae18259ef9eff434e0c608f"
+}

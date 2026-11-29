@@ -7638,7 +7638,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// The Purchases of the authenticated user, by purchase date then creation date, most recent first
+            /// The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value; a single card Purchase carries none of them
             ///
             /// - Remark: Generated from `#/paths//purchases/get(list_purchases)/responses/200`.
             ///

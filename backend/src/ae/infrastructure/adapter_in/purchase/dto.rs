@@ -1,8 +1,8 @@
 use crate::domain::error::FunctionalError;
 use crate::domain::purchase::{
     ProfitabilityBasis, Purchase, PurchaseContentLine, PurchaseDetail, PurchaseEditRequest,
-    PurchaseKind, PurchaseKindFilter, PurchasedCard, SealedProductRequest, SealedProductSource,
-    SealedProductType,
+    PurchaseKind, PurchaseKindFilter, PurchaseListItem, PurchasedCard, SealedProductRequest,
+    SealedProductSource, SealedProductType,
 };
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::adapter_in::collection::dto::card_image_urls;
@@ -139,6 +139,31 @@ pub struct PurchaseResponse {
     pub foil: Option<bool>,
     /// Single card only: the copies bought.
     pub quantity: Option<u32>,
+    /// Sealed product, in a list only: the cards attached to it, counting the quantities. A
+    /// product is opened from its first card.
+    pub cards_count: Option<u32>,
+    /// Sealed product, in a list only: the profitability against the amount, in cents, negative
+    /// when it is worth less than was paid; computed like the one of the purchase detail. `null`
+    /// for a closed product without Sealed value.
+    pub profitability_cents: Option<i64>,
+    /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+    pub profitability_percent: Option<f64>,
+    /// What the profitability is read on; `null` like the cents.
+    #[schema(value_type = ProfitabilityBasisResponse, required = false)]
+    pub profitability_basis: Option<ProfitabilityBasisResponse>,
+}
+
+impl From<PurchaseListItem> for PurchaseResponse {
+    fn from(item: PurchaseListItem) -> Self {
+        let profitability = item.profitability();
+        Self {
+            cards_count: item.summary.map(|summary| summary.cards_count),
+            profitability_cents: profitability.map(|p| p.cents),
+            profitability_percent: profitability.map(|p| p.percent),
+            profitability_basis: profitability.map(|p| p.basis.into()),
+            ..item.purchase.into()
+        }
+    }
 }
 
 impl From<Purchase> for PurchaseResponse {
@@ -156,6 +181,10 @@ impl From<Purchase> for PurchaseResponse {
             card: None,
             foil: None,
             quantity: None,
+            cards_count: None,
+            profitability_cents: None,
+            profitability_percent: None,
+            profitability_basis: None,
         };
 
         match purchase.kind {
