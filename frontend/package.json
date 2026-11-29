@@ -24,7 +24,7 @@
     "@clerk/nuxt": "~3.1.29",
     "@clerk/vue": "~2.5.26",
     "@nuxt/eslint": "~1.17.0",
-    "@nuxt/fonts": "~1.2.0",
+    "@nuxt/fonts": "~1.2.1",
     "@nuxt/icon": "~2.6.3",
     "@nuxtjs/tailwindcss": "~6.14.0",
     "@sentry/nuxt": "~11.16.0",
