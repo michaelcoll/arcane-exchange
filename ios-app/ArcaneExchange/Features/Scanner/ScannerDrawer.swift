@@ -333,6 +333,7 @@ private struct ScannerDrawerPreview: View {
             .sheet(isPresented: .constant(true)) {
                 ScannerDrawer(scanner: scanner, validation: validation, detent: $detent) {}
             }
+            .environment(AppRouter())
     }
 }
 

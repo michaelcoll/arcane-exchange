@@ -336,4 +336,28 @@ struct PurchaseDetailViewModelTests {
         #expect(model.linkError != nil)
         #expect(model.purchase.product_reference_id == nil)
     }
+
+    @Test func offersToScanTheCardsOfTheProductOnceLoaded() async {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in detail() }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+        #expect(model.scanActionLabel == nil)
+
+        await model.load()
+        #expect(model.scanActionLabel == "Ouvrir et scanner")
+
+        api.onGetPurchase = { _ in detail([line("Sol Ring")]) }
+        await model.load()
+        #expect(model.scanActionLabel == "Scanner d'autres cartes")
+    }
+
+    @Test func aSingleCardPurchaseOffersNoScan() async {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in detail() }
+        let model = PurchaseDetailViewModel(purchase: singleCardPurchase("p-2"), api: api)
+
+        await model.load()
+
+        #expect(model.scanActionLabel == nil)
+    }
 }

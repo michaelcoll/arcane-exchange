@@ -5,6 +5,7 @@ import SwiftUI
 /// The detail of a sealed product: what it contained, the value of that content at today's trend
 /// prices, its Sealed value, and its profitability against its price.
 struct PurchaseDetailView: View {
+    @Environment(AppRouter.self) private var router
     @State private var model: PurchaseDetailViewModel
     @State private var isPickingReference = false
     private let onLinked: () -> Void
@@ -59,6 +60,11 @@ struct PurchaseDetailView: View {
                     }
                 }
             }
+            if let action = model.scanActionLabel {
+                Section {
+                    Button(action) { router.scan(sealedProductID: model.purchase.id) }
+                }
+            }
             if let detail = model.detail {
                 Section("Contenu") {
                     if detail.content.isEmpty {
@@ -88,6 +94,7 @@ struct PurchaseDetailView: View {
         .navigationTitle(PurchaseCopy.title(of: model.purchase))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+        .reloadAfterScan { await model.load() }
         .sheet(isPresented: $isPickingReference) { referencePicker }
         .refreshableToCompletion { await model.load() }
     }
@@ -188,4 +195,5 @@ struct PurchaseDetailView: View {
             api: APIClientFactory.preview
         )
     }
+    .environment(AppRouter())
 }

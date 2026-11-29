@@ -16,6 +16,7 @@ struct ScanValidationSheet: View {
     let onRefused: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
         @Bindable var model = model
@@ -81,7 +82,10 @@ struct ScanValidationSheet: View {
             )
         }
         .presentationDetents([.medium, .large])
-        .task { await model.load() }
+        .task {
+            model.takePendingSealedProduct(from: router)
+            await model.load()
+        }
     }
 
     private func send() async {
