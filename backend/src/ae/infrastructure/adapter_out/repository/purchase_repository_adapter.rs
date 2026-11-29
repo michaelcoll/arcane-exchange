@@ -7,7 +7,7 @@ use crate::domain::error::FunctionalError;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::purchase::{
     NewSealedProduct, Purchase, PurchaseAmount, PurchaseChanges, PurchaseContentLine, PurchaseId,
-    PurchaseKind, PurchasedCard, SealedProductType,
+    PurchaseKind, PurchaseKindFilter, PurchasedCard, SealedProductType,
 };
 use crate::domain::set_name::{SetCode, SetName};
 use crate::domain::user::UserId;
@@ -184,15 +184,20 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
     async fn list(
         &self,
         user_id: &UserId,
+        kind: Option<PurchaseKindFilter>,
         pagination: Pagination,
     ) -> Result<Paginated<Purchase>, AppError> {
+        let kind = kind.map(PurchaseKindFilter::as_str);
+
         let rows = select_purchases!(
             r#"
             WHERE p.user_id = $1
+              AND ($2::text IS NULL OR p.kind = $2)
             ORDER BY p.purchased_on DESC, p.created_at DESC, p.id DESC
-            LIMIT $2 OFFSET $3
+            LIMIT $3 OFFSET $4
             "#,
             user_id.as_str(),
+            kind,
             i64::from(pagination.limit()),
             i64::from(pagination.offset())
         )
@@ -200,8 +205,14 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
         .await?;
 
         let total = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) AS "total!" FROM purchase WHERE user_id = $1"#,
-            user_id.as_str()
+            r#"
+            SELECT COUNT(*) AS "total!"
+            FROM purchase
+            WHERE user_id = $1
+              AND ($2::text IS NULL OR kind = $2)
+            "#,
+            user_id.as_str(),
+            kind
         )
         .fetch_one(&self.pool)
         .await?;
@@ -629,7 +640,7 @@ mod tests {
         .await
         .unwrap();
 
-        let result = repository.list(&user("user-1"), page(0, 10)).await;
+        let result = repository.list(&user("user-1"), None, page(0, 10)).await;
 
         assert!(matches!(result, Err(AppError::Infra(_))));
     }
@@ -656,7 +667,10 @@ mod tests {
             .await
             .unwrap();
 
-        let listed = repository.list(&user("user-1"), page(0, 10)).await.unwrap();
+        let listed = repository
+            .list(&user("user-1"), None, page(0, 10))
+            .await
+            .unwrap();
 
         let ids: Vec<_> = listed.items.iter().map(|p| p.id).collect();
         assert_eq!(ids, vec![recent_later.id, recent.id, middle.id, old.id]);
@@ -673,7 +687,10 @@ mod tests {
                 .unwrap();
         }
 
-        let second = repository.list(&user("user-1"), page(1, 2)).await.unwrap();
+        let second = repository
+            .list(&user("user-1"), None, page(1, 2))
+            .await
+            .unwrap();
 
         let days: Vec<_> = second.items.iter().map(|p| p.purchased_on).collect();
         assert_eq!(days, vec![day(3), day(2)]);
@@ -689,7 +706,10 @@ mod tests {
             .await
             .unwrap();
 
-        let listed = repository.list(&user("user-1"), page(0, 10)).await.unwrap();
+        let listed = repository
+            .list(&user("user-1"), None, page(0, 10))
+            .await
+            .unwrap();
 
         assert!(listed.items.is_empty());
         assert_eq!(listed.total, 0);
@@ -1381,7 +1401,7 @@ mod tests {
             .await
             .unwrap();
         repository
-            .list(&user(user_id), page(0, 1))
+            .list(&user(user_id), None, page(0, 1))
             .await
             .unwrap()
             .items
@@ -1509,10 +1529,72 @@ mod tests {
             .unwrap();
         let single = buy_single_card(&pool, &repository, "user-1", false, 1, 150).await;
 
-        let listed = repository.list(&user("user-1"), page(0, 10)).await.unwrap();
+        let listed = repository
+            .list(&user("user-1"), None, page(0, 10))
+            .await
+            .unwrap();
 
         let ids: Vec<_> = listed.items.iter().map(|p| p.id).collect();
         assert_eq!(ids, vec![single.id, sealed.id]);
         assert_eq!(listed.total, 2);
+    }
+
+    #[sqlx::test]
+    async fn list_narrowed_to_a_kind_filters_the_page_and_the_total(pool: PgPool) {
+        let repository = setup(&pool).await;
+        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        let old_sealed = repository
+            .create_sealed_product(&user("user-1"), booster(day(1), 499))
+            .await
+            .unwrap();
+        let recent_sealed = repository
+            .create_sealed_product(&user("user-1"), booster(day(5), 499))
+            .await
+            .unwrap();
+        let single = buy_single_card(&pool, &repository, "user-1", false, 1, 150).await;
+
+        let sealed = repository
+            .list(
+                &user("user-1"),
+                Some(PurchaseKindFilter::SealedProduct),
+                page(0, 1),
+            )
+            .await
+            .unwrap();
+        let sealed_second_page = repository
+            .list(
+                &user("user-1"),
+                Some(PurchaseKindFilter::SealedProduct),
+                page(1, 1),
+            )
+            .await
+            .unwrap();
+        let singles = repository
+            .list(
+                &user("user-1"),
+                Some(PurchaseKindFilter::SingleCard),
+                page(0, 10),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(
+            sealed.items.iter().map(|p| p.id).collect::<Vec<_>>(),
+            vec![recent_sealed.id]
+        );
+        assert_eq!(sealed.total, 2);
+        assert_eq!(
+            sealed_second_page
+                .items
+                .iter()
+                .map(|p| p.id)
+                .collect::<Vec<_>>(),
+            vec![old_sealed.id]
+        );
+        assert_eq!(
+            singles.items.iter().map(|p| p.id).collect::<Vec<_>>(),
+            vec![single.id]
+        );
+        assert_eq!(singles.total, 1);
     }
 }

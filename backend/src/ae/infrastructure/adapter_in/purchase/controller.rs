@@ -1,6 +1,6 @@
 use super::dto::{
     CreateSealedProductRequest, PaginatedPurchasesResponse, PurchaseDetailResponse,
-    PurchaseResponse, PurchasesParams, UpdatePurchaseRequest,
+    PurchaseKindFilterParam, PurchaseResponse, PurchasesParams, UpdatePurchaseRequest,
 };
 use crate::application::error::AppError;
 use crate::domain::pagination::PageRequest;
@@ -29,10 +29,11 @@ pub fn create_purchase_router() -> axum::Router<AppState> {
     params(
         ("page" = Option<u32>, Query, description = "Page number, 0-based (default 0). `page * page_size` must not exceed 2000"),
         ("page_size" = Option<u32>, Query, description = "Items per page, 1 to 100 (default 20)"),
+        ("kind" = Option<PurchaseKindFilterParam>, Query, description = "Only the Purchases of this kind, in the page and in the total (default: all kinds)"),
     ),
     responses(
         (status = 200, description = "The Purchases of the authenticated user, by purchase date then creation date, most recent first", body = PaginatedPurchasesResponse),
-        (status = 400, description = "Pagination out of bounds"),
+        (status = 400, description = "Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`"),
         (status = 401, description = "Missing or invalid token"),
     ),
     security(("bearer_auth" = [])),
@@ -47,6 +48,7 @@ pub(crate) async fn list_purchases(
         .list_purchases_use_case
         .list_purchases(
             user.id,
+            params.kind.map(Into::into),
             PageRequest {
                 page: params.page,
                 page_size: params.page_size,

@@ -1324,6 +1324,13 @@ extension Components {
                 case sealed_value_cents
             }
         }
+        /// The `kind` query parameter of the list of Purchases.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PurchaseKindFilterParam`.
+        @frozen public enum PurchaseKindFilterParam: String, Codable, Hashable, Sendable, CaseIterable {
+            case sealed_product = "sealed_product"
+            case single_card = "single_card"
+        }
         /// - Remark: Generated from `#/components/schemas/PurchaseKindResponse`.
         @frozen public enum PurchaseKindResponse: String, Codable, Hashable, Sendable, CaseIterable {
             case sealed_product = "sealed_product"

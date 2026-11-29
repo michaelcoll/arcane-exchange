@@ -15,7 +15,7 @@ use crate::domain::price::{FullPriceGuide, PriceHistoryEntry};
 use crate::domain::product_reference::ProductReference;
 use crate::domain::purchase::{
     NewSealedProduct, NewSingleCardPurchase, Purchase, PurchaseChanges, PurchaseContentLine,
-    PurchaseId,
+    PurchaseId, PurchaseKindFilter,
 };
 use crate::domain::rarity_trade_filter::{RarityTradeFilter, RarityTradeFilterRule};
 use crate::domain::scan_batch::{ScanBatchCopies, ScanBatchId, ScanBatchOutcome};
@@ -400,10 +400,12 @@ pub trait BinderRepository: Send + Sync {
 #[async_trait]
 #[cfg_attr(test, automock)]
 pub trait PurchaseRepository: Send + Sync {
-    /// `user_id`'s Purchases, by purchase date then creation date, both most recent first.
+    /// `user_id`'s Purchases, by purchase date then creation date, both most recent first,
+    /// narrowed to one kind when `kind` is given: the page and the total both are.
     async fn list(
         &self,
         user_id: &UserId,
+        kind: Option<PurchaseKindFilter>,
         pagination: Pagination,
     ) -> Result<Paginated<Purchase>, AppError>;
 

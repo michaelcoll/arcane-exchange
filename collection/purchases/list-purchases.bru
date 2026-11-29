@@ -13,9 +13,11 @@ get {
 params:query {
   page: 0
   page_size: 20
+  ~kind: sealed_product
 }
 
 docs {
   The player's purchases, most recent purchase date first, then most recent creation.
+  Enable `kind` (`sealed_product` or `single_card`) to list only that kind.
   Copy an `id` into the `purchaseId` variable.
 }

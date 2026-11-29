@@ -10,7 +10,7 @@ use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::purchase::{
     Purchase, PurchaseAmount, PurchaseContentLine, PurchaseDetail, PurchaseId, PurchaseKind,
-    PurchasedCard, SealedProductSource, SealedProductType,
+    PurchaseKindFilter, PurchasedCard, SealedProductSource, SealedProductType,
 };
 use crate::domain::set_name::{SetCode, SetName};
 use crate::infrastructure::testing::{
@@ -144,7 +144,7 @@ async fn list_purchases_renders_a_single_card_with_its_card() {
     mock_uc
         .expect_list_purchases()
         .times(1)
-        .returning(|_, page| {
+        .returning(|_, _, page| {
             Box::pin(async move {
                 Ok(Paginated {
                     items: vec![single_card_purchase()],
@@ -175,9 +175,9 @@ async fn list_purchases_returns_the_page() {
     let mut mock_uc = MockListPurchasesUseCase::new();
     mock_uc
         .expect_list_purchases()
-        .withf(|_, page| page.page == 1 && page.page_size == 5)
+        .withf(|_, kind, page| kind.is_none() && page.page == 1 && page.page_size == 5)
         .times(1)
-        .returning(|_, page| {
+        .returning(|_, _, page| {
             Box::pin(async move {
                 Ok(Paginated {
                     items: vec![purchase(Some("Deck Bleu"))],
@@ -206,17 +206,60 @@ async fn list_purchases_returns_the_page() {
 }
 
 #[tokio::test]
+async fn list_purchases_passes_the_kind_filter() {
+    let mut mock_uc = MockListPurchasesUseCase::new();
+    mock_uc
+        .expect_list_purchases()
+        .withf(|_, kind, _| *kind == Some(PurchaseKindFilter::SealedProduct))
+        .times(1)
+        .returning(|_, _, page| {
+            Box::pin(async move {
+                Ok(Paginated {
+                    items: vec![],
+                    total: 0,
+                    pagination: Pagination::try_new(page.page, page.page_size, 1_000).unwrap(),
+                })
+            })
+        });
+    let app = create_router(AppState {
+        list_purchases_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let response = authed(app, Method::GET, "/purchases?kind=sealed_product").await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn list_purchases_refuses_an_unknown_kind() {
+    let mut mock_uc = MockListPurchasesUseCase::new();
+    mock_uc.expect_list_purchases().never();
+    let app = create_router(AppState {
+        list_purchases_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let response = authed(app, Method::GET, "/purchases?kind=booster").await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
 async fn list_purchases_propagates_a_pagination_refusal() {
     let mut mock_uc = MockListPurchasesUseCase::new();
-    mock_uc.expect_list_purchases().times(1).returning(|_, _| {
-        Box::pin(async {
-            Err(FunctionalError::InvalidPageSize {
-                requested: 0,
-                max: 100,
-            }
-            .into())
-        })
-    });
+    mock_uc
+        .expect_list_purchases()
+        .times(1)
+        .returning(|_, _, _| {
+            Box::pin(async {
+                Err(FunctionalError::InvalidPageSize {
+                    requested: 0,
+                    max: 100,
+                }
+                .into())
+            })
+        });
     let app = create_router(AppState {
         list_purchases_use_case: Arc::new(mock_uc),
         ..AppState::for_testing()
