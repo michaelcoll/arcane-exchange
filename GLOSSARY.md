@@ -146,6 +146,11 @@ contenait. Sa rentabilité se lit à ce niveau : les exemplaires qui en sortent 
 d'achat propre.
 _Avoid_ : pack, sealed, boîte
 
+**Produit ouvert** :
+Un produit scellé auquel au moins un exemplaire est rattaché. Tant qu'aucun ne l'est, il reste
+fermé, même si le joueur l'a ouvert en vrai.
+_Avoid_ : produit entamé, produit scanné
+
 **Référence de produit** :
 Un produit scellé tel que vendu dans le commerce, indépendamment de tout achat : la « Foundations
 Play Booster Display », un deck Commander précis. Elle donne au produit scellé qui y est relié son
