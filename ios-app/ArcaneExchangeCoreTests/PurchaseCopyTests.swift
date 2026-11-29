@@ -68,6 +68,12 @@ struct PurchaseCopyTests {
         #expect(PurchaseCopy.copies(3) == "3 exemplaires")
     }
 
+    @Test func countsTheReferencesOfAType() {
+        #expect(PurchaseCopy.references(0) == "Aucune référence")
+        #expect(PurchaseCopy.references(1) == "1 référence")
+        #expect(PurchaseCopy.references(4) == "4 références")
+    }
+
     @Test func aSingleCardPurchaseIsCalledByItsCardAndDescribedByItsCopies() {
         let normal = singleCardPurchase("1", card: "Gobelin", foil: false, quantity: 4)
         let foil = singleCardPurchase("2", card: "Gobelin", foil: true, quantity: 1)
