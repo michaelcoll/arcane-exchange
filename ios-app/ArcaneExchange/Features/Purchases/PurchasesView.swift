@@ -3,24 +3,21 @@ import ArcaneExchangeCore
 import SwiftUI
 
 /// The Achats scellés screen, pushed from the Collection tab: the player's sealed products, most
-/// recent first, a form to record one, and the edition and deletion of a purchase. Deleting one
+/// recent first, the creation of a purchase, and the edition and deletion of one. Deleting one
 /// never removes a card from the collection.
 struct PurchasesView: View {
-    private enum FormTarget: Identifiable {
-        case create
-        case edit(Purchase)
+    private struct EditedPurchase: Identifiable {
+        let purchase: Purchase
 
         var id: String {
-            switch self {
-            case .create: "create"
-            case let .edit(purchase): "edit-\(purchase.id)"
-            }
+            purchase.id
         }
     }
 
     private let api: any APIProtocol
     @State private var model: PurchasesViewModel
-    @State private var form: FormTarget?
+    @State private var isCreating = false
+    @State private var editedPurchase: EditedPurchase?
     @State private var purchaseToDelete: Purchase?
 
     init(api: any APIProtocol) {
@@ -35,15 +32,20 @@ struct PurchasesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Nouvel achat", systemImage: "plus") { form = .create }
+                    Button("Nouvel achat", systemImage: "plus") { isCreating = true }
                         .disabled(model.isWriting)
                 }
             }
             .task { await model.reload() }
-            .sheet(item: $form) { target in
+            .fullScreenCover(isPresented: $isCreating) {
+                PurchaseCreationView(api: api) {
+                    Task { await model.reload() }
+                }
+            }
+            .sheet(item: $editedPurchase) { edited in
                 PurchaseFormView(
                     api: api,
-                    editing: editedPurchase(in: target),
+                    editing: edited.purchase,
                     onSaved: { Task { await model.reload() } },
                     onDeleted: { Task { await model.reload() } }
                 )
@@ -65,14 +67,6 @@ struct PurchasesView: View {
                 actions: { _ in Button("OK", role: .cancel) {} },
                 message: { Text($0) }
             )
-    }
-
-    private func editedPurchase(in target: FormTarget) -> Purchase? {
-        if case let .edit(purchase) = target {
-            purchase
-        } else {
-            nil
-        }
     }
 
     @ViewBuilder private var content: some View {
@@ -129,7 +123,7 @@ struct PurchasesView: View {
         }
         .swipeActions(edge: .trailing) {
             Button("Supprimer", systemImage: "trash", role: .destructive) { purchaseToDelete = purchase }
-            Button("Modifier", systemImage: "pencil") { form = .edit(purchase) }
+            Button("Modifier", systemImage: "pencil") { editedPurchase = EditedPurchase(purchase: purchase) }
                 .tint(Palette.primary)
         }
     }

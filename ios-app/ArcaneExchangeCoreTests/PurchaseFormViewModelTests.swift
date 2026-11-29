@@ -60,6 +60,9 @@ struct PurchaseFormViewModelTests {
         #expect(!model.canSubmit)
 
         model.priceText = "4,99"
+        #expect(!model.canSubmit)
+
+        model.chooseType(.BOOSTER)
         #expect(model.canSubmit)
     }
 
@@ -71,9 +74,9 @@ struct PurchaseFormViewModelTests {
             return .created(.init(body: .json(purchase("1"))))
         }
         let model = PurchaseFormViewModel(api: api)
-        model.productType = .PRECONSTRUCTED_DECK
         model.setCode = "FDN"
         await model.loadReferences()
+        model.chooseType(.PRECONSTRUCTED_DECK)
         model.name = "Deck Bleu"
         model.priceText = "49,99"
         model.date = PurchaseDate.date(from: "2026-11-10")!
@@ -98,6 +101,7 @@ struct PurchaseFormViewModelTests {
         let model = PurchaseFormViewModel(api: api)
         model.setCode = "FDN"
         await model.loadReferences()
+        model.chooseType(.BOOSTER)
         model.priceText = "5"
 
         _ = await model.submit()
@@ -112,6 +116,7 @@ struct PurchaseFormViewModelTests {
         let model = PurchaseFormViewModel(api: api)
         model.setCode = "ZZZ"
         await model.loadReferences()
+        model.chooseType(.BOOSTER)
         model.priceText = "5"
 
         let saved = await model.submit()
@@ -165,7 +170,7 @@ struct PurchaseFormViewModelTests {
         model.selectedReference = model.references.first
         #expect(model.canSubmit)
 
-        model.selectedReference = nil
+        model.chooseType(.BOOSTER)
         model.enterManually()
         #expect(model.isManualEntry)
         #expect(model.canSubmit)
@@ -179,6 +184,8 @@ struct PurchaseFormViewModelTests {
         await model.loadReferences()
 
         #expect(model.isManualEntry)
+        #expect(!model.canSubmit)
+        model.chooseType(.BOOSTER)
         #expect(model.canSubmit)
     }
 
@@ -215,12 +222,14 @@ struct PurchaseFormViewModelTests {
         let model = PurchaseFormViewModel(api: api)
         model.setCode = "FDN"
         await model.loadReferences()
+        model.chooseType(.BOOSTER)
         model.enterManually()
 
-        model.chooseFromList()
+        model.changeProduct()
 
         #expect(!model.isManualEntry)
         #expect(!model.canSubmit)
+        #expect(model.step == .product)
     }
 
     @Test func createsALinkedPurchaseFromTheReferenceOnly() async {
@@ -261,9 +270,9 @@ struct PurchaseFormViewModelTests {
         let model = PurchaseFormViewModel(api: api)
         model.setCode = "FDN"
         model.priceText = "5"
-        model.productType = .BUNDLE
         model.name = "Mon bundle"
         await model.loadReferences()
+        model.chooseType(.BUNDLE)
         model.enterManually()
 
         _ = await model.submit()
@@ -288,6 +297,113 @@ struct PurchaseFormViewModelTests {
 
         #expect(!saved)
         #expect(model.writeError == "Ce produit n'est plus disponible.")
+    }
+
+    private func modelOnFoundations() async -> (PurchaseFormViewModel, FakeAPI) {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in
+            references(("b1", "Play Booster", .BOOSTER), ("b2", "Collector Booster", .BOOSTER), ("d1", "Play Display", .DISPLAY))
+        }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDN"
+        await model.loadReferences()
+        return (model, api)
+    }
+
+    @Test func aCreationGoesFromTheSetToThePriceAndBack() async {
+        let (model, _) = await modelOnFoundations()
+        #expect(model.step == .type)
+
+        model.chooseType(.BOOSTER)
+        #expect(model.step == .product)
+        #expect(model.referencesOfSelectedType.map(\.id) == ["b1", "b2"])
+
+        model.selectedReference = model.references.first
+        #expect(model.step == .purchase)
+
+        model.changeProduct()
+        #expect(model.step == .product)
+
+        model.changeType()
+        #expect(model.step == .type)
+
+        model.setCode = nil
+        #expect(model.step == .set)
+    }
+
+    @Test func eachTypeCountsItsReferences() async {
+        let (model, _) = await modelOnFoundations()
+
+        #expect(model.referenceCount(of: .BOOSTER) == 2)
+        #expect(model.referenceCount(of: .DISPLAY) == 1)
+        #expect(model.referenceCount(of: .BUNDLE) == 0)
+    }
+
+    @Test func aTypeWithoutReferenceLeadsStraightToTheTypedInEntry() async {
+        let (model, _) = await modelOnFoundations()
+
+        model.chooseType(.BUNDLE)
+
+        #expect(model.step == .purchase)
+        #expect(model.isManualEntry)
+        #expect(model.productType == .BUNDLE)
+        model.changeProduct()
+        #expect(model.step == .type)
+    }
+
+    @Test func thePriceIsValidatedOnceTheProductIsChosen() async {
+        let (model, _) = await modelOnFoundations()
+        model.chooseType(.BUNDLE)
+
+        for invalid in ["", "0", "-5", "4,999", "abc"] {
+            model.priceText = invalid
+            #expect(!model.canSubmit, "\(invalid)")
+        }
+        for valid in ["4,99", "4.99", "12"] {
+            model.priceText = valid
+            #expect(model.canSubmit, "\(valid)")
+        }
+    }
+
+    @Test func createAndScanHandsTheCreatedPurchaseToTheScanner() async {
+        let (model, api) = await modelOnFoundations()
+        api.onCreatePurchase = { _ in .created(.init(body: .json(purchase("new-1")))) }
+        model.chooseType(.BOOSTER)
+        model.selectedReference = model.references.first
+        model.priceText = "5"
+        let router = AppRouter()
+
+        let done = await model.createAndScan(router: router)
+
+        #expect(done)
+        #expect(router.tab == .scanner)
+        #expect(router.pendingSealedProductID == "new-1")
+    }
+
+    @Test func aRefusedCreationDoesNotOpenTheScanner() async {
+        let (model, api) = await modelOnFoundations()
+        api.onCreatePurchase = { _ in throw APIError(code: "internal", status: 500) }
+        model.chooseType(.BUNDLE)
+        model.priceText = "5"
+        let router = AppRouter()
+
+        let done = await model.createAndScan(router: router)
+
+        #expect(!done)
+        #expect(router.tab == .collection)
+        #expect(router.pendingSealedProductID == nil)
+    }
+
+    @Test func createWithoutOpeningLeavesTheScannerAlone() async {
+        let (model, api) = await modelOnFoundations()
+        api.onCreatePurchase = { _ in .created(.init(body: .json(purchase("new-1")))) }
+        model.chooseType(.BUNDLE)
+        model.priceText = "5"
+
+        let saved = await model.submit()
+
+        #expect(saved)
+        #expect(model.createdPurchase?.id == "new-1")
     }
 
     @Test func aPurchaseEnteredByHandIsEditedTypedInEvenWhenItsSetHasReferences() async {

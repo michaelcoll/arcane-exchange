@@ -118,15 +118,57 @@ package final class PurchaseFormViewModel {
         choice.referenceGroups
     }
 
+    /// The step a creation is on: the set, the type, the product of that type, then the price and
+    /// the day.
+    package enum Step {
+        case set
+        case type
+        case product
+        case purchase
+    }
+
+    /// The type the player picked for a new purchase, nil until step 2 is done.
+    package private(set) var selectedType: SealedProductType?
+
+    /// The step of a creation, derived from what is chosen.
+    package var step: Step {
+        if setCode == nil {
+            return .set
+        }
+        if selectedType == nil {
+            return .type
+        }
+        return productChosen ? .purchase : .product
+    }
+
+    /// A new purchase has its product once a reference is picked, or the typed-in entry is taken.
+    package var productChosen: Bool {
+        selectedReference != nil || (referencesLoaded && selectedType != nil && isManualEntry)
+    }
+
+    /// How many references the chosen set has of this type: what a type tile shows.
+    package func referenceCount(of type: SealedProductType) -> Int {
+        references.count { $0.product_type == type }
+    }
+
+    /// The references of the chosen type, in the order of the API.
+    package var referencesOfSelectedType: [ProductReference] {
+        references.filter { $0.product_type == selectedType }
+    }
+
     /// The price is a positive amount, and a set is chosen unless the purchase has no product to
     /// edit. The product is a reference, or the typed-in entry; a linked purchase keeps its
-    /// reference as long as its set is not changed.
+    /// reference as long as its set is not changed. A new purchase also needs a type chosen for
+    /// the typed-in entry.
     package var canSubmit: Bool {
         guard EuroInput.cents(from: priceText) != nil else { return false }
         if !editsProduct {
             return true
         }
         guard setCode != nil else { return false }
+        if !isEditing {
+            return productChosen
+        }
         if isLinked {
             return selectedReference != nil || setCode == editing?.set?.code
         }
@@ -138,10 +180,35 @@ package final class PurchaseFormViewModel {
     package func loadReferences() async {
         if !isEditing {
             entersManually = false
+            selectedType = nil
         }
         await choice.loadReferences()
         if let id = editing?.product_reference_id, setCode == editing?.set?.code, selectedReference == nil {
             selectedReference = references.first { $0.id == id }
+        }
+    }
+
+    /// Picks a type tile. A type with no reference leads straight to the typed-in entry.
+    package func chooseType(_ type: SealedProductType) {
+        selectedType = type
+        productType = type
+        selectedReference = nil
+        entersManually = referenceCount(of: type) == 0
+    }
+
+    /// "Changer de type": back to the tiles.
+    package func changeType() {
+        selectedType = nil
+        selectedReference = nil
+        entersManually = false
+    }
+
+    /// "Modifier": reopens the choice of the product, or of the type when it has no reference.
+    package func changeProduct() {
+        selectedReference = nil
+        entersManually = false
+        if referencesOfSelectedType.isEmpty {
+            selectedType = nil
         }
     }
 
@@ -151,8 +218,19 @@ package final class PurchaseFormViewModel {
         entersManually = true
     }
 
+    /// "Choisir dans la liste", on the edit form.
     package func chooseFromList() {
         entersManually = false
+    }
+
+    /// Set once a creation succeeded: the purchase the Scanner can be opened on.
+    package private(set) var createdPurchase: Purchase?
+
+    /// "Créer et scanner": creates the purchase, then opens the Scanner with it already chosen.
+    package func createAndScan(router: AppRouter) async -> Bool {
+        guard await submit(), let created = createdPurchase else { return false }
+        router.scan(sealedProductID: created.id)
+        return true
     }
 
     package func loadSets() async {
@@ -164,6 +242,7 @@ package final class PurchaseFormViewModel {
         guard canSubmit, let cents = EuroInput.cents(from: priceText) else { return false }
         isSaving = true
         writeError = nil
+        createdPurchase = nil
         defer { isSaving = false }
         let amount = Int32(cents)
         let day = PurchaseDate.string(from: date)
@@ -184,19 +263,19 @@ package final class PurchaseFormViewModel {
                 }
                 _ = try await api.update_purchase(path: .init(id: editing.id), body: .json(body)).ok
             } else if let selectedReference {
-                _ = try await api.create_purchase(body: .json(.init(
+                createdPurchase = try await api.create_purchase(body: .json(.init(
                     amount_cents: amount,
                     product_reference_id: selectedReference.id,
                     purchased_on: day
-                ))).created
+                ))).created.body.json
             } else if let setCode {
-                _ = try await api.create_purchase(body: .json(.init(
+                createdPurchase = try await api.create_purchase(body: .json(.init(
                     amount_cents: amount,
                     name: name.isEmpty ? nil : name,
                     product_type: productType,
                     purchased_on: day,
                     set_code: setCode
-                ))).created
+                ))).created.body.json
             }
             return true
         } catch {

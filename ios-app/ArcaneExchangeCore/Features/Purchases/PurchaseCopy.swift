@@ -95,6 +95,15 @@ package enum PurchaseCopy {
         count > 1 ? "\(count) exemplaires" : "\(count) exemplaire"
     }
 
+    /// "Aucune référence", "1 référence", "12 références".
+    package static func references(_ count: Int) -> String {
+        switch count {
+        case ...0: "Aucune référence"
+        case 1: "1 référence"
+        default: "\(count) références"
+        }
+    }
+
     /// "2 cartes sans prix de tendance, exclues de la valeur"; nil when none is left out.
     package static func withoutTrend(_ count: Int) -> String? {
         switch count {
