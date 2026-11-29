@@ -5,6 +5,10 @@ import SwiftUI
 /// The form that records a sealed product, or edits a purchase: type, set among the known sets,
 /// optional name, price in euros and day of the purchase (today for a new one). A single card
 /// purchase only has its amount and its day. An edit also deletes the purchase.
+///
+/// No `#Preview` here on purpose: the screen loads the sets and the Product references from the
+/// API on `.task`, which hangs the Xcode preview agent. `ProductReferenceSections` carries the
+/// preview instead.
 struct PurchaseFormView: View {
     @State private var model: PurchaseFormViewModel
     @State private var confirmsDeletion = false
@@ -162,6 +166,17 @@ struct ProductReferenceSections: View {
                 }
             }
         }
+    }
+}
+
+#Preview("Références d'un set") {
+    Form {
+        ProductReferenceSections(
+            groups: ProductReferenceGroup.groups(of: ProductReference.previewReferences),
+            setCode: "FDN",
+            selectedID: "r-collector",
+            onSelect: { _ in }
+        )
     }
 }
 

@@ -54,6 +54,13 @@ private struct PurchaseContentTile: View {
     }
 }
 
+#Preview("Cartes mélangées") {
+    ScrollView {
+        PurchaseContentGrid(lines: PurchaseContentLine.previewLines)
+            .padding()
+    }
+}
+
 /// A card's trend price: dull under 1 €, then cyan to green to gold, bigger and bolder as it
 /// goes up (`PriceHeat`); a dash without a trend.
 private struct PurchasePriceTag: View {

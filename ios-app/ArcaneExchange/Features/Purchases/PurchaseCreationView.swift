@@ -5,6 +5,10 @@ import SwiftUI
 /// The full-screen creation of a sealed product purchase, in steps: the set, the type among five
 /// tiles, the Product reference of that type (or the typed-in entry), then the price and the day.
 /// It ends on "Créer et scanner" or "Créer sans ouvrir".
+///
+/// No `#Preview` here on purpose: the screen loads the sets and the Product references from the
+/// API on `.task`, which hangs the Xcode preview agent. The pieces it composes
+/// (`PurchaseTypeTiles`, `PurchaseChosenProduct`) carry the previews instead.
 struct PurchaseCreationView: View {
     @State private var model: PurchaseFormViewModel
     private let onSaved: () -> Void
@@ -67,7 +71,11 @@ struct PurchaseCreationView: View {
         case .type:
             if model.referencesLoaded {
                 Section("Produit · type") {
-                    typeTiles
+                    PurchaseTypeTiles(
+                        setCode: model.setCode ?? "",
+                        referenceCount: { model.referenceCount(of: $0) },
+                        onChoose: { model.chooseType($0) }
+                    )
                 }
             } else {
                 Section("Produit · type") {
@@ -90,35 +98,15 @@ struct PurchaseCreationView: View {
             }
         case .purchase:
             Section("Produit") {
-                chosenProduct
+                PurchaseChosenProduct(
+                    reference: model.selectedReference,
+                    type: model.selectedType,
+                    setCode: model.setCode ?? "",
+                    name: $model.name,
+                    onChange: { model.changeProduct() }
+                )
             }
         }
-    }
-
-    private var typeTiles: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            ForEach(SealedProductType.allCases, id: \.self) { type in
-                Button {
-                    model.chooseType(type)
-                } label: {
-                    VStack(spacing: 6) {
-                        SealedProductPictogramView(type: type, setCode: model.setCode ?? "", size: 56)
-                        Text(PurchaseCopy.label(for: type))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text(PurchaseCopy.references(model.referenceCount(of: type)))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.vertical, 4)
     }
 
     private func changeTypeHeader(title: String) -> some View {
@@ -127,25 +115,6 @@ struct PurchaseCreationView: View {
             Spacer()
             Button("Changer de type") { model.changeType() }
                 .textCase(nil)
-        }
-    }
-
-    @ViewBuilder private var chosenProduct: some View {
-        if let reference = model.selectedReference {
-            HStack(spacing: 12) {
-                image(of: reference)
-                Text(reference.name)
-                Spacer(minLength: 8)
-                Button("Modifier") { model.changeProduct() }
-            }
-        } else if let type = model.selectedType {
-            HStack(spacing: 12) {
-                SealedProductPictogramView(type: type, setCode: model.setCode ?? "")
-                Text(PurchaseCopy.label(for: type))
-                Spacer(minLength: 8)
-                Button("Modifier") { model.changeProduct() }
-            }
-            TextField("Nom (facultatif)", text: $model.name)
         }
     }
 
