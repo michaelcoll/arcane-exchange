@@ -41,26 +41,15 @@ struct PurchasesView: View {
             }
             .task { await model.reload() }
             .sheet(item: $form) { target in
-                PurchaseFormView(api: api, editing: editedPurchase(in: target)) {
-                    Task { await model.reload() }
-                }
+                PurchaseFormView(
+                    api: api,
+                    editing: editedPurchase(in: target),
+                    onSaved: { Task { await model.reload() } },
+                    onDeleted: { Task { await model.reload() } }
+                )
             }
-            .confirmationDialog(
-                "Supprimer cet achat ?",
-                isPresented: Binding(get: { purchaseToDelete != nil }, set: {
-                    if !$0 {
-                        purchaseToDelete = nil
-                    }
-                }),
-                titleVisibility: .visible,
-                presenting: purchaseToDelete
-            ) { purchase in
-                Button("Supprimer « \(PurchaseCopy.title(of: purchase)) »", role: .destructive) {
-                    Task { await model.delete(purchase) }
-                }
-                Button("Annuler", role: .cancel) {}
-            } message: { _ in
-                Text("Les cartes de ta collection ne sont pas retirées.")
+            .purchaseDeletionDialog(presenting: $purchaseToDelete) { purchase in
+                Task { await model.delete(purchase) }
             }
             .alert(
                 "Suppression impossible",
@@ -109,9 +98,9 @@ struct PurchasesView: View {
         case .content:
             List(model.paginator.items, id: \.id) { purchase in
                 NavigationLink {
-                    PurchaseDetailView(purchase: purchase, api: api) {
+                    PurchaseDetailView(purchase: purchase, api: api, onChanged: {
                         Task { await model.reload() }
-                    }
+                    })
                 } label: {
                     row(purchase)
                 }
