@@ -75,6 +75,26 @@ package enum PurchaseCopy {
         return "\(sign(of: cents))\(Price.euros(cents: abs(cents))) (\(sign(of: rounded))\(abs(rounded)) %)"
     }
 
+    /// An amount of euros, signed: "+5 €", "−1 €".
+    package static func signedEuros(cents: Int) -> String {
+        "\(sign(of: cents))\(Price.euros(cents: abs(cents)))"
+    }
+
+    /// "acheté 15,50 € · 13 nov. 2026": what the header of a purchase says under its name.
+    package static func paid(_ purchase: Purchase) -> String {
+        "acheté \(Price.euros(cents: Int(purchase.amount_cents))) · \(PurchaseDate.display(purchase.purchased_on))"
+    }
+
+    /// "1 carte", "12 cartes".
+    package static func cards(_ count: Int) -> String {
+        count > 1 ? "\(count) cartes" : "\(count) carte"
+    }
+
+    /// "1 exemplaire", "3 exemplaires".
+    package static func copies(_ count: Int) -> String {
+        count > 1 ? "\(count) exemplaires" : "\(count) exemplaire"
+    }
+
     /// "2 cartes sans prix de tendance, exclues de la valeur"; nil when none is left out.
     package static func withoutTrend(_ count: Int) -> String? {
         switch count {
