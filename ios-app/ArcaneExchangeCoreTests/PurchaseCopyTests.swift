@@ -63,6 +63,11 @@ struct PurchaseCopyTests {
         #expect(PurchaseCopy.withoutTrend(3) == "3 cartes sans prix de tendance, exclues de la valeur")
     }
 
+    @Test func countsTheCopiesOfACard() {
+        #expect(PurchaseCopy.copies(1) == "1 exemplaire")
+        #expect(PurchaseCopy.copies(3) == "3 exemplaires")
+    }
+
     @Test func aSingleCardPurchaseIsCalledByItsCardAndDescribedByItsCopies() {
         let normal = singleCardPurchase("1", card: "Gobelin", foil: false, quantity: 4)
         let foil = singleCardPurchase("2", card: "Gobelin", foil: true, quantity: 1)

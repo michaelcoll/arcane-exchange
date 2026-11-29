@@ -16,66 +16,25 @@ struct PurchaseDetailView: View {
     }
 
     var body: some View {
-        List {
-            if let type = model.purchase.product_type, let set = model.purchase.set {
-                Section {
-                    SealedProductImageView(
-                        imagePath: model.purchase.image_url,
-                        type: type,
-                        setCode: set.code,
-                        size: 96
-                    )
-                    .frame(maxWidth: .infinity)
-                }
-                .listRowBackground(Color.clear)
-            }
-            Section {
-                LabeledContent("Prix", value: Price.euros(cents: Int(model.purchase.amount_cents)))
-                if let sealedValue = model.sealedValueLabel {
-                    LabeledContent("Valeur du scellé", value: sealedValue)
-                }
-                if let value = model.valueLabel {
-                    LabeledContent("Valeur du contenu", value: value)
-                }
-                if let profitability = model.profitabilityLabel {
-                    LabeledContent("Rentabilité", value: profitability)
-                }
-            } header: {
-                Text(PurchaseCopy.subtitle(of: model.purchase))
-            } footer: {
-                VStack(alignment: .leading) {
-                    if let basis = model.profitabilityBasisLabel {
-                        Text(basis)
-                    }
-                    if let withoutTrend = model.withoutTrendLabel {
-                        Text(withoutTrend)
+        ScrollView {
+            VStack(spacing: 20) {
+                header
+                if model.hasLoaded {
+                    if model.isOpened {
+                        openedContent
+                    } else if model.purchase.kind == .sealed_product {
+                        closedContent
                     }
                 }
-            }
-            if let action = model.linkActionLabel {
-                Section {
+                if let action = model.linkActionLabel {
                     Button(action) {
                         model.startLinking()
                         isPickingReference = true
                     }
                 }
             }
-            if let action = model.scanActionLabel {
-                Section {
-                    Button(action) { router.scan(sealedProductID: model.purchase.id) }
-                }
-            }
-            if let detail = model.detail {
-                Section("Contenu") {
-                    if detail.content.isEmpty {
-                        Text("Aucune carte rattachée pour l'instant.")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(detail.content, id: \.self) { line in
-                        row(line)
-                    }
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
         .overlay {
             if let message = model.loadError {
@@ -156,27 +115,115 @@ struct PurchaseDetailView: View {
             ?? model.purchase.set?.name ?? "Choisir"
     }
 
-    private func row(_ line: PurchaseContentLine) -> some View {
-        HStack(spacing: 12) {
-            CardImageView(url: CardArtwork.url(imagePath: line.image_url), foil: line.foil)
-                .frame(width: 40, height: 56)
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(line.name)
-                    .lineLimit(1)
-                Text("\(line.set_code) · \(line.collector_number) · \(line.language_code)\(line.foil ? " · Foil" : "")")
+    /// The image of the product, its name, and what was paid.
+    private var header: some View {
+        VStack(spacing: 6) {
+            if let type = model.purchase.product_type, let set = model.purchase.set {
+                SealedProductImageView(
+                    imagePath: model.purchase.image_url,
+                    type: type,
+                    setCode: set.code,
+                    size: 150
+                )
+            }
+            Text(PurchaseCopy.title(of: model.purchase))
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+            Text(model.paidLabel)
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 8)
+    }
+
+    /// "Encore scellé", its Sealed value and profitability when it has them, and the scan button.
+    private var closedContent: some View {
+        VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Encore scellé", systemImage: "lock.fill")
+                    .font(.subheadline.weight(.semibold))
+                Text("Ouvre le produit et scanne ses cartes : la rentabilité se calcule au fil du scan.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if let sealedValue = model.sealedValueLabel {
+                    LabeledContent("Valeur du scellé", value: sealedValue)
+                }
+                if let profitability = model.profitabilityLabel {
+                    LabeledContent("Rentabilité", value: profitability)
+                    if let basis = model.profitabilityBasisLabel {
+                        Text(basis)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .tintSecondary(in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            scanButton
+        }
+    }
+
+    /// The ring, the scan button, then the cards in two sections.
+    private var openedContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let ratio = model.recoveredRatio, let percent = model.recoveredPercentLabel,
+               let gain = model.recoveredGainLabel
+            {
+                PurchaseRecoveredRing(ratio: ratio, percentLabel: percent, gainLabel: gain)
+                    .frame(maxWidth: .infinity)
+            }
+            if let withoutTrend = model.withoutTrendLabel {
+                Text(withoutTrend)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("×\(line.quantity)")
-                    .font(.body.monospacedDigit())
-                Text(Price.eurosOrDash(cents: line.trend_cents.map(Int.init)))
-                    .font(.caption.monospacedDigit())
+            scanButton
+                .frame(maxWidth: .infinity)
+            sectionHeader(
+                Label("À protéger · \(model.protectedQuantity)", systemImage: "shield"),
+                trailing: model.protectedValueLabel
+            )
+            if model.protectedLines.isEmpty {
+                Text("Aucune carte à 1 € ou plus dans ce produit.")
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
+            } else {
+                PurchaseContentGrid(lines: model.protectedLines)
+            }
+            sectionHeader(
+                Label("Le reste · \(model.restQuantity)", systemImage: "square.stack"),
+                trailing: "moins de 1 €"
+            )
+            .padding(.top, 8)
+            PurchaseContentGrid(lines: model.visibleRestLines)
+            if let more = model.showMoreLabel {
+                Button(more) { model.showMoreRestLines() }
+                    .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    @ViewBuilder private var scanButton: some View {
+        if let action = model.scanActionLabel {
+            Button {
+                router.scan(sealedProductID: model.purchase.id)
+            } label: {
+                Label(action, systemImage: "viewfinder")
+            }
+        }
+    }
+
+    private func sectionHeader(_ title: some View, trailing: String) -> some View {
+        HStack {
+            title
+            Spacer()
+            Text(trailing).monospacedDigit()
+        }
+        .font(.footnote.weight(.semibold))
+        .textCase(.uppercase)
+        .foregroundStyle(.secondary)
     }
 }
 

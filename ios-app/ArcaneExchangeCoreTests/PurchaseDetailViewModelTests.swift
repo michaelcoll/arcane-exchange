@@ -360,4 +360,128 @@ struct PurchaseDetailViewModelTests {
 
         #expect(model.scanActionLabel == nil)
     }
+
+    // MARK: Sections of the content
+
+    private func loadedModel(
+        _ lines: [Components.Schemas.PurchaseContentLineResponse],
+        value: Int64 = 0,
+        cents: Int32 = 499
+    ) async -> PurchaseDetailViewModel {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in detail(lines, value: value) }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1", cents: cents), api: api)
+        await model.load()
+        return model
+    }
+
+    @Test func aCardAtOneEuroOrMoreIsToProtectAndOneUnderItIsInTheRest() async {
+        let model = await loadedModel([
+            line("Exactly", trend: 100), line("Under", trend: 99), line("Over", trend: 250)
+        ])
+
+        #expect(model.protectedLines.map(\.name) == ["Over", "Exactly"])
+        #expect(model.restLines.map(\.name) == ["Under"])
+    }
+
+    @Test func aCardWithoutTrendIsInTheRestAfterThePricedOnes() async {
+        let model = await loadedModel([line("Unknown"), line("Cheap", trend: 20)])
+
+        #expect(model.protectedLines.isEmpty)
+        #expect(model.restLines.map(\.name) == ["Cheap", "Unknown"])
+    }
+
+    @Test func eachSectionIsSortedByTrendTimesQuantityDescending() async {
+        let model = await loadedModel([
+            line("Single", trend: 300),
+            line("Pair", quantity: 2, trend: 200),
+            line("Small", trend: 10),
+            line("Many", quantity: 5, trend: 20)
+        ])
+
+        #expect(model.protectedLines.map(\.name) == ["Pair", "Single"])
+        #expect(model.restLines.map(\.name) == ["Many", "Small"])
+    }
+
+    @Test func eachSectionCountsItsCardsAndTheirValue() async {
+        let model = await loadedModel([
+            line("A", quantity: 2, trend: 300),
+            line("B", trend: 150),
+            line("C", quantity: 3, trend: 20),
+            line("D")
+        ])
+
+        #expect(model.protectedQuantity == 3)
+        #expect(model.protectedValueLabel == "7,5\u{00A0}€")
+        #expect(model.restQuantity == 4)
+        #expect(model.restValueLabel == "0,6\u{00A0}€")
+    }
+
+    @Test func theRestShowsTwentyLinesAndTheMoreButtonCountsTheCardsLeft() async {
+        let others = (2 ... 25).map { (index: Int32) in line("C\(index)", trend: 10 + index) }
+        let lines = [line("C1", quantity: 3, trend: 1)] + others
+        let model = await loadedModel(lines)
+
+        #expect(model.visibleRestLines.count == 20)
+        #expect(model.remainingRestQuantity == 7)
+        #expect(model.showMoreLabel == "Afficher plus · 7 cartes restantes")
+
+        model.showMoreRestLines()
+
+        #expect(model.visibleRestLines.count == 25)
+        #expect(model.remainingRestQuantity == 0)
+        #expect(model.showMoreLabel == nil)
+    }
+
+    @Test func theMoreButtonSaysCarteInTheSingular() async {
+        let lines = (1 ... 21).map { line("C\($0)", trend: Int32(10 + $0)) }
+        let model = await loadedModel(lines)
+
+        #expect(model.showMoreLabel == "Afficher plus · 1 carte restante")
+    }
+
+    @Test func theRecoveredShareIsTheContentValueOverThePricePaid() async {
+        let model = await loadedModel([line("Sol Ring", trend: 300)], value: 300, cents: 400)
+
+        #expect(model.recoveredRatio == 0.75)
+        #expect(model.recoveredPercentLabel == "75 %")
+        #expect(model.recoveredGainLabel == "−1\u{00A0}€")
+    }
+
+    @Test func aGainReadsWithAPlusSign() async {
+        let model = await loadedModel([line("Sol Ring", trend: 900)], value: 900, cents: 400)
+
+        #expect(model.recoveredRatio == 2.25)
+        #expect(model.recoveredGainLabel == "+5\u{00A0}€")
+    }
+
+    @Test func aClosedProductHasNoRecoveredShare() async {
+        let model = await loadedModel([], value: 0)
+
+        #expect(!model.isOpened)
+        #expect(model.recoveredRatio == nil)
+        #expect(model.recoveredGainLabel == nil)
+    }
+
+    @Test func theHeaderSaysWhatWasPaidAndWhen() {
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1", cents: 1550), api: FakeAPI())
+
+        #expect(model.paidLabel == "acheté 15,5\u{00A0}€ · 13 nov. 2026")
+    }
+
+    @Test func thePriceHeatStartsAtOneEuroAndTopsOutAtFifty() {
+        #expect(PriceHeat.heat(cents: 99) == 0)
+        #expect(PriceHeat.heat(cents: 100) == 0)
+        #expect(PriceHeat.heat(cents: 5_000) == 1)
+        #expect(PriceHeat.heat(cents: 80_000) == 1)
+        #expect(PriceHeat.heat(cents: 700) > 0.4 && PriceHeat.heat(cents: 700) < 0.6)
+    }
+
+    @Test func thePriceWeightGrowsWithItsHeatAndIsMediumWhenDull() {
+        #expect(PriceHeat.weight(cents: nil) == .medium)
+        #expect(PriceHeat.weight(cents: 99) == .medium)
+        #expect(PriceHeat.weight(cents: 100) == .semibold)
+        #expect(PriceHeat.weight(cents: 700) == .bold)
+        #expect(PriceHeat.weight(cents: 5_000) == .heavy)
+    }
 }
