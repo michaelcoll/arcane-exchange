@@ -290,15 +290,110 @@ struct PurchaseFormViewModelTests {
         #expect(model.writeError == "Ce produit n'est plus disponible.")
     }
 
-    @Test func editingDoesNotLoadReferences() async {
+    @Test func aPurchaseEnteredByHandIsEditedTypedInEvenWhenItsSetHasReferences() async {
         let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
         let model = PurchaseFormViewModel(api: api, editing: purchase("1"))
 
         await model.loadReferences()
 
-        #expect(api.calls.isEmpty)
         #expect(model.isManualEntry)
         #expect(model.canSubmit)
+    }
+
+    @Test func aPurchaseEnteredByHandCanBeLinkedToAReference() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
+        api.onUpdatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(purchase("1"))))
+        }
+        let model = PurchaseFormViewModel(api: api, editing: purchase("1"))
+        await model.loadReferences()
+        model.chooseFromList()
+        #expect(!model.canSubmit)
+        model.selectedReference = model.references.first
+        model.priceText = "6,50"
+
+        let saved = await model.submit()
+
+        #expect(saved)
+        #expect(sent == .init(amount_cents: 650, product_reference_id: "b1", purchased_on: "2026-11-13"))
+    }
+
+    @Test func aLinkedPurchaseStartsOnItsReferenceAndChangesItWithinTheSet() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in
+            references(("b1", "Play Booster", .BOOSTER), ("b2", "Collector Booster", .BOOSTER))
+        }
+        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
+        api.onUpdatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(purchase("1"))))
+        }
+        var linked = purchase("1", cents: 499)
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+        await model.loadReferences()
+        #expect(model.selectedReference?.id == "b1")
+        #expect(!model.isManualEntry)
+        #expect(!model.canEnterManually)
+
+        model.selectedReference = model.references.last
+        _ = await model.submit()
+
+        #expect(sent == .init(amount_cents: 499, product_reference_id: "b2", purchased_on: "2026-11-13"))
+    }
+
+    @Test func aLinkedPurchaseCanChangeSetButNeedsAReferenceThere() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        var linked = purchase("1")
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+        await model.loadReferences()
+        #expect(model.canSubmit)
+
+        model.setCode = "ECL"
+        await model.loadReferences()
+
+        #expect(model.selectedReference == nil)
+        #expect(!model.canSubmit)
+    }
+
+    @Test func deletesTheEditedPurchase() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var deletedID: String?
+        api.onDeletePurchase = { input in
+            deletedID = input.path.id
+            return .noContent(.init())
+        }
+        let model = PurchaseFormViewModel(api: api, editing: purchase("1"))
+
+        let deleted = await model.delete()
+
+        #expect(deleted)
+        #expect(deletedID == "1")
+        #expect(api.calls == ["delete_purchase"])
+    }
+
+    @Test func aRefusedDeletionShowsTheTranslatedMessage() async {
+        let api = FakeAPI()
+        api.onDeletePurchase = { _ in throw APIError(code: "purchase_not_found", status: 404) }
+        let model = PurchaseFormViewModel(api: api, editing: purchase("1"))
+
+        let deleted = await model.delete()
+
+        #expect(!deleted)
+        #expect(model.writeError == "Cet achat n'existe plus.")
+    }
+
+    @Test func aNewPurchaseHasNothingToDelete() async {
+        let api = FakeAPI()
+
+        #expect(!(await PurchaseFormViewModel(api: api).delete()))
+        #expect(api.calls.isEmpty)
     }
 
     @Test func editingStartsFromThePurchase() {
@@ -371,7 +466,6 @@ struct PurchaseFormViewModelTests {
         let model = PurchaseFormViewModel(api: api, editing: linked)
 
         #expect(model.isLinked)
-        #expect(!model.editsProduct)
         #expect(model.canSubmit)
         model.priceText = "6,50"
         let saved = await model.submit()

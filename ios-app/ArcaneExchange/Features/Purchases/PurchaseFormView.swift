@@ -4,16 +4,24 @@ import SwiftUI
 
 /// The form that records a sealed product, or edits a purchase: type, set among the known sets,
 /// optional name, price in euros and day of the purchase (today for a new one). A single card
-/// purchase, or one linked to a Product reference, only has its amount and its day.
+/// purchase only has its amount and its day. An edit also deletes the purchase.
 struct PurchaseFormView: View {
     @State private var model: PurchaseFormViewModel
+    @State private var confirmsDeletion = false
     private let onSaved: () -> Void
+    private let onDeleted: () -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    init(api: any APIProtocol, editing purchase: Purchase?, onSaved: @escaping () -> Void) {
+    init(
+        api: any APIProtocol,
+        editing purchase: Purchase?,
+        onSaved: @escaping () -> Void,
+        onDeleted: @escaping () -> Void = {}
+    ) {
         _model = State(initialValue: PurchaseFormViewModel(api: api, editing: purchase))
         self.onSaved = onSaved
+        self.onDeleted = onDeleted
     }
 
     var body: some View {
@@ -35,7 +43,7 @@ struct PurchaseFormView: View {
                             TextField("Nom (facultatif)", text: $model.name)
                         }
                     }
-                    if !model.isEditing, model.setCode != nil {
+                    if model.setCode != nil {
                         productSections
                     }
                 }
@@ -55,7 +63,14 @@ struct PurchaseFormView: View {
                         Text(error).foregroundStyle(Palette.down)
                     }
                 }
+                if model.isEditing {
+                    Section {
+                        Button("Supprimer l'achat", role: .destructive) { confirmsDeletion = true }
+                            .disabled(model.isSaving)
+                    }
+                }
             }
+            .purchaseDeletionDialog(isPresented: $confirmsDeletion) { delete() }
             .navigationTitle(model.isEditing ? "Modifier l'achat" : "Nouvel achat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -93,8 +108,19 @@ struct PurchaseFormView: View {
                 selectedID: model.selectedReference?.id,
                 onSelect: { model.selectedReference = $0 }
             )
-            Section {
-                Button("Mon produit n'est pas dans la liste") { model.enterManually() }
+            if model.canEnterManually {
+                Section {
+                    Button("Mon produit n'est pas dans la liste") { model.enterManually() }
+                }
+            }
+        }
+    }
+
+    private func delete() {
+        Task {
+            if await model.delete() {
+                onDeleted()
+                dismiss()
             }
         }
     }

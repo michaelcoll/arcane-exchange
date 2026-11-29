@@ -7,12 +7,16 @@ import SwiftUI
 struct PurchaseDetailView: View {
     @Environment(AppRouter.self) private var router
     @State private var model: PurchaseDetailViewModel
-    @State private var isPickingReference = false
-    private let onLinked: () -> Void
+    @State private var isEditing = false
+    @Environment(\.dismiss) private var dismiss
+    private let api: any APIProtocol
+    private let onChanged: () -> Void
 
-    init(purchase: Purchase, api: any APIProtocol, onLinked: @escaping () -> Void = {}) {
+    /// `onChanged` is called once the purchase was edited or deleted, so the list reloads.
+    init(purchase: Purchase, api: any APIProtocol, onChanged: @escaping () -> Void = {}) {
+        self.api = api
         _model = State(initialValue: PurchaseDetailViewModel(purchase: purchase, api: api))
-        self.onLinked = onLinked
+        self.onChanged = onChanged
     }
 
     var body: some View {
@@ -24,12 +28,6 @@ struct PurchaseDetailView: View {
                         openedContent
                     } else if model.purchase.kind == .sealed_product {
                         closedContent
-                    }
-                }
-                if let action = model.linkActionLabel {
-                    Button(action) {
-                        model.startLinking()
-                        isPickingReference = true
                     }
                 }
             }
@@ -54,65 +52,26 @@ struct PurchaseDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
         .reloadAfterScan { await model.load() }
-        .sheet(isPresented: $isPickingReference) { referencePicker }
-        .refreshableToCompletion { await model.load() }
-    }
-
-    private var referencePicker: some View {
-        NavigationStack {
-            List {
-                Section {
-                    NavigationLink {
-                        SealedProductSetPicker(choice: model.choice)
-                    } label: {
-                        LabeledContent("Set", value: pickedSetName)
-                    }
-                }
-                if let error = model.pickerError {
-                    Section {
-                        Text(error).foregroundStyle(Palette.down)
-                    }
-                }
-                if !model.choice.referencesLoaded {
-                    Section {
-                        ProgressView().frame(maxWidth: .infinity)
-                    }
-                } else {
-                    ProductReferenceSections(
-                        groups: model.choice.referenceGroups,
-                        setCode: model.choice.setCode ?? "",
-                        selectedID: model.choice.selectedReference?.id,
-                        onSelect: { model.choice.selectedReference = $0 }
-                    )
-                }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Modifier l'achat", systemImage: "slider.horizontal.3") { isEditing = true }
             }
-            .navigationTitle(model.linkActionLabel ?? "")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Annuler") { isPickingReference = false }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Enregistrer") {
-                        Task {
-                            if await model.linkSelectedReference() {
-                                isPickingReference = false
-                                onLinked()
-                            }
-                        }
-                    }
-                    .disabled(model.choice.selectedReference == nil || model.isLinking)
-                }
-            }
-            .task { await model.choice.loadSets() }
-            .task(id: model.choice.setCode) { await model.choice.loadReferences() }
         }
-        .presentationDetents([.large])
-    }
-
-    private var pickedSetName: String {
-        model.choice.sets.first { $0.code == model.choice.setCode }?.name
-            ?? model.purchase.set?.name ?? "Choisir"
+        .sheet(isPresented: $isEditing) {
+            PurchaseFormView(
+                api: api,
+                editing: model.purchase,
+                onSaved: {
+                    Task { await model.load() }
+                    onChanged()
+                },
+                onDeleted: {
+                    onChanged()
+                    dismiss()
+                }
+            )
+        }
+        .refreshableToCompletion { await model.load() }
     }
 
     /// The image of the product, its name, and what was paid.
@@ -164,15 +123,19 @@ struct PurchaseDetailView: View {
         }
     }
 
+    @ViewBuilder private var recoveredRing: some View {
+        let percent = model.recoveredPercentLabel
+        let gain = model.recoveredGainLabel
+        if let ratio = model.recoveredRatio, let percent, let gain {
+            PurchaseRecoveredRing(ratio: ratio, percentLabel: percent, gainLabel: gain)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
     /// The ring, the scan button, then the cards in two sections.
     private var openedContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let ratio = model.recoveredRatio, let percent = model.recoveredPercentLabel,
-               let gain = model.recoveredGainLabel
-            {
-                PurchaseRecoveredRing(ratio: ratio, percentLabel: percent, gainLabel: gain)
-                    .frame(maxWidth: .infinity)
-            }
+            recoveredRing
             if let withoutTrend = model.withoutTrendLabel {
                 Text(withoutTrend)
                     .font(.caption)

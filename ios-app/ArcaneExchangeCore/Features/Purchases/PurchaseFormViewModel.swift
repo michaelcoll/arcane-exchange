@@ -9,7 +9,7 @@ package final class PurchaseFormViewModel {
     private let api: any APIProtocol
     /// The purchase being edited, nil for a creation.
     private let editing: Purchase?
-    /// The set and the Product reference the player picks (creation only).
+    /// The set and the Product reference the player picks.
     package let choice: ProductReferenceChoice
 
     package var productType: SealedProductType
@@ -24,12 +24,14 @@ package final class PurchaseFormViewModel {
     package private(set) var writeError: String?
     package private(set) var isSaving = false
 
-    /// The player took "Mon produit n'est pas dans la liste": type, set and name are typed in.
+    /// The player took "Mon produit n'est pas dans la liste": type, set and name are typed in. A
+    /// purchase entered by hand starts so when edited.
     private var entersManually = false
 
     package init(api: any APIProtocol, editing purchase: Purchase? = nil) {
         self.api = api
         editing = purchase
+        entersManually = purchase.map { $0.kind == .sealed_product && $0.product_reference_id == nil } ?? false
         choice = ProductReferenceChoice(api: api, setCode: purchase?.set?.code)
         productType = purchase?.product_type ?? .BOOSTER
         name = purchase?.name ?? ""
@@ -66,7 +68,8 @@ package final class PurchaseFormViewModel {
         choice.referencesLoaded
     }
 
-    /// The reference the new purchase is linked to: it gives the purchase its type, set and name.
+    /// The reference the purchase is linked to: it gives the purchase its type, set and name. On a
+    /// linked purchase, the current one until another is picked.
     package var selectedReference: ProductReference? {
         get { choice.selectedReference }
         set { choice.selectedReference = newValue }
@@ -82,20 +85,32 @@ package final class PurchaseFormViewModel {
     }
 
     /// A purchase linked to a Product reference gets its type, set and name from it: they are
-    /// changed by changing the reference, from the detail of the purchase.
+    /// changed by changing the reference.
     package var isLinked: Bool {
         editing?.product_reference_id != nil
     }
 
-    /// Type, set and name can be chosen or typed in: not for a single card or a linked purchase,
-    /// which are edited by their price and day only.
+    /// The product can be chosen: not for a single card, which is edited by its price and day only.
     package var editsProduct: Bool {
-        !isSingleCard && !isLinked
+        !isSingleCard
     }
 
-    /// Type, set and name are typed in: an edit, the way out of the list, or a set without reference.
+    /// Type, set and name are typed in: the way out of the list, a set without reference, or a
+    /// purchase entered by hand. Never on a linked purchase, whose type, set and name come from
+    /// its reference.
     package var isManualEntry: Bool {
-        isEditing || entersManually || (referencesLoaded && references.isEmpty)
+        !isLinked && (entersManually || (referencesLoaded && references.isEmpty))
+    }
+
+    /// Whether the player can type the product in instead of picking a reference.
+    package var canEnterManually: Bool {
+        !isLinked
+    }
+
+    /// The reference picked to link the purchase to; nil when it keeps the one it has.
+    private var newReference: ProductReference? {
+        guard let selectedReference, selectedReference.id != editing?.product_reference_id else { return nil }
+        return selectedReference
     }
 
     /// The references of the set by type, in the order of the types, each in the order of the API.
@@ -104,21 +119,30 @@ package final class PurchaseFormViewModel {
     }
 
     /// The price is a positive amount, and a set is chosen unless the purchase has no product to
-    /// edit. A new purchase also needs a reference, or the typed-in entry.
+    /// edit. The product is a reference, or the typed-in entry; a linked purchase keeps its
+    /// reference as long as its set is not changed.
     package var canSubmit: Bool {
         guard EuroInput.cents(from: priceText) != nil else { return false }
         if !editsProduct {
             return true
         }
-        return setCode != nil && (isEditing || selectedReference != nil || (referencesLoaded && isManualEntry))
+        guard setCode != nil else { return false }
+        if isLinked {
+            return selectedReference != nil || setCode == editing?.set?.code
+        }
+        return selectedReference != nil || isManualEntry
     }
 
     /// Loads the references of the chosen set and forgets the choice made for the previous one.
-    /// An edit keeps its typed-in fields; a failed load falls back to them too.
+    /// An edit keeps its way of entering the product; a linked purchase starts on its reference.
     package func loadReferences() async {
-        entersManually = false
-        guard !isEditing else { return }
+        if !isEditing {
+            entersManually = false
+        }
         await choice.loadReferences()
+        if let id = editing?.product_reference_id, setCode == editing?.set?.code, selectedReference == nil {
+            selectedReference = references.first { $0.id == id }
+        }
     }
 
     /// "Mon produit n'est pas dans la liste".
@@ -144,22 +168,21 @@ package final class PurchaseFormViewModel {
         let amount = Int32(cents)
         let day = PurchaseDate.string(from: date)
         do {
-            if let editing, !editsProduct {
-                _ = try await api.update_purchase(
-                    path: .init(id: editing.id),
-                    body: .json(.init(amount_cents: amount, purchased_on: day))
-                ).ok
-            } else if let editing, let setCode {
-                _ = try await api.update_purchase(
-                    path: .init(id: editing.id),
-                    body: .json(.init(
+            if let editing {
+                let body: Components.Schemas.UpdatePurchaseRequest = if let newReference {
+                    .init(amount_cents: amount, product_reference_id: newReference.id, purchased_on: day)
+                } else if isManualEntry, let setCode {
+                    .init(
                         amount_cents: amount,
                         name: name,
                         product_type: productType,
                         purchased_on: day,
                         set_code: setCode
-                    ))
-                ).ok
+                    )
+                } else {
+                    .init(amount_cents: amount, purchased_on: day)
+                }
+                _ = try await api.update_purchase(path: .init(id: editing.id), body: .json(body)).ok
             } else if let selectedReference {
                 _ = try await api.create_purchase(body: .json(.init(
                     amount_cents: amount,
@@ -175,6 +198,22 @@ package final class PurchaseFormViewModel {
                     set_code: setCode
                 ))).created
             }
+            return true
+        } catch {
+            writeError = APIError.read(error).message
+            return false
+        }
+    }
+
+    /// Deletes the edited purchase, never a card of the collection. Returns whether it was deleted,
+    /// so the form can close.
+    package func delete() async -> Bool {
+        guard let editing else { return false }
+        isSaving = true
+        writeError = nil
+        defer { isSaving = false }
+        do {
+            _ = try await api.delete_purchase(path: .init(id: editing.id)).noContent
             return true
         } catch {
             writeError = APIError.read(error).message
