@@ -40,10 +40,16 @@ jobs:
 
   test:
     name: Build & Test
-    runs-on: macos-26
+    runs-on: xcode-27
 
     steps:
       - uses: actions/checkout@v7
+
+      # The version used locally: the type checker gives up on some expressions with one Swift
+      # compiler and not with another, so a build that passes locally can fail here. Selected
+      # first, so the simulator below boots from this Xcode.
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Pre-boot the simulator
         run: nohup xcrun simctl boot "iPhone 17" >/dev/null 2>&1 &
@@ -55,7 +61,7 @@ jobs:
           env: false
 
       - name: Install the Metal toolchain
-        # Xcode 26 ships the `metal` compiler as a downloadable component, and
+        # Since Xcode 26, Xcode ships the `metal` compiler as a downloadable component, and
         # `ArcaneExchange/Features/CardDetail/Foil.metal` will not build without it. Skipped
         # when the runner image already carries it.
         run: |
