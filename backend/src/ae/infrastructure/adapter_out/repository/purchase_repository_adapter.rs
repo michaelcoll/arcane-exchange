@@ -7,7 +7,8 @@ use crate::domain::error::FunctionalError;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::purchase::{
     NewSealedProduct, Purchase, PurchaseAmount, PurchaseChanges, PurchaseContentLine, PurchaseId,
-    PurchaseKind, PurchaseKindFilter, PurchasedCard, SealedProductType,
+    PurchaseKind, PurchaseKindFilter, PurchaseListItem, PurchaseSummary, PurchasedCard,
+    SealedProductType,
 };
 use crate::domain::set_name::{SetCode, SetName};
 use crate::domain::user::UserId;
@@ -21,6 +22,7 @@ use crate::infrastructure::adapter_out::repository::sealed_product_content::{
 use async_trait::async_trait;
 use chrono::NaiveDate;
 use sqlx::{Pool, Postgres};
+use std::collections::HashMap;
 use uuid::Uuid;
 
 /// Postgres error code for `foreign_key_violation`.
@@ -168,6 +170,26 @@ macro_rules! select_purchases {
     };
 }
 
+/// Reads a query selecting the `sealed_value_cents` of the Purchase `p`: the last Cardmarket
+/// trend price of its Product reference, `NULL` without one. `$select` ends with a comma and
+/// `$rest` starts at `FROM`, which must alias the Purchase `p`; the macro takes the arguments
+/// after them. A macro because SQLx checks a query written as literals at compile time.
+macro_rules! query_with_sealed_value {
+    ($select:literal, $rest:literal, $($arg:expr),+) => {
+        sqlx::query!(
+            $select + r#"
+                (SELECT cp.trend
+                 FROM product_reference pr
+                          JOIN cardmarket_price cp ON cp.id_produit = pr.cardmarket_product_id
+                 WHERE pr.id = p.product_reference_id AND cp.trend IS NOT NULL
+                 ORDER BY cp.date DESC
+                 LIMIT 1) AS "sealed_value_cents?"
+                "# + $rest,
+            $($arg),+
+        )
+    };
+}
+
 pub struct PurchaseRepositoryAdapter {
     pool: Pool<Postgres>,
 }
@@ -186,7 +208,7 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
         user_id: &UserId,
         kind: Option<PurchaseKindFilter>,
         pagination: Pagination,
-    ) -> Result<Paginated<Purchase>, AppError> {
+    ) -> Result<Paginated<PurchaseListItem>, AppError> {
         let kind = kind.map(PurchaseKindFilter::as_str);
 
         let rows = select_purchases!(
@@ -217,11 +239,62 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
         .fetch_one(&self.pool)
         .await?;
 
+        let purchases = rows
+            .into_iter()
+            .map(Purchase::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
+
+        // The summaries of the sealed products of the page: read with them, never stored. Same
+        // trend prices as `content` and `sealed_value`.
+        let sealed_ids: Vec<Uuid> = purchases
+            .iter()
+            .filter(|p| matches!(p.kind, PurchaseKind::SealedProduct { .. }))
+            .map(|p| p.id.0)
+            .collect();
+        let mut summaries = HashMap::new();
+        for row in query_with_sealed_value!(
+            r#"
+            SELECT p.id,
+                   COALESCE(SUM(pc.quantity), 0)::bigint AS "cards_count!",
+                   COALESCE(SUM(pc.quantity::bigint * lp.trend), 0)::bigint AS "content_value_cents!",
+            "#,
+            r#"
+            FROM purchase p
+                     LEFT JOIN purchase_content pc ON pc.purchase_id = p.id
+                     LEFT JOIN mv_last_cardmarket_prices lp
+                               ON (lp.set_code, lp.collector_number, lp.foil) =
+                                  (pc.set_code, pc.collector_number, pc.foil)
+            WHERE p.id = ANY($1)
+            GROUP BY p.id
+            "#,
+            &sealed_ids
+        )
+        .fetch_all(&self.pool)
+        .await?
+        {
+            summaries.insert(
+                row.id,
+                PurchaseSummary {
+                    cards_count: u32::try_from(row.cards_count)
+                        .map_err(|_| corrupt("cards count"))?,
+                    content_value_cents: u64::try_from(row.content_value_cents)
+                        .map_err(|_| corrupt("content value"))?,
+                    sealed_value_cents: row
+                        .sealed_value_cents
+                        .map(|trend| u32::try_from(trend).map_err(|_| corrupt("trend")))
+                        .transpose()?,
+                },
+            );
+        }
+
         Ok(Paginated {
-            items: rows
+            items: purchases
                 .into_iter()
-                .map(Purchase::try_from)
-                .collect::<Result<_, _>>()?,
+                .map(|purchase| PurchaseListItem {
+                    summary: summaries.remove(&purchase.id.0),
+                    purchase,
+                })
+                .collect(),
             total: total.max(0) as u64,
             pagination,
         })
@@ -310,23 +383,11 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
         self.find(user_id, id).await?;
 
         // The last price of the product, read here and never stored with the Purchase.
-        let trend = sqlx::query_scalar!(
-            r#"
-            SELECT cp.trend AS "trend?"
-            FROM purchase p
-                     JOIN product_reference pr ON pr.id = p.product_reference_id
-                     JOIN cardmarket_price cp ON cp.id_produit = pr.cardmarket_product_id
-            WHERE p.id = $1 AND cp.trend IS NOT NULL
-            ORDER BY cp.date DESC
-            LIMIT 1
-            "#,
-            id.0
-        )
-        .fetch_optional(&self.pool)
-        .await?
-        .flatten();
+        let row = query_with_sealed_value!("SELECT ", "FROM purchase p WHERE p.id = $1", id.0)
+            .fetch_one(&self.pool)
+            .await?;
 
-        trend
+        row.sealed_value_cents
             .map(|trend| u32::try_from(trend).map_err(|_| corrupt("trend")))
             .transpose()
     }
@@ -672,7 +733,7 @@ mod tests {
             .await
             .unwrap();
 
-        let ids: Vec<_> = listed.items.iter().map(|p| p.id).collect();
+        let ids: Vec<_> = listed.items.iter().map(|p| p.purchase.id).collect();
         assert_eq!(ids, vec![recent_later.id, recent.id, middle.id, old.id]);
         assert_eq!(listed.total, 4);
     }
@@ -692,7 +753,11 @@ mod tests {
             .await
             .unwrap();
 
-        let days: Vec<_> = second.items.iter().map(|p| p.purchased_on).collect();
+        let days: Vec<_> = second
+            .items
+            .iter()
+            .map(|p| p.purchase.purchased_on)
+            .collect();
         assert_eq!(days, vec![day(3), day(2)]);
         assert_eq!(second.total, 5);
         assert_eq!(second.pagination.page(), 1);
@@ -1251,6 +1316,103 @@ mod tests {
         );
     }
 
+    async fn list_summary(
+        repository: &PurchaseRepositoryAdapter,
+        id: PurchaseId,
+    ) -> Option<PurchaseSummary> {
+        repository
+            .list(&user("user-1"), None, page(0, 10))
+            .await
+            .unwrap()
+            .items
+            .into_iter()
+            .find(|item| item.purchase.id == id)
+            .unwrap()
+            .summary
+    }
+
+    #[sqlx::test]
+    async fn list_summarizes_a_closed_product_on_its_sealed_value(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let id = linked_sealed_product(&pool, &repository, Some(777)).await;
+        sqlx::query(
+            "INSERT INTO cardmarket_price (id_produit, date, trend) VALUES (777, '2026-11-12', 13500)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        assert_eq!(
+            list_summary(&repository, id).await,
+            Some(PurchaseSummary {
+                cards_count: 0,
+                content_value_cents: 0,
+                sealed_value_cents: Some(13_500),
+            })
+        );
+    }
+
+    #[sqlx::test]
+    async fn list_summarizes_a_closed_product_without_sealed_value_with_none(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let id = sealed_product(&repository, "user-1").await;
+
+        assert_eq!(
+            list_summary(&repository, id).await,
+            Some(PurchaseSummary {
+                cards_count: 0,
+                content_value_cents: 0,
+                sealed_value_cents: None,
+            })
+        );
+    }
+
+    #[sqlx::test]
+    async fn list_summarizes_an_opened_product_counting_quantities_and_priced_cards_only(
+        pool: PgPool,
+    ) {
+        let repository = setup(&pool).await;
+        insert_card(&pool, "FDN", "1", "FR", "Card", 10).await;
+        seed_card(&pool, "2", "No price").await;
+        sqlx::query(
+            "INSERT INTO cardmarket_price (id_produit, date, trend, trend_foil) VALUES (10, '2026-11-12', 120, 900)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        refresh_view(&pool).await;
+        let id = sealed_product(&repository, "user-1").await;
+        let user = user("user-1");
+        for (card_id, foil, quantity) in [
+            (card(), false, 2),
+            (card(), true, 1),
+            (CardId::new("FDN", "2", LanguageCode::FR), false, 4),
+        ] {
+            repository
+                .add_card_to_sealed_product(&user, id, &card_id, foil, quantity, None)
+                .await
+                .unwrap();
+        }
+
+        assert_eq!(
+            list_summary(&repository, id).await,
+            Some(PurchaseSummary {
+                cards_count: 7,
+                content_value_cents: 2 * 120 + 900,
+                sealed_value_cents: None,
+            })
+        );
+    }
+
+    #[sqlx::test]
+    async fn list_gives_a_single_card_purchase_no_summary(pool: PgPool) {
+        let repository = setup(&pool).await;
+        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        let purchase = buy_single_card(&pool, &repository, "user-1", false, 2, 150).await;
+
+        assert_eq!(list_summary(&repository, purchase.id).await, None);
+    }
+
     #[sqlx::test]
     async fn sealed_value_of_the_purchase_of_another_player_is_not_found(pool: PgPool) {
         let repository = setup(&pool).await;
@@ -1406,6 +1568,7 @@ mod tests {
             .unwrap()
             .items
             .remove(0)
+            .purchase
     }
 
     #[sqlx::test]
@@ -1534,7 +1697,7 @@ mod tests {
             .await
             .unwrap();
 
-        let ids: Vec<_> = listed.items.iter().map(|p| p.id).collect();
+        let ids: Vec<_> = listed.items.iter().map(|p| p.purchase.id).collect();
         assert_eq!(ids, vec![single.id, sealed.id]);
         assert_eq!(listed.total, 2);
     }
@@ -1579,7 +1742,11 @@ mod tests {
             .unwrap();
 
         assert_eq!(
-            sealed.items.iter().map(|p| p.id).collect::<Vec<_>>(),
+            sealed
+                .items
+                .iter()
+                .map(|p| p.purchase.id)
+                .collect::<Vec<_>>(),
             vec![recent_sealed.id]
         );
         assert_eq!(sealed.total, 2);
@@ -1587,12 +1754,16 @@ mod tests {
             sealed_second_page
                 .items
                 .iter()
-                .map(|p| p.id)
+                .map(|p| p.purchase.id)
                 .collect::<Vec<_>>(),
             vec![old_sealed.id]
         );
         assert_eq!(
-            singles.items.iter().map(|p| p.id).collect::<Vec<_>>(),
+            singles
+                .items
+                .iter()
+                .map(|p| p.purchase.id)
+                .collect::<Vec<_>>(),
             vec![single.id]
         );
         assert_eq!(singles.total, 1);

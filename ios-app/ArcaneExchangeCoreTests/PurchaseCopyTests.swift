@@ -74,6 +74,11 @@ struct PurchaseCopyTests {
         #expect(PurchaseCopy.references(4) == "4 références")
     }
 
+    @Test func anOpenedProductSaysItsDateAndItsCards() {
+        #expect(PurchaseCopy.openedSubtitle(of: purchase("p-1", cards: 12)) == "13 nov. 2026 · 12 cartes")
+        #expect(PurchaseCopy.openedSubtitle(of: purchase("p-2", cards: 1)) == "13 nov. 2026 · 1 carte")
+    }
+
     @Test func aSingleCardPurchaseIsCalledByItsCardAndDescribedByItsCopies() {
         let normal = singleCardPurchase("1", card: "Gobelin", foil: false, quantity: 4)
         let foil = singleCardPurchase("2", card: "Gobelin", foil: true, quantity: 1)

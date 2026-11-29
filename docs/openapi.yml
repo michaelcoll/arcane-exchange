@@ -1200,7 +1200,7 @@ paths:
           $ref: '#/components/schemas/PurchaseKindFilterParam'
       responses:
         '200':
-          description: The Purchases of the authenticated user, by purchase date then creation date, most recent first
+          description: The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value; a single card Purchase carries none of them
           content:
             application/json:
               schema:
@@ -2927,6 +2927,15 @@ components:
         card:
           $ref: '#/components/schemas/PurchasedCardResponse'
           description: Single card only.
+        cards_count:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: |-
+            Sealed product, in a list only: the cards attached to it, counting the quantities. A
+            product is opened from its first card.
+          minimum: 0
         foil:
           type:
           - boolean
@@ -2959,6 +2968,24 @@ components:
         product_type:
           $ref: '#/components/schemas/SealedProductTypeParam'
           description: Sealed product only.
+        profitability_basis:
+          $ref: '#/components/schemas/ProfitabilityBasisResponse'
+          description: What the profitability is read on; `null` like the cents.
+        profitability_cents:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: |-
+            Sealed product, in a list only: the profitability against the amount, in cents, negative
+            when it is worth less than was paid; computed like the one of the purchase detail. `null`
+            for a closed product without Sealed value.
+        profitability_percent:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: The profitability as a percentage of the amount of the Purchase; `null` like the cents.
         purchased_on:
           type: string
           format: date

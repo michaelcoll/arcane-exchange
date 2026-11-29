@@ -1,9 +1,32 @@
 import APIClient
 import Foundation
 
-/// Backs the Achats scellés screen: the player's sealed products, most recent first, and the
-/// deletion of one (`/purchases`). Creating a sealed product and editing a purchase is
-/// `PurchaseFormViewModel`.
+/// The Produits ouverts bought in a month, most recent first, with the sum of their profitability.
+package struct PurchaseMonth: Identifiable {
+    /// `YYYY-MM`.
+    package let id: String
+    package let purchases: [Purchase]
+
+    package var title: String {
+        PurchaseDate.monthTitle(id)
+    }
+
+    /// The net gain of the month, in cents; a product without profitability counts for nothing.
+    package var netCents: Int {
+        purchases.reduce(0) { $0 + Int($1.profitability_cents ?? 0) }
+    }
+}
+
+package extension Purchase {
+    /// A sealed product is opened from its first attached card.
+    var isOpened: Bool {
+        (cards_count ?? 0) > 0
+    }
+}
+
+/// Backs the Achats scellés screen: the player's sealed products, the closed ones apart from
+/// the opened ones grouped by month, and the deletion of one (`/purchases`). Creating a sealed
+/// product and editing a purchase is `PurchaseFormViewModel`.
 @MainActor
 @Observable
 package final class PurchasesViewModel {
@@ -42,6 +65,19 @@ package final class PurchasesViewModel {
                 }
             }
         })
+    }
+
+    /// The products not opened yet, as the list gave them: most recent first.
+    package var closedProducts: [Purchase] {
+        paginator.items.filter { !$0.isOpened }
+    }
+
+    /// The opened products by month of purchase, the most recent month first.
+    package var months: [PurchaseMonth] {
+        let opened = paginator.items.filter(\.isOpened)
+        return Dictionary(grouping: opened) { String($0.purchased_on.prefix(7)) }
+            .map { PurchaseMonth(id: $0.key, purchases: $0.value) }
+            .sorted { $0.id > $1.id }
     }
 
     /// Reloads from page 0: the first load, pull-to-refresh, and after a creation or an edit.

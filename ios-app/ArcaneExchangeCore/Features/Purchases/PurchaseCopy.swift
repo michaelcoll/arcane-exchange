@@ -104,6 +104,17 @@ package enum PurchaseCopy {
         }
     }
 
+    /// "13 nov. 2026 · 12 cartes": what an opened product says under its name in the list.
+    package static func openedSubtitle(of purchase: Purchase) -> String {
+        "\(PurchaseDate.display(purchase.purchased_on)) · \(cards(Int(purchase.cards_count ?? 0)))"
+    }
+
+    /// A percentage, signed: "+12 %", "−8 %".
+    package static func signedPercent(_ percent: Double) -> String {
+        let rounded = Int(percent.rounded())
+        return "\(sign(of: rounded))\(abs(rounded)) %"
+    }
+
     /// "2 cartes sans prix de tendance, exclues de la valeur"; nil when none is left out.
     package static func withoutTrend(_ count: Int) -> String? {
         switch count {
@@ -136,6 +147,14 @@ package enum PurchaseDate {
 
     package static func date(from string: String) -> Date? {
         formatter().date(from: string)
+    }
+
+    /// "novembre 2026" for `2026-11`; the raw value when it is not a month.
+    package static func monthTitle(_ month: String) -> String {
+        guard let date = date(from: "\(month)-01") else { return month }
+        return date.formatted(
+            Date.FormatStyle(locale: Locale(identifier: "fr_FR")).month(.wide).year()
+        )
     }
 
     /// "13 nov. 2026"; the raw value when it is not a date.

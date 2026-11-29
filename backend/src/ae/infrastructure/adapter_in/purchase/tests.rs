@@ -10,7 +10,8 @@ use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::purchase::{
     Purchase, PurchaseAmount, PurchaseContentLine, PurchaseDetail, PurchaseId, PurchaseKind,
-    PurchaseKindFilter, PurchasedCard, SealedProductSource, SealedProductType,
+    PurchaseKindFilter, PurchaseListItem, PurchaseSummary, PurchasedCard, SealedProductSource,
+    SealedProductType,
 };
 use crate::domain::set_name::{SetCode, SetName};
 use crate::infrastructure::testing::{
@@ -61,6 +62,10 @@ fn purchase_json(name: serde_json::Value) -> serde_json::Value {
         "card": null,
         "foil": null,
         "quantity": null,
+        "cards_count": null,
+        "profitability_cents": null,
+        "profitability_percent": null,
+        "profitability_basis": null,
     })
 }
 
@@ -109,6 +114,10 @@ fn single_card_purchase_json() -> serde_json::Value {
         },
         "foil": true,
         "quantity": 4,
+        "cards_count": null,
+        "profitability_cents": null,
+        "profitability_percent": null,
+        "profitability_basis": null,
     })
 }
 
@@ -147,7 +156,10 @@ async fn list_purchases_renders_a_single_card_with_its_card() {
         .returning(|_, _, page| {
             Box::pin(async move {
                 Ok(Paginated {
-                    items: vec![single_card_purchase()],
+                    items: vec![PurchaseListItem {
+                        purchase: single_card_purchase(),
+                        summary: None,
+                    }],
                     total: 1,
                     pagination: Pagination::try_new(page.page, page.page_size, 1_000).unwrap(),
                 })
@@ -180,7 +192,10 @@ async fn list_purchases_returns_the_page() {
         .returning(|_, _, page| {
             Box::pin(async move {
                 Ok(Paginated {
-                    items: vec![purchase(Some("Deck Bleu"))],
+                    items: vec![PurchaseListItem {
+                        purchase: purchase(Some("Deck Bleu")),
+                        summary: None,
+                    }],
                     total: 6,
                     pagination: Pagination::try_new(page.page, page.page_size, 1_000).unwrap(),
                 })
@@ -203,6 +218,71 @@ async fn list_purchases_returns_the_page() {
             "page_size": 5,
         })
     );
+}
+
+#[tokio::test]
+async fn list_purchases_renders_the_summary_of_a_sealed_product() {
+    let mut mock_uc = MockListPurchasesUseCase::new();
+    mock_uc
+        .expect_list_purchases()
+        .times(1)
+        .returning(|_, _, page| {
+            Box::pin(async move {
+                Ok(Paginated {
+                    items: vec![
+                        // 4 999 paid, 6 000 in the content: opened, read on the content.
+                        PurchaseListItem {
+                            purchase: purchase(None),
+                            summary: Some(PurchaseSummary {
+                                cards_count: 36,
+                                content_value_cents: 6_000,
+                                sealed_value_cents: Some(9_000),
+                            }),
+                        },
+                        // Closed, read on the Sealed value.
+                        PurchaseListItem {
+                            purchase: purchase(None),
+                            summary: Some(PurchaseSummary {
+                                cards_count: 0,
+                                content_value_cents: 0,
+                                sealed_value_cents: Some(4_000),
+                            }),
+                        },
+                        // Closed without Sealed value.
+                        PurchaseListItem {
+                            purchase: purchase(None),
+                            summary: Some(PurchaseSummary {
+                                cards_count: 0,
+                                content_value_cents: 0,
+                                sealed_value_cents: None,
+                            }),
+                        },
+                    ],
+                    total: 3,
+                    pagination: Pagination::try_new(page.page, page.page_size, 1_000).unwrap(),
+                })
+            })
+        });
+    let app = create_router(AppState {
+        list_purchases_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let response = authed(app, Method::GET, "/purchases?kind=sealed_product").await;
+
+    let body = json_of(response).await;
+    let summary = |index: usize| {
+        let item = &body["items"][index];
+        (
+            item["cards_count"].clone(),
+            item["profitability_cents"].clone(),
+            item["profitability_basis"].clone(),
+        )
+    };
+    assert_eq!(summary(0), (json!(36), json!(1_001), json!("content")));
+    assert_eq!(summary(1), (json!(0), json!(-999), json!("sealed")));
+    assert_eq!(summary(2), (json!(0), json!(null), json!(null)));
+    assert_eq!(body["items"][2]["profitability_percent"], json!(null));
 }
 
 #[tokio::test]

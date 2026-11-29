@@ -2,7 +2,7 @@ use crate::application::error::AppError;
 use crate::application::repository::PurchaseRepository;
 use crate::application::use_case::ListPurchasesUseCase;
 use crate::domain::pagination::{PageRequest, Paginated};
-use crate::domain::purchase::{Purchase, PurchaseKindFilter};
+use crate::domain::purchase::{PurchaseKindFilter, PurchaseListItem};
 use crate::domain::user::UserId;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -27,7 +27,7 @@ impl ListPurchasesUseCase for ListPurchasesService {
         user_id: UserId,
         kind: Option<PurchaseKindFilter>,
         page: PageRequest,
-    ) -> Result<Paginated<Purchase>, AppError> {
+    ) -> Result<Paginated<PurchaseListItem>, AppError> {
         let pagination = page.paginate(PURCHASES_MAX_OFFSET)?;
 
         self.repository.list(&user_id, kind, pagination).await
@@ -40,6 +40,13 @@ mod tests {
     use crate::application::repository::MockPurchaseRepository;
     use crate::application::service::purchase::test_fixtures::booster;
     use crate::domain::error::FunctionalError;
+
+    fn item() -> PurchaseListItem {
+        PurchaseListItem {
+            purchase: booster(None),
+            summary: None,
+        }
+    }
 
     #[tokio::test]
     async fn list_purchases_returns_the_page_of_the_player() {
@@ -56,7 +63,7 @@ mod tests {
             .returning(|_, _, pagination| {
                 Box::pin(async move {
                     Ok(Paginated {
-                        items: vec![booster(None)],
+                        items: vec![item()],
                         total: 11,
                         pagination,
                     })
@@ -76,7 +83,7 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(page.items, vec![booster(None)]);
+        assert_eq!(page.items, vec![item()]);
         assert_eq!(page.total, 11);
     }
 

@@ -1346,6 +1346,11 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/card`.
             public var card: Components.Schemas.PurchasedCardResponse?
+            /// Sealed product, in a list only: the cards attached to it, counting the quantities. A
+            /// product is opened from its first card.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseResponse/cards_count`.
+            public var cards_count: Swift.Int32?
             /// Single card only: whether the copies are foil.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/foil`.
@@ -1373,6 +1378,20 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/product_type`.
             public var product_type: Components.Schemas.SealedProductTypeParam?
+            /// What the profitability is read on; `null` like the cents.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseResponse/profitability_basis`.
+            public var profitability_basis: Components.Schemas.ProfitabilityBasisResponse?
+            /// Sealed product, in a list only: the profitability against the amount, in cents, negative
+            /// when it is worth less than was paid; computed like the one of the purchase detail. `null`
+            /// for a closed product without Sealed value.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseResponse/profitability_cents`.
+            public var profitability_cents: Swift.Int64?
+            /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseResponse/profitability_percent`.
+            public var profitability_percent: Swift.Double?
             /// Day of the purchase, `YYYY-MM-DD`.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/purchased_on`.
@@ -1390,6 +1409,7 @@ extension Components {
             /// - Parameters:
             ///   - amount_cents: Amount paid, in cents.
             ///   - card: Single card only.
+            ///   - cards_count: Sealed product, in a list only: the cards attached to it, counting the quantities. A
             ///   - foil: Single card only: whether the copies are foil.
             ///   - id:
             ///   - image_url: Sealed product only: image of the Product reference it is linked to, relative to the
@@ -1397,12 +1417,16 @@ extension Components {
             ///   - name: Sealed product only: the optional name the player gave it.
             ///   - product_reference_id: Sealed product only: the Product reference it is linked to; `null` for a product the
             ///   - product_type: Sealed product only.
+            ///   - profitability_basis: What the profitability is read on; `null` like the cents.
+            ///   - profitability_cents: Sealed product, in a list only: the profitability against the amount, in cents, negative
+            ///   - profitability_percent: The profitability as a percentage of the amount of the Purchase; `null` like the cents.
             ///   - purchased_on: Day of the purchase, `YYYY-MM-DD`.
             ///   - quantity: Single card only: the copies bought.
             ///   - set: Sealed product only.
             public init(
                 amount_cents: Swift.Int32,
                 card: Components.Schemas.PurchasedCardResponse? = nil,
+                cards_count: Swift.Int32? = nil,
                 foil: Swift.Bool? = nil,
                 id: Swift.String,
                 image_url: Swift.String? = nil,
@@ -1410,12 +1434,16 @@ extension Components {
                 name: Swift.String? = nil,
                 product_reference_id: Swift.String? = nil,
                 product_type: Components.Schemas.SealedProductTypeParam? = nil,
+                profitability_basis: Components.Schemas.ProfitabilityBasisResponse? = nil,
+                profitability_cents: Swift.Int64? = nil,
+                profitability_percent: Swift.Double? = nil,
                 purchased_on: Swift.String,
                 quantity: Swift.Int32? = nil,
                 set: Components.Schemas.SetInfoResponse? = nil
             ) {
                 self.amount_cents = amount_cents
                 self.card = card
+                self.cards_count = cards_count
                 self.foil = foil
                 self.id = id
                 self.image_url = image_url
@@ -1423,6 +1451,9 @@ extension Components {
                 self.name = name
                 self.product_reference_id = product_reference_id
                 self.product_type = product_type
+                self.profitability_basis = profitability_basis
+                self.profitability_cents = profitability_cents
+                self.profitability_percent = profitability_percent
                 self.purchased_on = purchased_on
                 self.quantity = quantity
                 self.set = set
@@ -1430,6 +1461,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case amount_cents
                 case card
+                case cards_count
                 case foil
                 case id
                 case image_url
@@ -1437,6 +1469,9 @@ extension Components {
                 case name
                 case product_reference_id
                 case product_type
+                case profitability_basis
+                case profitability_cents
+                case profitability_percent
                 case purchased_on
                 case quantity
                 case set
