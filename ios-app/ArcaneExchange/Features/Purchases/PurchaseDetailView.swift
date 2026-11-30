@@ -2,12 +2,12 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
-/// The detail of a sealed product: what it contained, the value of that content at today's trend
-/// prices, its Sealed value, and its profitability against its price.
+/// The detail of a sealed product: what it contained and the value of that content at today's trend
+/// prices against its price, with the way to scan it and to edit or delete it.
 ///
 /// No `#Preview` here on purpose: the screen loads the detail from the API on `.task`, which
 /// hangs the Xcode preview agent. The pieces it composes (`PurchaseDetailHeader`,
-/// `PurchaseClosedBanner`, `PurchaseSectionHeader`, `PurchaseContentGrid`,
+/// `PurchaseSectionHeader`, `PurchaseContentGrid`,
 /// `PurchaseRecoveredRing`) carry the previews instead.
 struct PurchaseDetailView: View {
     @Environment(AppRouter.self) private var router
@@ -28,12 +28,10 @@ struct PurchaseDetailView: View {
         ScrollView {
             VStack(spacing: 20) {
                 PurchaseDetailHeader(purchase: model.purchase, paidLabel: model.paidLabel)
-                if model.hasLoaded {
-                    if model.isOpened {
-                        openedContent
-                    } else if model.purchase.kind == .sealed_product {
-                        closedContent
-                    }
+                if model.isOpened {
+                    openedContent
+                } else {
+                    scanButton
                 }
             }
             .padding(.horizontal, 16)
@@ -53,7 +51,6 @@ struct PurchaseDetailView: View {
                     .controlSize(.large)
             }
         }
-        .navigationTitle(PurchaseCopy.title(of: model.purchase))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
         .reloadAfterScan { await model.load() }
@@ -79,18 +76,6 @@ struct PurchaseDetailView: View {
         .refreshableToCompletion { await model.load() }
     }
 
-    /// "Encore scellé", its Sealed value and profitability when it has them, and the scan button.
-    private var closedContent: some View {
-        VStack(spacing: 16) {
-            PurchaseClosedBanner(
-                sealedValue: model.sealedValueLabel,
-                profitability: model.profitabilityLabel,
-                profitabilityBasis: model.profitabilityBasisLabel
-            )
-            scanButton
-        }
-    }
-
     @ViewBuilder private var recoveredRing: some View {
         let percent = model.recoveredPercentLabel
         let gain = model.recoveredGainLabel
@@ -111,7 +96,6 @@ struct PurchaseDetailView: View {
                     .frame(maxWidth: .infinity)
             }
             scanButton
-                .frame(maxWidth: .infinity)
             PurchaseSectionHeader(
                 Label("À protéger · \(model.protectedQuantity)", systemImage: "shield"),
                 trailing: model.protectedValueLabel
@@ -137,12 +121,15 @@ struct PurchaseDetailView: View {
     }
 
     @ViewBuilder private var scanButton: some View {
-        if let action = model.scanActionLabel {
+        if model.showsScanButton {
             Button {
                 router.scan(sealedProductID: model.purchase.id)
             } label: {
-                Label(action, systemImage: "viewfinder")
+                Label("Scanner", systemImage: "viewfinder")
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
         }
     }
 }

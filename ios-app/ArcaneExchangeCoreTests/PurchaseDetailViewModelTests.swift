@@ -74,49 +74,7 @@ struct PurchaseDetailViewModelTests {
         #expect(model.hasLoaded)
         #expect(model.detail?.content.map(\.name) == ["Lightning Bolt", "Sol Ring"])
         #expect(model.valueLabel == "3\u{00A0}€")
-        #expect(model.profitabilityLabel == "−1,99\u{00A0}€ (−40 %)")
         #expect(model.withoutTrendLabel == "1 carte sans prix de tendance, exclue de la valeur")
-    }
-
-    @Test func aClosedProductShowsItsSealedValueAndReadsItsProfitabilityOnIt() async {
-        let api = FakeAPI()
-        api.onGetPurchase = { _ in
-            detail(profitability: 1_000, percent: 25, basis: .sealed, sealedValue: 5_000)
-        }
-        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
-
-        await model.load()
-
-        #expect(model.sealedValueLabel == "50\u{00A0}€")
-        #expect(model.profitabilityLabel == "+10\u{00A0}€ (+25 %)")
-        #expect(model.profitabilityBasisLabel == "Calculée sur la valeur du scellé")
-        #expect(model.valueLabel == nil)
-    }
-
-    @Test func anOpenedProductReadsItsProfitabilityOnItsContent() async {
-        let api = FakeAPI()
-        api.onGetPurchase = { _ in
-            detail([line("Sol Ring", trend: 150)], value: 150, sealedValue: 5_000)
-        }
-        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
-
-        await model.load()
-
-        #expect(model.valueLabel == "1,5\u{00A0}€")
-        #expect(model.profitabilityBasisLabel == "Calculée sur la valeur du contenu")
-        #expect(model.sealedValueLabel == "50\u{00A0}€")
-    }
-
-    @Test func aClosedProductWithoutSealedValueShowsNoProfitability() async {
-        let api = FakeAPI()
-        api.onGetPurchase = { _ in detail(profitability: nil, percent: nil, basis: nil) }
-        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
-
-        await model.load()
-
-        #expect(model.sealedValueLabel == nil)
-        #expect(model.profitabilityLabel == nil)
-        #expect(model.profitabilityBasisLabel == nil)
     }
 
     @Test func aContentWhoseEveryCardHasATrendSaysNothingAboutMissingOnes() async {
@@ -216,14 +174,14 @@ struct PurchaseDetailViewModelTests {
         let api = FakeAPI()
         api.onGetPurchase = { _ in detail() }
         let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
-        #expect(model.scanActionLabel == nil)
+        #expect(!model.showsScanButton)
 
         await model.load()
-        #expect(model.scanActionLabel == "Ouvrir et scanner")
+        #expect(model.showsScanButton)
 
         api.onGetPurchase = { _ in detail([line("Sol Ring")]) }
         await model.load()
-        #expect(model.scanActionLabel == "Scanner d'autres cartes")
+        #expect(model.showsScanButton)
     }
 
     @Test func aSingleCardPurchaseOffersNoScan() async {
@@ -233,7 +191,7 @@ struct PurchaseDetailViewModelTests {
 
         await model.load()
 
-        #expect(model.scanActionLabel == nil)
+        #expect(!model.showsScanButton)
     }
 
     // MARK: Sections of the content

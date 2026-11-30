@@ -79,12 +79,6 @@ package enum PurchaseCopy {
         "\(title(of: purchase)) · \(PurchaseDate.display(purchase.purchased_on))"
     }
 
-    /// The profitability, the value of the content minus the price, signed: "+8,50 € (+12 %)".
-    package static func profitability(cents: Int, percent: Double) -> String {
-        let rounded = Int(percent.rounded())
-        return "\(sign(of: cents))\(Price.euros(cents: abs(cents))) (\(sign(of: rounded))\(abs(rounded)) %)"
-    }
-
     /// An amount of euros, signed: "+5 €", "−1 €".
     package static func signedEuros(cents: Int) -> String {
         "\(sign(of: cents))\(Price.euros(cents: abs(cents)))"

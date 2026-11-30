@@ -6,7 +6,7 @@ import SwiftUI
 struct PurchaseContentGrid: View {
     let lines: [PurchaseContentLine]
 
-    private let columns = [GridItem(.adaptive(minimum: 96), spacing: 12)]
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 14) {
