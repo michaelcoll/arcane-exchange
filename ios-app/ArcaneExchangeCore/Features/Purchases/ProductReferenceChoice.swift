@@ -2,7 +2,7 @@ import APIClient
 import Foundation
 
 /// What picking a Product reference takes: a set among the known sets, then one of the references of
-/// that set. Shared by the purchase form and the detail of a purchase.
+/// that set.
 @MainActor
 @Observable
 package final class ProductReferenceChoice {
@@ -25,12 +25,6 @@ package final class ProductReferenceChoice {
     package init(api: any APIProtocol, setCode: String?) {
         self.api = api
         self.setCode = setCode
-    }
-
-    /// The references of the chosen set by type, in the order of the types, each in the order of the
-    /// API.
-    package var referenceGroups: [ProductReferenceGroup] {
-        ProductReferenceGroup.groups(of: references)
     }
 
     package func loadSets() async {

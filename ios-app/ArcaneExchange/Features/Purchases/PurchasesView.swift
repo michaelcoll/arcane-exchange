@@ -44,20 +44,21 @@ struct PurchasesView: View {
             .task { await model.reload() }
             .reloadAfterScan { await model.reload() }
             .fullScreenCover(isPresented: $isCreating) {
-                PurchaseCreationView(api: api) { created in
+                PurchaseCreationView(api: api) { outcome in
                     Task { await model.reload() }
-                    createdPurchase = created
+                    if case let .created(created) = outcome {
+                        createdPurchase = created
+                    }
                 }
             }
             .navigationDestination(item: $createdPurchase) { purchase in
                 detail(of: purchase)
             }
-            .sheet(item: $editedPurchase) { edited in
-                PurchaseFormView(
+            .fullScreenCover(item: $editedPurchase) { edited in
+                PurchaseCreationView(
                     api: api,
                     editing: edited.purchase,
-                    onSaved: { Task { await model.reload() } },
-                    onDeleted: { Task { await model.reload() } }
+                    onDone: { _ in Task { await model.reload() } }
                 )
             }
             .purchaseDeletionDialog(presenting: $purchaseToDelete) { purchase in

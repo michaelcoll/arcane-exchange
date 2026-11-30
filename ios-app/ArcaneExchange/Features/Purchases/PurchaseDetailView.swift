@@ -13,6 +13,7 @@ struct PurchaseDetailView: View {
     @Environment(AppRouter.self) private var router
     @State private var model: PurchaseDetailViewModel
     @State private var isEditing = false
+    @State private var wasDeleted = false
     @Environment(\.dismiss) private var dismiss
     private let api: any APIProtocol
     private let onChanged: () -> Void
@@ -59,21 +60,26 @@ struct PurchaseDetailView: View {
                 Button("Modifier l'achat", systemImage: "slider.horizontal.3") { isEditing = true }
             }
         }
-        .sheet(isPresented: $isEditing) {
-            PurchaseFormView(
-                api: api,
-                editing: model.purchase,
-                onSaved: {
+        .fullScreenCover(isPresented: $isEditing, onDismiss: popIfDeleted) {
+            PurchaseCreationView(api: api, editing: model.purchase) { outcome in
+                switch outcome {
+                case .deleted:
+                    wasDeleted = true
+                case .created, .saved:
                     Task { await model.load() }
                     onChanged()
-                },
-                onDeleted: {
-                    onChanged()
-                    dismiss()
                 }
-            )
+            }
         }
         .refreshableToCompletion { await model.load() }
+    }
+
+    /// The purchase deleted from the form is gone: once the form is closed, the list reloads and the
+    /// detail pops.
+    private func popIfDeleted() {
+        guard wasDeleted else { return }
+        onChanged()
+        dismiss()
     }
 
     @ViewBuilder private var recoveredRing: some View {

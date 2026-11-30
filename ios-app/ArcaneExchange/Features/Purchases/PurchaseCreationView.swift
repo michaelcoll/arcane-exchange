@@ -2,22 +2,36 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
+/// How the purchase form ended.
+enum PurchaseFormOutcome {
+    case created(Purchase)
+    case saved
+    case deleted
+}
+
 /// The full-screen creation of a sealed product purchase, in steps: the set, the type among five
 /// tiles, the Product reference of that type (or the typed-in entry), then the price and the day.
-/// It ends on the ✓ of the bar, which hands the created purchase back to the caller.
+/// It ends on the ✓ of the bar, which hands the created purchase back to the caller. Given a
+/// purchase, it edits it instead, starting on its own product, with a last row to delete it.
 ///
 /// No `#Preview` here on purpose: the screen loads the sets and the Product references from the
 /// API on `.task`, which hangs the Xcode preview agent. The pieces it composes
 /// (`PurchaseTypeTiles`, `PurchaseChosenProduct`) carry the previews instead.
 struct PurchaseCreationView: View {
     @State private var model: PurchaseFormViewModel
-    private let onCreated: (Purchase) -> Void
+    @State private var confirmsDeletion = false
+    private let onDone: (PurchaseFormOutcome) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    init(api: any APIProtocol, onCreated: @escaping (Purchase) -> Void) {
-        _model = State(initialValue: PurchaseFormViewModel(api: api))
-        self.onCreated = onCreated
+    /// `onDone` is called with how the form ended, before it closes.
+    init(
+        api: any APIProtocol,
+        editing purchase: Purchase? = nil,
+        onDone: @escaping (PurchaseFormOutcome) -> Void
+    ) {
+        _model = State(initialValue: PurchaseFormViewModel(api: api, editing: purchase))
+        self.onDone = onDone
     }
 
     var body: some View {
@@ -49,15 +63,25 @@ struct PurchaseCreationView: View {
                         Text(error).foregroundStyle(Palette.down)
                     }
                 }
+                if model.isEditing {
+                    Section {
+                        Button("Supprimer l'achat", role: .destructive) { confirmsDeletion = true }
+                            .disabled(model.isSaving)
+                    }
+                }
             }
-            .navigationTitle("Nouvel achat")
+            .purchaseDeletionDialog(isPresented: $confirmsDeletion) { delete() }
+            .navigationTitle(model.isEditing ? "Modifier l'achat" : "Nouvel achat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Créer l'achat", systemImage: "checkmark") { create() }
+                    Button(
+                        model.isEditing ? "Enregistrer l'achat" : "Créer l'achat",
+                        systemImage: "checkmark"
+                    ) { save() }
                         .labelStyle(.iconOnly)
                         .disabled(!model.canSubmit || model.isSaving)
                 }
@@ -77,6 +101,7 @@ struct PurchaseCreationView: View {
                     PurchaseTypeTiles(
                         setCode: model.setCode ?? "",
                         referenceCount: { model.referenceCount(of: $0) },
+                        isEnabled: { model.isTypeEnabled($0) },
                         onChoose: { model.chooseType($0) }
                     )
                 }
@@ -95,7 +120,9 @@ struct PurchaseCreationView: View {
                         action: { model.selectedReference = reference }
                     )
                 }
-                Button("Mon produit n'est pas dans la liste") { model.enterManually() }
+                if !model.isLinked {
+                    Button("Mon produit n'est pas dans la liste") { model.enterManually() }
+                }
             } header: {
                 changeTypeHeader(title: "Produit · \(PurchaseCopy.label(for: model.selectedType ?? .BOOSTER))")
             }
@@ -129,10 +156,18 @@ struct PurchaseCreationView: View {
         )
     }
 
-    private func create() {
+    private func save() {
         Task {
-            if await model.submit(), let created = model.createdPurchase {
-                onCreated(created)
+            guard await model.submit() else { return }
+            onDone(model.createdPurchase.map { .created($0) } ?? .saved)
+            dismiss()
+        }
+    }
+
+    private func delete() {
+        Task {
+            if await model.delete() {
+                onDone(.deleted)
                 dismiss()
             }
         }
