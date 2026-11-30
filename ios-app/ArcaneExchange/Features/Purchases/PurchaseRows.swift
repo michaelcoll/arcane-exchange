@@ -20,18 +20,16 @@ private func gainColor(_ value: Double) -> Color {
     value < 0 ? Palette.down : .green
 }
 
-/// The "Encore scellé" card: the price paid, the profitability on the Sealed value when there
-/// is one, a button to the detail and "Ouvrir", which scans with this product chosen.
+/// The "Encore scellé" card: the price paid and the profitability on the Sealed value when
+/// there is one.
 struct PurchaseClosedRow: View {
     let purchase: Purchase
-    let onShow: () -> Void
-    let onOpen: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
             PurchaseRowImage(purchase: purchase)
             VStack(alignment: .leading, spacing: 2) {
-                Text(PurchaseCopy.title(of: purchase))
+                Text(PurchaseCopy.listTitle(of: purchase))
                     .font(.subheadline.weight(.semibold))
                 HStack(spacing: 6) {
                     Text("Encore scellé · \(Price.euros(cents: Int(purchase.amount_cents)))")
@@ -43,11 +41,6 @@ struct PurchaseClosedRow: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
-            Spacer()
-            Button("Voir \(PurchaseCopy.title(of: purchase))", systemImage: "chevron.right", action: onShow)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-            Button("Ouvrir", systemImage: "viewfinder", action: onOpen)
         }
     }
 }
@@ -60,7 +53,7 @@ struct PurchaseOpenedRow: View {
         HStack(spacing: 12) {
             PurchaseRowImage(purchase: purchase)
             VStack(alignment: .leading, spacing: 2) {
-                Text(PurchaseCopy.title(of: purchase))
+                Text(PurchaseCopy.listTitle(of: purchase))
                 Text(PurchaseCopy.openedSubtitle(of: purchase))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -92,8 +85,8 @@ struct PurchaseMonthHeader: View {
 
 #Preview("Encore scellé") {
     List {
-        PurchaseClosedRow(purchase: .previewClosedValued, onShow: {}, onOpen: {})
-        PurchaseClosedRow(purchase: .previewClosedWithoutValue, onShow: {}, onOpen: {})
+        PurchaseClosedRow(purchase: .previewClosedValued)
+        PurchaseClosedRow(purchase: .previewClosedWithoutValue)
     }
 }
 

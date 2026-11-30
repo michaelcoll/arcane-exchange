@@ -56,6 +56,16 @@ package enum PurchaseCopy {
         purchase.card?.name ?? purchase.name ?? kind(of: purchase)
     }
 
+    /// What a row of the purchase list is called: the label of the type, or the name of a
+    /// preconstructed deck.
+    package static func listTitle(of purchase: Purchase) -> String {
+        guard let type = purchase.product_type else { return title(of: purchase) }
+        if type == .PRECONSTRUCTED_DECK, let name = purchase.name {
+            return name
+        }
+        return label(for: type)
+    }
+
     /// The date, preceded by what describes the purchase when the title does not: "Type · Set"
     /// under the player's own name, the copies under the name of a card.
     package static func subtitle(of purchase: Purchase) -> String {
