@@ -18,9 +18,7 @@ struct PurchasesView: View {
         }
     }
 
-    @Environment(AppRouter.self) private var router
     private let api: any APIProtocol
-    @State private var shownPurchase: Purchase?
     @State private var model: PurchasesViewModel
     @State private var isCreating = false
     @State private var editedPurchase: EditedPurchase?
@@ -101,11 +99,11 @@ struct PurchasesView: View {
                 if !model.closedProducts.isEmpty {
                     Section {
                         ForEach(model.closedProducts, id: \.id) { purchase in
-                            PurchaseClosedRow(
-                                purchase: purchase,
-                                onShow: { shownPurchase = purchase },
-                                onOpen: { router.scan(sealedProductID: purchase.id) }
-                            )
+                            NavigationLink {
+                                detail(of: purchase)
+                            } label: {
+                                PurchaseClosedRow(purchase: purchase)
+                            }
                             .swipeActions(edge: .trailing) { swipeButtons(purchase) }
                         }
                     }
@@ -125,7 +123,6 @@ struct PurchasesView: View {
                     }
                 }
             }
-            .navigationDestination(item: $shownPurchase) { detail(of: $0) }
             .refreshableToCompletion { await model.reload() }
         }
     }

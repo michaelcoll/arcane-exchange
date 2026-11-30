@@ -32,6 +32,37 @@ struct PurchaseCopyTests {
         #expect(PurchaseCopy.subtitle(of: product) == "13 nov. 2026")
     }
 
+    @Test(arguments: [
+        (SealedProductType.BOOSTER, "Booster"),
+        (.DISPLAY, "Display"),
+        (.BUNDLE, "Bundle"),
+        (.PRERELEASE_PACK, "Pack d'avant-première"),
+        (.PRECONSTRUCTED_DECK, "Deck préconstruit")
+    ])
+    func aListRowIsCalledByTheTypeOfItsProduct(type: SealedProductType, label: String) {
+        let product = purchase("1", type: type, set: ("ECL", "Lorwyn Eclipsed"))
+
+        #expect(PurchaseCopy.listTitle(of: product) == label)
+    }
+
+    @Test func aListRowOfANamedDeckIsCalledByItsName() {
+        let deck = purchase("1", type: .PRECONSTRUCTED_DECK, name: "Deck Bleu")
+
+        #expect(PurchaseCopy.listTitle(of: deck) == "Deck Bleu")
+    }
+
+    @Test func aListRowKeepsTheTypeOfAnyOtherNamedProduct() {
+        let booster = purchase("1", type: .BOOSTER, name: "Mon booster")
+
+        #expect(PurchaseCopy.listTitle(of: booster) == "Booster")
+    }
+
+    @Test func titleOfIsLeftAloneByTheListLabel() {
+        let booster = purchase("1", type: .BOOSTER, name: "Mon booster")
+
+        #expect(PurchaseCopy.title(of: booster) == "Mon booster")
+    }
+
     @Test func aNamedProductShowsItsNameAndKeepsTheTypeAndSetBelow() {
         let product = purchase("1", type: .PRECONSTRUCTED_DECK, name: "Deck Bleu", on: "2026-11-13")
 
