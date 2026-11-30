@@ -148,6 +148,38 @@ package final class PurchaseFormViewModel {
         !isLinked || referenceCount(of: type) > 0
     }
 
+    /// The types the chosen set has a reference for, in the order of the tiles.
+    private var typesWithReferences: [SealedProductType] {
+        SealedProductType.allCases.filter { referenceCount(of: $0) > 0 }
+    }
+
+    /// The player took "Mon produit n'est pas dans la liste" under the tiles: every type is shown.
+    private var showsAllTypes = false
+
+    /// The tiles of the type step: the types the set has a reference for, or all five when it has
+    /// none or the player looks for a product outside the list.
+    package var tileTypes: [SealedProductType] {
+        let withReferences = typesWithReferences
+        return showsAllTypes || withReferences.isEmpty ? SealedProductType.allCases : withReferences
+    }
+
+    /// Whether the tiles offer "Mon produit n'est pas dans la liste", the way to a hidden type,
+    /// entered by hand. Never on a linked purchase, since the typed-in entry is not open to it.
+    package var canShowAllTypes: Bool {
+        !isLinked && tileTypes.count < SealedProductType.allCases.count
+    }
+
+    /// "Mon produit n'est pas dans la liste" under the tiles: shows the five types.
+    package func showAllTypes() {
+        showsAllTypes = true
+    }
+
+    /// Whether the list of a type offers "Changer de type": not when the set has a reference of a
+    /// single type, picked for the player.
+    package var canChangeType: Bool {
+        typesWithReferences.count > 1
+    }
+
     /// The references of the chosen type, in the order of the API.
     package var referencesOfSelectedType: [ProductReference] {
         references.filter { $0.product_type == selectedType }
@@ -161,19 +193,25 @@ package final class PurchaseFormViewModel {
 
     /// Loads the references of the chosen set and forgets the choice made for the previous one.
     /// An edit starts on its purchase step in its own set: on its reference when linked, on its
-    /// typed-in entry otherwise.
+    /// typed-in entry otherwise. Elsewhere, a set with references of a single type, such as a
+    /// Commander set and its preconstructed decks, skips the tiles: that type is picked.
     package func loadReferences() async {
         entersManually = false
         changesItsProduct = false
+        showsAllTypes = false
         selectedType = nil
         await choice.loadReferences()
-        guard let editing, setCode == editing.set?.code else { return }
-        if let id = editing.product_reference_id {
-            selectedReference = references.first { $0.id == id }
-            selectedType = selectedReference?.product_type
-        } else if editing.kind == .sealed_product {
-            entersManually = true
-            selectedType = productType
+        if let editing, setCode == editing.set?.code {
+            if let id = editing.product_reference_id {
+                selectedReference = references.first { $0.id == id }
+                selectedType = selectedReference?.product_type
+            } else if editing.kind == .sealed_product {
+                entersManually = true
+                selectedType = productType
+            }
+        } else if typesWithReferences.count == 1, let type = typesWithReferences.first {
+            selectedType = type
+            productType = type
         }
     }
 
@@ -189,6 +227,7 @@ package final class PurchaseFormViewModel {
     /// "Changer de type": back to the tiles.
     package func changeType() {
         changesItsProduct = true
+        showsAllTypes = false
         selectedType = nil
         selectedReference = nil
         entersManually = false
@@ -200,6 +239,7 @@ package final class PurchaseFormViewModel {
         selectedReference = nil
         entersManually = false
         if referencesOfSelectedType.isEmpty {
+            showsAllTypes = false
             selectedType = nil
         }
     }

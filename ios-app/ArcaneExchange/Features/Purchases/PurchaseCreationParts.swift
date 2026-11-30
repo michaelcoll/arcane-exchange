@@ -1,9 +1,10 @@
 import ArcaneExchangeCore
 import SwiftUI
 
-/// The five type tiles of the creation: the pictogram of a type, its name and how many Product
+/// The type tiles of the creation: the pictogram of a type, its name and how many Product
 /// references the chosen set has of it.
 struct PurchaseTypeTiles: View {
+    let types: [SealedProductType]
     let setCode: String
     let referenceCount: (SealedProductType) -> Int
     let isEnabled: (SealedProductType) -> Bool
@@ -11,7 +12,7 @@ struct PurchaseTypeTiles: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            ForEach(SealedProductType.allCases, id: \.self) { type in
+            ForEach(types, id: \.self) { type in
                 Button {
                     onChoose(type)
                 } label: {
@@ -76,9 +77,10 @@ struct PurchaseChosenProduct: View {
     Form {
         Section("Produit · type") {
             PurchaseTypeTiles(
+                types: [.BOOSTER, .DISPLAY],
                 setCode: "FDN",
-                referenceCount: { $0 == .BOOSTER ? 2 : 0 },
-                isEnabled: { $0 == .BOOSTER },
+                referenceCount: { $0 == .BOOSTER ? 2 : 1 },
+                isEnabled: { _ in true },
                 onChoose: { _ in }
             )
         }

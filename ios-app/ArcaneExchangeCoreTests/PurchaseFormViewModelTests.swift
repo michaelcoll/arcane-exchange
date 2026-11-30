@@ -350,6 +350,73 @@ struct PurchaseFormViewModelTests {
         #expect(model.step == .type)
     }
 
+    @Test func onlyTheTypesOfTheSetAreTiles() async {
+        let (model, _) = await modelOnFoundations()
+
+        #expect(model.tileTypes == [.BOOSTER, .DISPLAY])
+        #expect(model.canShowAllTypes)
+        #expect(model.canChangeType)
+    }
+
+    @Test func theWayOutUnderTheTilesShowsEveryTypeUntilTheTypeIsChangedBack() async {
+        let (model, _) = await modelOnFoundations()
+
+        model.showAllTypes()
+        #expect(model.tileTypes == SealedProductType.allCases)
+        #expect(!model.canShowAllTypes)
+
+        model.chooseType(.BUNDLE)
+        model.changeProduct()
+        #expect(model.step == .type)
+        #expect(model.tileTypes == [.BOOSTER, .DISPLAY])
+    }
+
+    @Test func aSetWithoutReferenceShowsEveryTile() async {
+        let model = PurchaseFormViewModel(api: apiWithoutReferences())
+        model.setCode = "FDN"
+
+        await model.loadReferences()
+
+        #expect(model.step == .type)
+        #expect(model.tileTypes == SealedProductType.allCases)
+        #expect(!model.canShowAllTypes)
+    }
+
+    @Test func aSetOfPreconstructedDecksOnlySkipsTheTiles() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in
+            references(("p1", "Deck A", .PRECONSTRUCTED_DECK), ("p2", "Deck B", .PRECONSTRUCTED_DECK))
+        }
+        let model = PurchaseFormViewModel(api: api)
+        model.setCode = "FDC"
+
+        await model.loadReferences()
+
+        #expect(model.step == .product)
+        #expect(model.selectedType == .PRECONSTRUCTED_DECK)
+        #expect(model.referencesOfSelectedType.map(\.id) == ["p1", "p2"])
+        #expect(!model.canChangeType)
+        model.enterManually()
+        #expect(model.productType == .PRECONSTRUCTED_DECK)
+    }
+
+    @Test func aLinkedPurchaseHasNoWayOutUnderTheTiles() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in
+            references(("b1", "Play Booster", .BOOSTER), ("d1", "Play Display", .DISPLAY))
+        }
+        var linked = purchase("1")
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+        await model.loadReferences()
+
+        model.changeType()
+
+        #expect(model.step == .type)
+        #expect(model.tileTypes == [.BOOSTER, .DISPLAY])
+        #expect(!model.canShowAllTypes)
+    }
+
     @Test func thePriceIsValidatedOnceTheProductIsChosen() async {
         let (model, _) = await modelOnFoundations()
         model.chooseType(.BUNDLE)
@@ -605,7 +672,9 @@ struct PurchaseFormViewModelTests {
 
     @Test func aLinkedPurchaseGoesBackToTheTilesWhenItsSetChanges() async {
         let api = FakeAPI()
-        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        api.onListProductReferences = { _ in
+            references(("b1", "Play Booster", .BOOSTER), ("d1", "Play Display", .DISPLAY))
+        }
         var linked = purchase("1")
         linked.product_reference_id = "b1"
         let model = PurchaseFormViewModel(api: api, editing: linked)
