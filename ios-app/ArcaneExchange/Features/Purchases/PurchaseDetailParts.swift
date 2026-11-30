@@ -1,7 +1,7 @@
 import ArcaneExchangeCore
 import SwiftUI
 
-/// The image of the product, its name, and what was paid.
+/// The image of the product, its set, and what was paid.
 struct PurchaseDetailHeader: View {
     let purchase: Purchase
     let paidLabel: String
@@ -16,45 +16,20 @@ struct PurchaseDetailHeader: View {
                     size: 150
                 )
             }
-            Text(PurchaseCopy.title(of: purchase))
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
+            if let set = purchase.set {
+                HStack(spacing: 5) {
+                    SetSymbol(setCode: set.code, size: 13)
+                    Text(set.name)
+                        .font(.system(size: 12.5).monospaced())
+                }
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
             Text(paidLabel)
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 8)
-    }
-}
-
-/// "Encore scellé", with its Sealed value and profitability when it has them.
-struct PurchaseClosedBanner: View {
-    let sealedValue: String?
-    let profitability: String?
-    let profitabilityBasis: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Encore scellé", systemImage: "lock.fill")
-                .font(.subheadline.weight(.semibold))
-            Text("Ouvre le produit et scanne ses cartes : la rentabilité se calcule au fil du scan.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            if let sealedValue {
-                LabeledContent("Valeur du scellé", value: sealedValue)
-            }
-            if let profitability {
-                LabeledContent("Rentabilité", value: profitability)
-                if let profitabilityBasis {
-                    Text(profitabilityBasis)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tintSecondary(in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -85,18 +60,6 @@ struct PurchaseSectionHeader<Title: View>: View {
         purchase: .previewClosedValued,
         paidLabel: PurchaseCopy.paid(.previewClosedValued)
     )
-}
-
-#Preview("Encore scellé") {
-    VStack(spacing: 16) {
-        PurchaseClosedBanner(
-            sealedValue: "6,19 €",
-            profitability: "+1,20 € (+24,1 %)",
-            profitabilityBasis: "Calculée sur la valeur du scellé"
-        )
-        PurchaseClosedBanner(sealedValue: nil, profitability: nil, profitabilityBasis: nil)
-    }
-    .padding()
 }
 
 #Preview("Sections de cartes") {

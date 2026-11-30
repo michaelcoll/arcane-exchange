@@ -43,11 +43,9 @@ package final class PurchaseDetailViewModel {
         }
     }
 
-    /// "Ouvrir et scanner" on a closed product, "Scanner d'autres cartes" on an opened one (a card
-    /// is attached); nil for a single card purchase, or until the detail is loaded.
-    package var scanActionLabel: String? {
-        guard purchase.kind == .sealed_product, let detail else { return nil }
-        return detail.content.isEmpty ? "Ouvrir et scanner" : "Scanner d'autres cartes"
+    /// Whether the "Scanner" button shows: a sealed product whose detail is loaded.
+    package var showsScanButton: Bool {
+        purchase.kind == .sealed_product && hasLoaded
     }
 
     /// The value of the content, once a card is attached: the cards without a trend price count
@@ -55,30 +53,6 @@ package final class PurchaseDetailViewModel {
     package var valueLabel: String? {
         guard let detail, !detail.content.isEmpty else { return nil }
         return Price.euros(cents: Int(detail.content_value_cents))
-    }
-
-    /// The Sealed value of the product; nil without a product reference or a Cardmarket price.
-    package var sealedValueLabel: String? {
-        detail?.sealed_value_cents.map { Price.euros(cents: Int($0)) }
-    }
-
-    /// The value minus the price paid, in euros and in percent; nil for a closed product without
-    /// Sealed value.
-    package var profitabilityLabel: String? {
-        guard let cents = detail?.profitability_cents, let percent = detail?.profitability_percent else {
-            return nil
-        }
-        return PurchaseCopy.profitability(cents: Int(cents), percent: percent)
-    }
-
-    /// What the profitability is read on: the Sealed value or the content.
-    package var profitabilityBasisLabel: String? {
-        guard detail?.profitability_cents != nil else { return nil }
-        return switch detail?.profitability_basis {
-        case .sealed: "Calculée sur la valeur du scellé"
-        case .content: "Calculée sur la valeur du contenu"
-        case nil: nil
-        }
     }
 
     /// "acheté X € · date", under the name of the product.
