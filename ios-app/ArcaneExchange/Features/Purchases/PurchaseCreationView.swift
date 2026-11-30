@@ -9,8 +9,9 @@ enum PurchaseFormOutcome {
     case deleted
 }
 
-/// The full-screen creation of a sealed product purchase, in steps: the set, the type among five
-/// tiles, the Product reference of that type (or the typed-in entry), then the price and the day.
+/// The full-screen creation of a sealed product purchase, in steps: the set, the type among the
+/// tiles of the types the set has references for (skipped when it has a single one), the Product
+/// reference of that type (or the typed-in entry), then the price and the day.
 /// It ends on the ✓ of the bar, which hands the created purchase back to the caller. Given a
 /// purchase, it edits it instead, starting on its own product, with a last row to delete it.
 ///
@@ -99,11 +100,15 @@ struct PurchaseCreationView: View {
             if model.referencesLoaded {
                 Section("Produit · type") {
                     PurchaseTypeTiles(
+                        types: model.tileTypes,
                         setCode: model.setCode ?? "",
                         referenceCount: { model.referenceCount(of: $0) },
                         isEnabled: { model.isTypeEnabled($0) },
                         onChoose: { model.chooseType($0) }
                     )
+                    if model.canShowAllTypes {
+                        Button("Mon produit n'est pas dans la liste") { model.showAllTypes() }
+                    }
                 }
             } else {
                 Section("Produit · type") {
@@ -143,8 +148,10 @@ struct PurchaseCreationView: View {
         HStack {
             Text(title)
             Spacer()
-            Button("Changer de type") { model.changeType() }
-                .textCase(nil)
+            if model.canChangeType {
+                Button("Changer de type") { model.changeType() }
+                    .textCase(nil)
+            }
         }
     }
 
