@@ -223,15 +223,8 @@ package final class PurchaseFormViewModel {
         entersManually = false
     }
 
-    /// Set once a creation succeeded: the purchase the Scanner can be opened on.
+    /// Set once a creation succeeded: the purchase whose detail the list opens.
     package private(set) var createdPurchase: Purchase?
-
-    /// "Créer et scanner": creates the purchase, then opens the Scanner with it already chosen.
-    package func createAndScan(router: AppRouter) async -> Bool {
-        guard await submit(), let created = createdPurchase else { return false }
-        router.scan(sealedProductID: created.id)
-        return true
-    }
 
     package func loadSets() async {
         await choice.loadSets()

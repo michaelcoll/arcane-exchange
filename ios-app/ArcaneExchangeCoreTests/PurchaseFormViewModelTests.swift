@@ -365,36 +365,7 @@ struct PurchaseFormViewModelTests {
         }
     }
 
-    @Test func createAndScanHandsTheCreatedPurchaseToTheScanner() async {
-        let (model, api) = await modelOnFoundations()
-        api.onCreatePurchase = { _ in .created(.init(body: .json(purchase("new-1")))) }
-        model.chooseType(.BOOSTER)
-        model.selectedReference = model.references.first
-        model.priceText = "5"
-        let router = AppRouter()
-
-        let done = await model.createAndScan(router: router)
-
-        #expect(done)
-        #expect(router.tab == .scanner)
-        #expect(router.pendingSealedProductID == "new-1")
-    }
-
-    @Test func aRefusedCreationDoesNotOpenTheScanner() async {
-        let (model, api) = await modelOnFoundations()
-        api.onCreatePurchase = { _ in throw APIError(code: "internal", status: 500) }
-        model.chooseType(.BUNDLE)
-        model.priceText = "5"
-        let router = AppRouter()
-
-        let done = await model.createAndScan(router: router)
-
-        #expect(!done)
-        #expect(router.tab == .collection)
-        #expect(router.pendingSealedProductID == nil)
-    }
-
-    @Test func createWithoutOpeningLeavesTheScannerAlone() async {
+    @Test func aCreationHandsTheCreatedPurchaseBack() async {
         let (model, api) = await modelOnFoundations()
         api.onCreatePurchase = { _ in .created(.init(body: .json(purchase("new-1")))) }
         model.chooseType(.BUNDLE)
@@ -404,6 +375,19 @@ struct PurchaseFormViewModelTests {
 
         #expect(saved)
         #expect(model.createdPurchase?.id == "new-1")
+    }
+
+    @Test func aRefusedCreationHandsNothingBack() async {
+        let (model, api) = await modelOnFoundations()
+        api.onCreatePurchase = { _ in throw APIError(code: "internal", status: 500) }
+        model.chooseType(.BUNDLE)
+        model.priceText = "5"
+
+        let saved = await model.submit()
+
+        #expect(!saved)
+        #expect(model.createdPurchase == nil)
+        #expect(model.writeError != nil)
     }
 
     @Test func aPurchaseEnteredByHandIsEditedTypedInEvenWhenItsSetHasReferences() async {

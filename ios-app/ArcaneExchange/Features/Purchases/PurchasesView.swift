@@ -21,6 +21,7 @@ struct PurchasesView: View {
     private let api: any APIProtocol
     @State private var model: PurchasesViewModel
     @State private var isCreating = false
+    @State private var createdPurchase: Purchase?
     @State private var editedPurchase: EditedPurchase?
     @State private var purchaseToDelete: Purchase?
 
@@ -43,9 +44,13 @@ struct PurchasesView: View {
             .task { await model.reload() }
             .reloadAfterScan { await model.reload() }
             .fullScreenCover(isPresented: $isCreating) {
-                PurchaseCreationView(api: api) {
+                PurchaseCreationView(api: api) { created in
                     Task { await model.reload() }
+                    createdPurchase = created
                 }
+            }
+            .navigationDestination(item: $createdPurchase) { purchase in
+                detail(of: purchase)
             }
             .sheet(item: $editedPurchase) { edited in
                 PurchaseFormView(
