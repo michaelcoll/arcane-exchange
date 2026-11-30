@@ -6,6 +6,7 @@ import SwiftUI
 struct PurchaseTypeTiles: View {
     let setCode: String
     let referenceCount: (SealedProductType) -> Int
+    let isEnabled: (SealedProductType) -> Bool
     let onChoose: (SealedProductType) -> Void
 
     var body: some View {
@@ -29,6 +30,7 @@ struct PurchaseTypeTiles: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .disabled(!isEnabled(type))
             }
         }
         .padding(.vertical, 4)
@@ -60,6 +62,12 @@ struct PurchaseChosenProduct: View {
                 Button("Modifier", action: onChange)
             }
             TextField("Nom (facultatif)", text: $name)
+        } else {
+            HStack(spacing: 12) {
+                Text(name)
+                Spacer(minLength: 8)
+                Button("Modifier", action: onChange)
+            }
         }
     }
 }
@@ -70,6 +78,7 @@ struct PurchaseChosenProduct: View {
             PurchaseTypeTiles(
                 setCode: "FDN",
                 referenceCount: { $0 == .BOOSTER ? 2 : 0 },
+                isEnabled: { $0 == .BOOSTER },
                 onChoose: { _ in }
             )
         }
@@ -97,5 +106,39 @@ struct PurchaseChosenProduct: View {
                 onChange: {}
             )
         }
+    }
+}
+
+/// The sets to pick from, searchable: the picker of the form.
+struct SealedProductSetPicker: View {
+    let choice: ProductReferenceChoice
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        List(SetSearch.filter(choice.sets, matching: query), id: \.code) { set in
+            CheckRow(
+                title: set.name,
+                isSelected: choice.setCode == set.code,
+                accessory: { SetSymbol(setCode: set.code).foregroundStyle(.secondary) },
+                action: {
+                    choice.setCode = set.code
+                    dismiss()
+                }
+            )
+        }
+        .overlay {
+            if let error = choice.setsError {
+                ContentUnavailableView(
+                    "Sets indisponibles",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(error)
+                )
+            }
+        }
+        .searchable(text: $query, prompt: "Rechercher un set")
+        .navigationTitle("Set")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

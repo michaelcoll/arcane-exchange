@@ -1,8 +1,7 @@
 import APIClient
 import Foundation
 
-/// Backs the form that records a sealed product, or edits a purchase, sealed product or single
-/// card (`POST` and `PATCH /purchases`).
+/// Backs the form that records a sealed product, or edits one (`POST` and `PATCH /purchases`).
 @MainActor
 @Observable
 package final class PurchaseFormViewModel {
@@ -31,7 +30,6 @@ package final class PurchaseFormViewModel {
     package init(api: any APIProtocol, editing purchase: Purchase? = nil) {
         self.api = api
         editing = purchase
-        entersManually = purchase.map { $0.kind == .sealed_product && $0.product_reference_id == nil } ?? false
         choice = ProductReferenceChoice(api: api, setCode: purchase?.set?.code)
         productType = purchase?.product_type ?? .BOOSTER
         name = purchase?.name ?? ""
@@ -58,7 +56,7 @@ package final class PurchaseFormViewModel {
         choice.setsError
     }
 
-    /// The Product references of the chosen set, once loaded (creation only).
+    /// The Product references of the chosen set, once loaded.
     package var references: [ProductReference] {
         choice.references
     }
@@ -79,20 +77,10 @@ package final class PurchaseFormViewModel {
         sets.first { $0.code == setCode } ?? editing?.set.flatMap { $0.code == setCode ? $0 : nil }
     }
 
-    /// A single card purchase, edited by its price and day only: it has no type, set or name.
-    package var isSingleCard: Bool {
-        editing?.kind == .single_card
-    }
-
     /// A purchase linked to a Product reference gets its type, set and name from it: they are
     /// changed by changing the reference.
     package var isLinked: Bool {
         editing?.product_reference_id != nil
-    }
-
-    /// The product can be chosen: not for a single card, which is edited by its price and day only.
-    package var editsProduct: Bool {
-        !isSingleCard
     }
 
     /// Type, set and name are typed in: the way out of the list, a set without reference, or a
@@ -102,23 +90,22 @@ package final class PurchaseFormViewModel {
         !isLinked && (entersManually || (referencesLoaded && references.isEmpty))
     }
 
-    /// Whether the player can type the product in instead of picking a reference.
-    package var canEnterManually: Bool {
-        !isLinked
-    }
-
     /// The reference picked to link the purchase to; nil when it keeps the one it has.
     private var newReference: ProductReference? {
         guard let selectedReference, selectedReference.id != editing?.product_reference_id else { return nil }
         return selectedReference
     }
 
-    /// The references of the set by type, in the order of the types, each in the order of the API.
-    package var referenceGroups: [ProductReferenceGroup] {
-        choice.referenceGroups
+    /// A linked purchase still has its own reference, in its own set: it needs no reference loaded
+    /// to be saved, whether the list failed to load or no longer contains it.
+    private var keepsItsReference: Bool {
+        isLinked && !changesItsProduct && setCode == editing?.set?.code
     }
 
-    /// The step a creation is on: the set, the type, the product of that type, then the price and
+    /// The player went back to the tiles or to the list of the product of a linked purchase.
+    private var changesItsProduct = false
+
+    /// The step a creation or an edit is on: the set, the type, the product of that type, then the price and
     /// the day.
     package enum Step {
         case set
@@ -127,13 +114,16 @@ package final class PurchaseFormViewModel {
         case purchase
     }
 
-    /// The type the player picked for a new purchase, nil until step 2 is done.
+    /// The type the player picked, nil until step 2 is done.
     package private(set) var selectedType: SealedProductType?
 
-    /// The step of a creation, derived from what is chosen.
+    /// The step of a creation or an edit, derived from what is chosen.
     package var step: Step {
         if setCode == nil {
             return .set
+        }
+        if keepsItsReference {
+            return .purchase
         }
         if selectedType == nil {
             return .type
@@ -141,9 +131,10 @@ package final class PurchaseFormViewModel {
         return productChosen ? .purchase : .product
     }
 
-    /// A new purchase has its product once a reference is picked, or the typed-in entry is taken.
+    /// The purchase has its product once a reference is picked, the typed-in entry is taken, or a
+    /// linked purchase keeps its own reference.
     package var productChosen: Bool {
-        selectedReference != nil || (referencesLoaded && selectedType != nil && isManualEntry)
+        selectedReference != nil || keepsItsReference || (referencesLoaded && selectedType != nil && isManualEntry)
     }
 
     /// How many references the chosen set has of this type: what a type tile shows.
@@ -151,45 +142,44 @@ package final class PurchaseFormViewModel {
         references.count { $0.product_type == type }
     }
 
+    /// Whether a type tile can be picked: on a linked purchase, only a type the set has a reference
+    /// for, since the typed-in entry is not open to it.
+    package func isTypeEnabled(_ type: SealedProductType) -> Bool {
+        !isLinked || referenceCount(of: type) > 0
+    }
+
     /// The references of the chosen type, in the order of the API.
     package var referencesOfSelectedType: [ProductReference] {
         references.filter { $0.product_type == selectedType }
     }
 
-    /// The price is a positive amount, and a set is chosen unless the purchase has no product to
-    /// edit. The product is a reference, or the typed-in entry; a linked purchase keeps its
-    /// reference as long as its set is not changed. A new purchase also needs a type chosen for
-    /// the typed-in entry.
+    /// The price is a positive amount, a set is chosen, and so is the product: a reference, or the
+    /// typed-in entry with its type.
     package var canSubmit: Bool {
-        guard EuroInput.cents(from: priceText) != nil else { return false }
-        if !editsProduct {
-            return true
-        }
-        guard setCode != nil else { return false }
-        if !isEditing {
-            return productChosen
-        }
-        if isLinked {
-            return selectedReference != nil || setCode == editing?.set?.code
-        }
-        return selectedReference != nil || isManualEntry
+        EuroInput.cents(from: priceText) != nil && setCode != nil && productChosen
     }
 
     /// Loads the references of the chosen set and forgets the choice made for the previous one.
-    /// An edit keeps its way of entering the product; a linked purchase starts on its reference.
+    /// An edit starts on its purchase step in its own set: on its reference when linked, on its
+    /// typed-in entry otherwise.
     package func loadReferences() async {
-        if !isEditing {
-            entersManually = false
-            selectedType = nil
-        }
+        entersManually = false
+        changesItsProduct = false
+        selectedType = nil
         await choice.loadReferences()
-        if let id = editing?.product_reference_id, setCode == editing?.set?.code, selectedReference == nil {
+        guard let editing, setCode == editing.set?.code else { return }
+        if let id = editing.product_reference_id {
             selectedReference = references.first { $0.id == id }
+            selectedType = selectedReference?.product_type
+        } else if editing.kind == .sealed_product {
+            entersManually = true
+            selectedType = productType
         }
     }
 
     /// Picks a type tile. A type with no reference leads straight to the typed-in entry.
     package func chooseType(_ type: SealedProductType) {
+        changesItsProduct = true
         selectedType = type
         productType = type
         selectedReference = nil
@@ -198,6 +188,7 @@ package final class PurchaseFormViewModel {
 
     /// "Changer de type": back to the tiles.
     package func changeType() {
+        changesItsProduct = true
         selectedType = nil
         selectedReference = nil
         entersManually = false
@@ -205,6 +196,7 @@ package final class PurchaseFormViewModel {
 
     /// "Modifier": reopens the choice of the product, or of the type when it has no reference.
     package func changeProduct() {
+        changesItsProduct = true
         selectedReference = nil
         entersManually = false
         if referencesOfSelectedType.isEmpty {
@@ -214,13 +206,9 @@ package final class PurchaseFormViewModel {
 
     /// "Mon produit n'est pas dans la liste".
     package func enterManually() {
+        changesItsProduct = true
         selectedReference = nil
         entersManually = true
-    }
-
-    /// "Choisir dans la liste", on the edit form.
-    package func chooseFromList() {
-        entersManually = false
     }
 
     /// Set once a creation succeeded: the purchase whose detail the list opens.
@@ -246,7 +234,7 @@ package final class PurchaseFormViewModel {
                 } else if isManualEntry, let setCode {
                     .init(
                         amount_cents: amount,
-                        name: name,
+                        name: name.isEmpty ? nil : name,
                         product_type: productType,
                         purchased_on: day,
                         set_code: setCode

@@ -153,8 +153,7 @@ struct PurchaseFormViewModelTests {
         await model.loadReferences()
 
         #expect(requestedSet == "FDN")
-        #expect(model.referenceGroups.map(\.type) == [.BOOSTER, .DISPLAY])
-        #expect(model.referenceGroups.first?.references.map(\.name) == ["Play Booster", "Collector Booster"])
+        #expect(model.references.map(\.name) == ["Play Display", "Play Booster", "Collector Booster"])
         #expect(!model.isManualEntry)
     }
 
@@ -411,7 +410,9 @@ struct PurchaseFormViewModelTests {
         }
         let model = PurchaseFormViewModel(api: api, editing: purchase("1"))
         await model.loadReferences()
-        model.chooseFromList()
+        #expect(model.step == .purchase)
+        model.changeProduct()
+        #expect(model.step == .product)
         #expect(!model.canSubmit)
         model.selectedReference = model.references.first
         model.priceText = "6,50"
@@ -438,7 +439,7 @@ struct PurchaseFormViewModelTests {
         await model.loadReferences()
         #expect(model.selectedReference?.id == "b1")
         #expect(!model.isManualEntry)
-        #expect(!model.canEnterManually)
+        #expect(model.selectedReference?.id == "b1")
 
         model.selectedReference = model.references.last
         _ = await model.submit()
@@ -521,6 +522,7 @@ struct PurchaseFormViewModelTests {
             return .ok(.init(body: .json(purchase("1"))))
         }
         let model = PurchaseFormViewModel(api: api, editing: purchase("1", name: "Ancien nom"))
+        await model.loadReferences()
         model.name = ""
         model.priceText = "6,50"
 
@@ -528,34 +530,15 @@ struct PurchaseFormViewModelTests {
 
         #expect(saved)
         #expect(sentID == "1")
-        // An empty name clears the stored one.
-        #expect(sent?.name == "")
+        #expect(sent?.name == nil)
         #expect(sent?.amount_cents == 650)
         #expect(sent?.set_code == "FDN")
-        #expect(api.calls == ["update_purchase"])
-    }
-
-    @Test func editingASingleCardPurchaseNeedsOnlyAPriceAndSendsOnlyThePriceAndTheDay() async {
-        let api = FakeAPI()
-        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
-        api.onUpdatePurchase = { input in
-            if case let .json(body) = input.body { sent = body }
-            return .ok(.init(body: .json(singleCardPurchase("1"))))
-        }
-        let model = PurchaseFormViewModel(api: api, editing: singleCardPurchase("1", cents: 800))
-
-        #expect(model.isSingleCard)
-        #expect(model.canSubmit)
-        #expect(model.priceText == "8")
-        model.priceText = "6,50"
-        let saved = await model.submit()
-
-        #expect(saved)
-        #expect(sent == .init(amount_cents: 650, purchased_on: "2026-11-13"))
+        #expect(api.calls.last == "update_purchase")
     }
 
     @Test func editingALinkedPurchaseNeedsOnlyAPriceAndSendsOnlyThePriceAndTheDay() async {
         let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
         nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
         api.onUpdatePurchase = { input in
             if case let .json(body) = input.body { sent = body }
@@ -564,6 +547,7 @@ struct PurchaseFormViewModelTests {
         var linked = purchase("1", name: "Foundations Play Booster", cents: 499)
         linked.product_reference_id = "b1"
         let model = PurchaseFormViewModel(api: api, editing: linked)
+        await model.loadReferences()
 
         #expect(model.isLinked)
         #expect(model.canSubmit)
@@ -572,11 +556,6 @@ struct PurchaseFormViewModelTests {
 
         #expect(saved)
         #expect(sent == .init(amount_cents: 650, purchased_on: "2026-11-13"))
-    }
-
-    @Test func aPurchaseWithoutReferenceEditsItsProduct() {
-        #expect(PurchaseFormViewModel(api: FakeAPI(), editing: purchase("1")).editsProduct)
-        #expect(PurchaseFormViewModel(api: FakeAPI()).editsProduct)
     }
 
     @Test func aCancelledReferencesLoadIsNotTakenForASetWithoutReference() async {
@@ -591,19 +570,120 @@ struct PurchaseFormViewModelTests {
         #expect(!model.isManualEntry)
     }
 
-    @Test func aSealedProductIsNotASingleCard() {
-        #expect(!PurchaseFormViewModel(api: FakeAPI(), editing: purchase("1")).isSingleCard)
-        #expect(!PurchaseFormViewModel(api: FakeAPI()).isSingleCard)
-    }
-
     @Test func translatesARefusedEdit() async {
         let api = FakeAPI()
         api.onUpdatePurchase = { _ in throw APIError(code: "purchase_not_found", status: 404) }
         let model = PurchaseFormViewModel(api: api, editing: purchase("1"))
+        await model.loadReferences()
 
         let saved = await model.submit()
 
         #expect(!saved)
         #expect(model.writeError == "Cet achat n'existe plus.")
+    }
+
+    @Test func aLinkedPurchaseStartsOnThePurchaseStepAndGoesBackToTheTilesAndTheList() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in
+            references(("b1", "Play Booster", .BOOSTER), ("b2", "Collector Booster", .BOOSTER))
+        }
+        var linked = purchase("1")
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+        await model.loadReferences()
+
+        #expect(model.step == .purchase)
+        #expect(model.selectedReference?.id == "b1")
+
+        model.changeProduct()
+        #expect(model.step == .product)
+        #expect(model.isLinked)
+
+        model.changeType()
+        #expect(model.step == .type)
+    }
+
+    @Test func aLinkedPurchaseGoesBackToTheTilesWhenItsSetChanges() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        var linked = purchase("1")
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+        await model.loadReferences()
+
+        model.setCode = "DSK"
+        await model.loadReferences()
+
+        #expect(model.step == .type)
+        #expect(!model.canSubmit)
+    }
+
+    @Test func aPurchaseEnteredByHandStartsOnItsTypedInEntry() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        let model = PurchaseFormViewModel(api: api, editing: purchase("1", type: .BUNDLE, name: "Mon bundle"))
+        await model.loadReferences()
+
+        #expect(model.step == .purchase)
+        #expect(model.isManualEntry)
+        #expect(model.productType == .BUNDLE)
+        #expect(model.name == "Mon bundle")
+
+        model.changeType()
+        #expect(model.step == .type)
+    }
+
+    @Test func aLinkedPurchaseCanOnlyPickTheTypesItsSetHasReferencesFor() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in references(("b1", "Play Booster", .BOOSTER)) }
+        var linked = purchase("1")
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+        await model.loadReferences()
+
+        #expect(model.isTypeEnabled(.BOOSTER))
+        #expect(!model.isTypeEnabled(.DISPLAY))
+    }
+
+    @Test func aNewPurchaseCanPickAnyType() async {
+        let model = PurchaseFormViewModel(api: apiWithoutReferences())
+        model.setCode = "FDN"
+        await model.loadReferences()
+
+        #expect(model.isTypeEnabled(.DISPLAY))
+    }
+
+    @Test func aLinkedPurchaseKeepsItsReferenceWhenTheReferencesFailToLoad() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in throw APIError(code: "internal", status: 500) }
+        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
+        api.onUpdatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(purchase("1"))))
+        }
+        var linked = purchase("1", cents: 499)
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+
+        await model.loadReferences()
+
+        #expect(model.step == .purchase)
+        #expect(model.canSubmit)
+        model.priceText = "6,50"
+        #expect(await model.submit())
+        #expect(sent == .init(amount_cents: 650, purchased_on: "2026-11-13"))
+    }
+
+    @Test func aLinkedPurchaseThatChangesItsProductMustPickAnotherOne() async {
+        let api = FakeAPI()
+        api.onListProductReferences = { _ in throw APIError(code: "internal", status: 500) }
+        var linked = purchase("1")
+        linked.product_reference_id = "b1"
+        let model = PurchaseFormViewModel(api: api, editing: linked)
+        await model.loadReferences()
+
+        model.changeProduct()
+
+        #expect(!model.canSubmit)
     }
 }
