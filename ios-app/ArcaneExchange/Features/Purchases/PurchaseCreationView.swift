@@ -4,21 +4,20 @@ import SwiftUI
 
 /// The full-screen creation of a sealed product purchase, in steps: the set, the type among five
 /// tiles, the Product reference of that type (or the typed-in entry), then the price and the day.
-/// It ends on "Créer et scanner" or "Créer sans ouvrir".
+/// It ends on the ✓ of the bar, which hands the created purchase back to the caller.
 ///
 /// No `#Preview` here on purpose: the screen loads the sets and the Product references from the
 /// API on `.task`, which hangs the Xcode preview agent. The pieces it composes
 /// (`PurchaseTypeTiles`, `PurchaseChosenProduct`) carry the previews instead.
 struct PurchaseCreationView: View {
     @State private var model: PurchaseFormViewModel
-    private let onSaved: () -> Void
+    private let onCreated: (Purchase) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(AppRouter.self) private var router
 
-    init(api: any APIProtocol, onSaved: @escaping () -> Void) {
+    init(api: any APIProtocol, onCreated: @escaping (Purchase) -> Void) {
         _model = State(initialValue: PurchaseFormViewModel(api: api))
-        self.onSaved = onSaved
+        self.onCreated = onCreated
     }
 
     var body: some View {
@@ -54,11 +53,15 @@ struct PurchaseCreationView: View {
             .navigationTitle("Nouvel achat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
                 }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Créer l'achat", systemImage: "checkmark") { create() }
+                        .labelStyle(.iconOnly)
+                        .disabled(!model.canSubmit || model.isSaving)
+                }
             }
-            .safeAreaInset(edge: .bottom) { actions }
             .task { await model.loadSets() }
             .task(id: model.setCode) { await model.loadReferences() }
         }
@@ -126,27 +129,10 @@ struct PurchaseCreationView: View {
         )
     }
 
-    private var actions: some View {
-        VStack(spacing: 8) {
-            Button {
-                create(andScan: true)
-            } label: {
-                Label("Créer et scanner", systemImage: "viewfinder")
-                    .frame(maxWidth: .infinity)
-            }
-            Button("Créer sans ouvrir") { create(andScan: false) }
-        }
-        .disabled(!model.canSubmit || model.isSaving)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(.bar)
-    }
-
-    private func create(andScan: Bool) {
+    private func create() {
         Task {
-            let created = andScan ? await model.createAndScan(router: router) : await model.submit()
-            if created {
-                onSaved()
+            if await model.submit(), let created = model.createdPurchase {
+                onCreated(created)
                 dismiss()
             }
         }
