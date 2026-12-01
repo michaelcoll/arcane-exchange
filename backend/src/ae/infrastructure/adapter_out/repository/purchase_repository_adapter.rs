@@ -345,7 +345,7 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
         // Ownership first: another player's Purchase is not found, not empty.
         self.find(user_id, id).await?;
 
-        // The trend comes from the last Cardmarket prices (ADR-0013) of the finish: they do not
+        // The trend comes from the last Cardmarket prices (ADR-0011) of the finish: they do not
         // depend on the language. Read here, never stored with the Purchase.
         let rows = sqlx::query!(
             r#"

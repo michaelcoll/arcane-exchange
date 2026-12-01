@@ -1,6 +1,6 @@
 ---
 date: 2026-11-20
-status: accepted
+formerly: ADR-0027
 ---
 
 # Le taux d'inclusion EDHREC est indexé par nom de carte

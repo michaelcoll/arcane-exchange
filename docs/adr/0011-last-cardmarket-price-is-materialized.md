@@ -1,5 +1,7 @@
 ---
 date: 2026-09-04
+status: amended by PDR-0008
+formerly: ADR-0013
 ---
 
 # Le dernier prix connu d'une carte est matérialisé, et l'ordre de rafraîchissement est contraignant
@@ -10,6 +12,9 @@ connaissait que les cartes possédées par quelqu'un, et ne pouvait donc pas ser
 référence. Le calcul est désormais matérialisé une fois, indépendamment de toute possession, et
 devient le seul endroit où l'agrégat est fait — la vue des collections s'y adosse au lieu de le
 refaire.
+
+_Amendé par le PDR-0008 : une carte peut exister sans être possédée par personne ; les vues construites
+sur la possession ne peuvent plus le supposer._
 
 Le prix n'est plus lu en temps réel : c'est la contrepartie assumée de la matérialisation.
 

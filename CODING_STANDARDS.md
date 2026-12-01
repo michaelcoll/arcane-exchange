@@ -31,7 +31,7 @@ rustfmt, clippy, ESLint, Prettier, SwiftLint or SwiftFormat already reports is l
   `trade_settings/get_visibility.rs`; `get` for a trait with no verb, `stats/get.rs`): one use case per file,
   one folder per resource even with a single use case, the service struct keeps its full name. Code shared by the use
   cases of a resource goes in the parent module `service/<resource>.rs`, its shared test fixtures in a test module of
-  that parent; `service/` holds nothing but use cases (ADR 0019).
+  that parent; `service/` holds nothing but use cases (ADR-0017).
 - **Service tests**: test a service in a `mod tests` at the bottom of its own file, against the `mockall` mocks of its
   ports (`#[cfg_attr(test, automock)]` on the trait): the test needs no database and no HTTP.
 - **Controller tests**: test a controller in the `tests.rs` of its folder, driving the router with `oneshot` on an
@@ -73,7 +73,7 @@ Token names and values: [design-system.instructions.md](.claude/instructions/des
   (`lucide:github` is deprecated).
 - **API errors**: read a caught API error with `readApiError` (`app/utils/api-error.ts`) and show its `message`, never
   the raw error response (`e.data.error`, `e.statusCode`, `e.response.status`) nor an `instanceof` test: the API's
-  message is technical and in English (ADR 0018), and `useAsyncData` rewraps the error, keeping only its status and body.
+  message is technical and in English (ADR-0016), and `useAsyncData` rewraps the error, keeping only its status and body.
 - **Resource services**: make each function of a `use<Resource>Service` composable return a typed promise
   (`Promise<T>`, `T` from `app/bindings/`) through `useApi`, and let its caller — page or component — wrap it in
   `useAsyncData` under a key it picks; never `useAsyncData`, a cache key or a `MaybeRefOrGetter` in a service: the
@@ -116,7 +116,7 @@ Token names and values: [design-system.instructions.md](.claude/instructions/des
 - **API errors**: read only the success of a call through the generated accessor (`.ok`, `.noContent`…) and catch a
   failure with `APIError.read` (`ArcaneExchangeCore/Networking/APIError.swift`), showing its `message` and testing
   its `code`, never a generated error case, a status or a `switch` on the `Output`: the client middleware raises
-  every failure as an `APIError` (ADR 0020), whose messages mirror the web's. A cancelled call is not a failure: it
+  every failure as an `APIError` (ADR-0018), whose messages mirror the web's. A cancelled call is not a failure: it
   comes out as is, and a caller tells it apart with `APIError.isCancellation` before `APIError.read`.
 
 ## Complementary sources

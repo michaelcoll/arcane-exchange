@@ -1,6 +1,6 @@
 ---
-status: amended by ADR-0015
 date: 2026-07-08
+status: amended by ADR-0013
 ---
 
 # L'identité d'une carte est une clé composite métier
@@ -17,4 +17,4 @@ d'une carte dépendante de la disponibilité d'un service tiers et non détermin
   désigne une carte transporte ses composantes séparément.
 - Une résolution par identifiant Scryfall peut correspondre à plusieurs cartes : elle doit être
   rendue déterministe par un ordre explicite, jamais laissée arbitraire.
-- La finition faisait initialement partie de cette clé ; l'ADR-0015 l'en a retirée.
+- La finition faisait initialement partie de cette clé ; l'ADR-0013 l'en a retirée.

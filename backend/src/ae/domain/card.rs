@@ -149,7 +149,7 @@ impl Display for CopyId {
 pub enum CollectionEntry {
     Mine {
         quantity: u8,
-        /// Price in cents; `None` when the copies have no purchase price (ADR-0023).
+        /// Price in cents; `None` when the copies have no purchase price (PDR-0009).
         purchase_price: Option<u32>,
         added_at: chrono::DateTime<chrono::Utc>,
         /// `true` if this card is engaged in one of the owner's trades in `ONE_ACCEPTED` or

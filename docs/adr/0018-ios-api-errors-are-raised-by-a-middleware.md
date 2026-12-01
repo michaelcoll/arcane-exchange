@@ -1,5 +1,6 @@
 ---
 date: 2026-10-15
+formerly: ADR-0020
 ---
 
 # iOS : les erreurs de l'API sont levées par un middleware, jamais lues dans les Output générés
@@ -7,7 +8,7 @@ date: 2026-10-15
 Chaque appel de l'app iOS faisait un switch sur l'`Output` généré de son opération. On en compte 36,
 chacun avec son enum distinct et sans protocole commun. Le résultat : le traitement des 401 était
 dupliqué et incohérent, et les messages étaient déduits du statut HTTP au lieu du code stable
-d'ADR-0018. Désormais, un middleware du client transforme toute réponse ≥ 400, ainsi que tout échec
+d'ADR-0016. Désormais, un middleware du client transforme toute réponse ≥ 400, ainsi que tout échec
 réseau, en une seule erreur `APIError`. Cette erreur porte le code, le statut et le message en
 français. Les appelants ne lisent que le cas de succès, par les accesseurs générés, et les cas
 d'erreur typés des `Output` ne sont jamais lus.

@@ -1,6 +1,7 @@
 ---
-status: accepted, amends ADR-0010, ADR-0014
 date: 2026-11-05
+status: amends PDR-0005, ADR-0011, ADR-0012
+formerly: ADR-0022
 ---
 
 # La plateforme fait foi pour la collection
@@ -22,11 +23,10 @@ qu'à l'amorcer.
 
 - La collection s'édite sur la plateforme : ajout par recherche dans le catalogue, quantité,
   finition, retrait, et gestion des binders (création, renommage, suppression, déplacement). La
-  conséquence « l'import fait foi » de l'ADR-0010 tombe : un binder est créé par le joueur.
+  conséquence « l'import fait foi » du PDR-0005 tombe : un binder est créé par le joueur.
 - L'import reste un remplacement intégral, réservé au chargement initial ou à une remise à zéro
   explicitement confirmée. Il continue d'écarter les tokens et les proxies, qui ne sont pas des
   exemplaires.
-- Un Trade `COMPLETED` transfère ses cartes : elles sont retirées des binders ouverts à l'échange du
+- Un Trade terminé transfère ses cartes : elles sont retirées des binders ouverts à l'échange du
   cédant et rangées dans le binder de réception du receveur.
-- Une carte peut exister sans être possédée par personne : les vues construites sur la possession
-  ne peuvent plus le supposer.
+- Une carte peut exister sans être possédée par personne.

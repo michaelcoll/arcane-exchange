@@ -1,7 +1,7 @@
 import APIClient
 import Foundation
 
-/// One printing of the scan index (ADR-0024), keyed by set and collector number.
+/// One printing of the scan index (ADR-0020), keyed by set and collector number.
 package struct ScanIndexEntry: Codable, Hashable, Sendable {
     package let setCode: String
     package let collectorNumber: String

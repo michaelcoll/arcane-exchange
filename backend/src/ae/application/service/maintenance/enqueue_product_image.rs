@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use std::sync::Arc;
 use uuid::Uuid;
 
-/// Downloads the image of a Product reference from TCGplayer and stores it (ADR-0028).
+/// Downloads the image of a Product reference from TCGplayer and stores it (ADR-0023).
 ///
 /// A "not found" is recorded and the reference is never queued again. A technical error fails the
 /// resolution: the reference stays pending, and the next refresh queues it again.

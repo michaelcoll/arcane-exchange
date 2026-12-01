@@ -86,7 +86,7 @@ export interface TradeViewConfirmation {
   tone: 'primary' | 'down';
 }
 
-/** Everything the Trade screen tells the player, from the "me / partner" point of view (ADR 0005). */
+/** Everything the Trade screen tells the player, from the "me / partner" point of view (ADR-0004). */
 export interface TradeView {
   status: TradeStatusParam;
   presentation: TradeStatusPresentation;

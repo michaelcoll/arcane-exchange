@@ -1,6 +1,6 @@
 ---
-status: accepted
 date: 2026-11-12
+formerly: ADR-0025
 ---
 
 # Sur iOS, tout ce qui n'est pas un écran vit dans un framework partagé

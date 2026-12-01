@@ -221,7 +221,7 @@ async fn lock_entry(
 
 /// The copies the accepted Trades commit of the player's card in each finish: the sum of their
 /// `trade_card` quantities in `ONE_ACCEPTED` and `FULLY_ACCEPTED` Trades. Read, never stored
-/// (ADR-0008).
+/// (ADR-0006).
 async fn reserved_quantities(
     conn: &mut PgConnection,
     user_id: &UserId,
@@ -430,7 +430,7 @@ pub(super) async fn add_copies(
 }
 
 /// Records the Purchase of the copies just added, with its one line of content. Its content has no
-/// link to the entry, so what the entry later becomes does not change it (ADR-0023).
+/// link to the entry, so what the entry later becomes does not change it (PDR-0009).
 async fn insert_single_card_purchase(
     conn: &mut PgConnection,
     user_id: &UserId,

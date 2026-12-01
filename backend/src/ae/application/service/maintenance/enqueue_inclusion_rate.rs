@@ -8,7 +8,7 @@ use crate::domain::inclusion_rate::InclusionRate;
 use async_trait::async_trait;
 use std::sync::Arc;
 
-/// Fetches a card name's inclusion rate on EDHREC (ADR-0027).
+/// Fetches a card name's inclusion rate on EDHREC (ADR-0022).
 ///
 /// The queue is keyed by card, the rate by English name: `pending` offers one card per name
 /// without a rate, and `resolve` stores the rate under that name. A name EDHREC does not know, or

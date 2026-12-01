@@ -813,7 +813,7 @@ extension Components {
             }
         }
         /// Body of every error response. `error` is a technical message, for diagnosis only; clients
-        /// translate `code` into what they show the user (ADR 0018).
+        /// translate `code` into what they show the user (ADR-0016).
         ///
         /// - Remark: Generated from `#/components/schemas/ErrorResponse`.
         public struct ErrorResponse: Codable, Hashable, Sendable {

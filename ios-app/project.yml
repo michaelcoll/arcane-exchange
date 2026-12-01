@@ -128,7 +128,7 @@ targets:
             localhost:
               NSExceptionAllowsInsecureHTTPLoads: true
 
-  # Everything that is not a screen (ADR 0025): models, view models, networking, config, the
+  # Everything that is not a screen (ADR-0021): models, view models, networking, config, the
   # widget views and the color sets. The app embeds it, the widget extension links it, and
   # `ArcaneExchangeCoreTests` runs against it alone, with no host app. Types the other targets see are
   # `package` (see `SWIFT_PACKAGE_NAME` in Config/Shared.xcconfig).

@@ -1,5 +1,7 @@
 ---
 date: 2026-09-09
+status: amended by PDR-0008
+formerly: ADR-0014
 ---
 
 # L'import de collection est asynchrone et suivi en base

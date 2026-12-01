@@ -11,7 +11,7 @@ export const useApi = () => {
         : options.headers;
       return await $fetch<T>(`${config.public.apiBase}${path}`, { ...options, headers });
     } catch (e) {
-      // Callers only ever see an `ApiError` (ADR 0018), to read with `readApiError`.
+      // Callers only ever see an `ApiError` (ADR-0016), to read with `readApiError`.
       throw readApiError(e);
     }
   };

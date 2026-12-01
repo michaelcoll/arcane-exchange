@@ -28,7 +28,7 @@ impl AddTradeCardService {
 #[async_trait]
 impl AddTradeCardUseCase for AddTradeCardService {
     /// Ensures `card_id` figures on `owner_username`'s side of the trade, at one copy: a card
-    /// already there is left untouched (ADR-0021).
+    /// already there is left untouched (ADR-0019).
     async fn add_card(
         &self,
         trade_id: TradeId,

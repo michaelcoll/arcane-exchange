@@ -1,7 +1,7 @@
 import APIClient
 import Foundation
 
-/// An in-memory `APIProtocol` for view model tests (ADR 0020): no network, no middleware.
+/// An in-memory `APIProtocol` for view model tests (ADR-0018): no network, no middleware.
 ///
 /// Configure an operation by assigning its `on...` closure, which returns the generated
 /// `Output` or throws an `APIError` as the live client would:
