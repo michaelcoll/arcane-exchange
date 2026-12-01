@@ -227,8 +227,11 @@ pub struct PurchaseContentLineResponse {
     pub collector_number: String,
     pub language_code: String,
     pub name: String,
+    pub rarity_code: String,
     /// Front image, `null` while it is pending.
     pub image_url: Option<String>,
+    /// Back image of a double-faced card, like `image_url`; `null` for a single-faced card.
+    pub image_back_url: Option<String>,
     pub foil: bool,
     /// Copies of this card and finish the Purchase brought.
     pub quantity: u32,
@@ -239,13 +242,15 @@ pub struct PurchaseContentLineResponse {
 
 impl From<PurchaseContentLine> for PurchaseContentLineResponse {
     fn from(line: PurchaseContentLine) -> Self {
-        let (image_url, _) = card_image_urls(&line.card_id, line.image);
+        let (image_url, image_back_url) = card_image_urls(&line.card_id, line.image);
         Self {
             set_code: line.card_id.impression.set_code.to_string(),
             collector_number: line.card_id.impression.collector_number,
             language_code: line.card_id.language_code.to_string(),
             name: line.name,
+            rarity_code: line.rarity_code.to_string(),
             image_url,
+            image_back_url,
             foil: line.foil,
             quantity: line.quantity,
             trend_cents: line.trend_cents,

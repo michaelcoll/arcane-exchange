@@ -11,7 +11,10 @@ struct PurchaseContentGrid: View {
     var body: some View {
         LazyVGrid(columns: columns, spacing: 14) {
             ForEach(lines, id: \.self) { line in
-                PurchaseContentTile(line: line)
+                NavigationLink(value: CardDetailRoute(card: CardBaseInfo(line))) {
+                    PurchaseContentTile(line: line)
+                }
+                .buttonStyle(.plain)
             }
         }
     }

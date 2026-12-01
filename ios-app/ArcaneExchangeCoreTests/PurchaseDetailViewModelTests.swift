@@ -16,6 +16,7 @@ private func line(
         language_code: "FR",
         name: name,
         quantity: quantity,
+        rarity_code: "C",
         set_code: "FDN",
         trend_cents: trend
     )

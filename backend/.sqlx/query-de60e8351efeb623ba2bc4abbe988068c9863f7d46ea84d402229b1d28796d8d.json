@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT pc.set_code, pc.collector_number, pc.language_code, pc.foil, pc.quantity,\n                   c.name, c.image_source AS \"image_source?\", c.image_has_back,\n                   lp.trend AS \"trend?\"\n            FROM purchase_content pc\n                     JOIN card c ON (c.set_code, c.collector_number, c.language_code) =\n                                    (pc.set_code, pc.collector_number, pc.language_code)\n                     LEFT JOIN mv_last_cardmarket_prices lp\n                               ON (lp.set_code, lp.collector_number, lp.foil) =\n                                  (pc.set_code, pc.collector_number, pc.foil)\n            WHERE pc.purchase_id = $1\n            ORDER BY c.name, pc.set_code, pc.collector_number, pc.language_code, pc.foil\n            ",
+  "query": "\n            SELECT pc.set_code, pc.collector_number, pc.language_code, pc.foil, pc.quantity,\n                   c.name, c.image_source AS \"image_source?\", c.image_has_back,\n                   lp.trend AS \"trend?\", c.rarity\n            FROM purchase_content pc\n                     JOIN card c ON (c.set_code, c.collector_number, c.language_code) =\n                                    (pc.set_code, pc.collector_number, pc.language_code)\n                     LEFT JOIN mv_last_cardmarket_prices lp\n                               ON (lp.set_code, lp.collector_number, lp.foil) =\n                                  (pc.set_code, pc.collector_number, pc.foil)\n            WHERE pc.purchase_id = $1\n            ORDER BY c.name, pc.set_code, pc.collector_number, pc.language_code, pc.foil\n            ",
   "describe": {
     "columns": [
       {
@@ -101,6 +101,17 @@
             "name": "trend"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "rarity",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "card",
+            "name": "rarity"
+          }
+        }
       }
     ],
     "parameters": {
@@ -117,8 +128,9 @@
       false,
       true,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "54d9ec47211e067e693c9850dd3e5031dce62b9726c27e53c94a22432f354eaa"
+  "hash": "de60e8351efeb623ba2bc4abbe988068c9863f7d46ea84d402229b1d28796d8d"
 }

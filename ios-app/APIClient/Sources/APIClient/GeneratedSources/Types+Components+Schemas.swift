@@ -1191,6 +1191,10 @@ extension Components {
             public var collector_number: Swift.String
             /// - Remark: Generated from `#/components/schemas/PurchaseContentLineResponse/foil`.
             public var foil: Swift.Bool
+            /// Back image of a double-faced card, like `image_url`; `null` for a single-faced card.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PurchaseContentLineResponse/image_back_url`.
+            public var image_back_url: Swift.String?
             /// Front image, `null` while it is pending.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseContentLineResponse/image_url`.
@@ -1203,6 +1207,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseContentLineResponse/quantity`.
             public var quantity: Swift.Int32
+            /// - Remark: Generated from `#/components/schemas/PurchaseContentLineResponse/rarity_code`.
+            public var rarity_code: Swift.String
             /// - Remark: Generated from `#/components/schemas/PurchaseContentLineResponse/set_code`.
             public var set_code: Swift.String
             /// Current Cardmarket trend price of the card in its finish, in cents; `null` when
@@ -1215,38 +1221,46 @@ extension Components {
             /// - Parameters:
             ///   - collector_number:
             ///   - foil:
+            ///   - image_back_url: Back image of a double-faced card, like `image_url`; `null` for a single-faced card.
             ///   - image_url: Front image, `null` while it is pending.
             ///   - language_code:
             ///   - name:
             ///   - quantity: Copies of this card and finish the Purchase brought.
+            ///   - rarity_code:
             ///   - set_code:
             ///   - trend_cents: Current Cardmarket trend price of the card in its finish, in cents; `null` when
             public init(
                 collector_number: Swift.String,
                 foil: Swift.Bool,
+                image_back_url: Swift.String? = nil,
                 image_url: Swift.String? = nil,
                 language_code: Swift.String,
                 name: Swift.String,
                 quantity: Swift.Int32,
+                rarity_code: Swift.String,
                 set_code: Swift.String,
                 trend_cents: Swift.Int32? = nil
             ) {
                 self.collector_number = collector_number
                 self.foil = foil
+                self.image_back_url = image_back_url
                 self.image_url = image_url
                 self.language_code = language_code
                 self.name = name
                 self.quantity = quantity
+                self.rarity_code = rarity_code
                 self.set_code = set_code
                 self.trend_cents = trend_cents
             }
             public enum CodingKeys: String, CodingKey {
                 case collector_number
                 case foil
+                case image_back_url
                 case image_url
                 case language_code
                 case name
                 case quantity
+                case rarity_code
                 case set_code
                 case trend_cents
             }

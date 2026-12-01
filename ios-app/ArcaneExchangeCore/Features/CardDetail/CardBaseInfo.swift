@@ -4,9 +4,8 @@ import Foundation
 /// number, language), the finish to show, and what the header draws (name, rarity, artwork).
 /// Nothing private travels with it — the detail loads the player's copies itself.
 ///
-/// Every screen that shows a card builds one from what it already holds: `init(_: CollectionCard)`
-/// `init(_: SearchCard)` and `init(_: TradeCard)`; a purchase line uses the memberwise
-/// initializer with the rarity code and image paths its API response carries.
+/// Every screen that shows a card builds one from what it already holds: `init(_: CollectionCard)`,
+/// `init(_: SearchCard)`, `init(_: PurchaseContentLine)` and `init(_: TradeCard)`.
 package struct CardBaseInfo: Hashable, Sendable {
     package let setCode: String
     package let collectorNumber: String
@@ -65,6 +64,19 @@ package struct CardBaseInfo: Hashable, Sendable {
             rarityCode: card.rarity_code,
             imagePath: card.image_url,
             imageBackPath: card.image_back_url
+        )
+    }
+
+    package init(_ line: PurchaseContentLine) {
+        self.init(
+            setCode: line.set_code,
+            collectorNumber: line.collector_number,
+            languageCode: line.language_code,
+            foil: line.foil,
+            name: line.name,
+            rarityCode: line.rarity_code,
+            imagePath: line.image_url,
+            imageBackPath: line.image_back_url
         )
     }
 
