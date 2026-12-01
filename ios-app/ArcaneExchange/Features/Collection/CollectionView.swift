@@ -50,9 +50,9 @@ struct CollectionView: View {
                 .onChange(of: model.filters) {
                     Task { await model.paginator.reload() }
                 }
-                .navigationDestination(for: CardDetailRoute.self) { route in
+                .navigationDestination(for: CollectionCardRoute.self) { route in
                     CardDetailView(card: route.card, api: api)
-                        .navigationTransition(.zoom(sourceID: route.card.scryfall_id, in: cardTransition))
+                        .navigationTransition(.zoom(sourceID: route.card, in: cardTransition))
                 }
                 .navigationDestination(for: CardOffersRoute.self) { route in
                     CardOffersView(card: route.card, api: api)

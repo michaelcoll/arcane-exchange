@@ -3,20 +3,10 @@ import Testing
 @testable import ArcaneExchangeCore
 
 struct OwnedCopiesFiguresTests {
-    private func entry(purchasePrice: Int32?) -> CollectionEntry {
-        .init(added_at: "2026-01-05T10:00:00Z", purchase_price: purchasePrice, quantity: 2)
-    }
-
-    @Test func showsThePurchasePriceAndTheSpreadWhenThereIsOne() {
-        let figures = OwnedCopiesFigures(entry: entry(purchasePrice: 980), trendCents: 1240)
-        #expect(figures.purchaseCents == 980)
-        #expect(figures.spread?.kind == .gain)
-    }
-
     @Test func showsNeitherAPurchasePriceNorASpreadWhenTheCopiesHaveNone() {
-        let figures = OwnedCopiesFigures(entry: entry(purchasePrice: nil), trendCents: 1240)
-        #expect(figures.purchaseCents == nil)
-        #expect(figures.spread == nil)
+        let figures = OwnedCopiesFigures(entries: [detail("a", quantity: 2, price: nil)], foil: false, trendCents: 1240)
+        #expect(figures?.purchaseCents == nil)
+        #expect(figures?.spread == nil)
     }
 
     private func detail(_ id: String, foil: Bool = false, quantity: Int32, price: Int32?) -> CollectionEntryDetail {

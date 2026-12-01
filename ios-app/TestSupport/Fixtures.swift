@@ -36,16 +36,14 @@ func searchCard(_ id: String) -> SearchCard {
     )
 }
 
-func testCard() -> CollectionCard {
-    CollectionCard(
-        collector_number: "243",
-        foil: false,
-        language_code: "fr",
+func testCard(foil: Bool = false) -> CardBaseInfo {
+    CardBaseInfo(
+        setCode: "FIN",
+        collectorNumber: "243",
+        languageCode: "fr",
+        foil: foil,
         name: "The Soul Stone",
-        rarity_code: "R",
-        reserved: false,
-        scryfall_id: "7a79190f-de60-4eb6-b925-594eb76ca8c3",
-        set_code: "FIN"
+        rarityCode: "R"
     )
 }
 

@@ -115,6 +115,6 @@ struct CollectionEntryEditSheet: View {
 #Preview {
     CollectionEntryEditSheet(
         entry: .preview,
-        model: CollectionEntriesViewModel(card: CollectionCard.previewGrid[0], api: APIClientFactory.preview)
+        model: CollectionEntriesViewModel(card: .preview, api: APIClientFactory.preview)
     )
 }

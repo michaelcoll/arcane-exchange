@@ -2,15 +2,14 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
-/// Routes pushed onto whichever `NavigationStack` shows a card list. Both carry the whole
-/// card: the list already holds it, so the detail and owners screens open without another
-/// round-trip.
+/// Routes pushed onto whichever `NavigationStack` shows a card. Both carry the card's base
+/// info only: whatever is private to the player is loaded by the screen itself.
 struct CardDetailRoute: Hashable {
-    let card: CollectionCard
+    let card: CardBaseInfo
 }
 
 struct CardOffersRoute: Hashable {
-    let card: CollectionCard
+    let card: CardBaseInfo
 }
 
 /// A modifier rather than a plain extension: the card screens are built from the environment's API.

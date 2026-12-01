@@ -4,7 +4,7 @@ import SwiftUI
 /// The card screen's hero: the artwork at full width, lifted off the page by its halo. A
 /// double-faced card turns over to its back with the button in its corner.
 struct CardDetailArtwork: View {
-    let card: CollectionCard
+    let card: CardBaseInfo
 
     /// Which face is shown; switches halfway through the turn, when the card is edge-on.
     @State private var showsBack = false
@@ -34,10 +34,10 @@ struct CardDetailArtwork: View {
     @ViewBuilder private var faces: some View {
         let turns = !reduceMotion
         ZStack {
-            face(card.image_url)
+            face(card.imagePath)
                 .opacity(showsBack ? 0 : 1)
-            if card.image_back_url != nil {
-                face(card.image_back_url)
+            if card.imageBackPath != nil {
+                face(card.imageBackPath)
                     .rotation3DEffect(.degrees(turns ? 180 : 0), axis: (x: 0, y: 1, z: 0))
                     .opacity(showsBack ? 1 : 0)
             }
@@ -51,7 +51,7 @@ struct CardDetailArtwork: View {
     }
 
     @ViewBuilder private var flipButton: some View {
-        if card.image_back_url != nil {
+        if card.imageBackPath != nil {
             Button {
                 flip()
             } label: {
@@ -82,18 +82,15 @@ struct CardDetailArtwork: View {
 
 #Preview {
     CardDetailArtwork(
-        card: CollectionCard(
-            collector_number: "243",
+        card: CardBaseInfo(
+            setCode: "SOA",
+            collectorNumber: "243",
+            languageCode: "fr",
             foil: true,
-            image_back_url: "/card-images/SOA_243_EN_back.webp?v=gatherer",
-            image_url: "/card-images/SOA_243_EN.webp?v=gatherer",
-            language_code: "fr",
             name: "The Soul Stone",
-            price_guide: .init(avg: 870, low: 830, trend: 900),
-            rarity_code: "M",
-            reserved: false,
-            scryfall_id: "7a79190f-de60-4eb6-b925-594eb76ca8c3",
-            set_code: "SOA"
+            rarityCode: "M",
+            imagePath: "/card-images/SOA_243_EN.webp?v=gatherer",
+            imageBackPath: "/card-images/SOA_243_EN_back.webp?v=gatherer"
         )
     )
     .padding(40)

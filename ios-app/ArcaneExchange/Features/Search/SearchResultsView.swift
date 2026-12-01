@@ -154,7 +154,7 @@ struct SearchResultsGrid: View {
 
                 LazyVGrid(columns: columns, spacing: 18) {
                     ForEach(model.paginator.items, id: \.self) { card in
-                        NavigationLink(value: CardDetailRoute(card: card.asCollectionCard)) {
+                        NavigationLink(value: CardDetailRoute(card: CardBaseInfo(card))) {
                             SearchCardCell(card: card)
                         }
                         .buttonStyle(.plain)

@@ -5,14 +5,6 @@ package struct OwnedCopiesFigures: Equatable {
     package let purchaseCents: Int?
     package let spread: PurchaseSpread?
 
-    /// From the aggregated entry the card list came with: what the screen shows until the
-    /// entries are read.
-    package init(entry: CollectionEntry, trendCents: Int?) {
-        quantity = Int(entry.quantity)
-        purchaseCents = entry.purchase_price.map(Int.init)
-        spread = PurchaseSpread(purchaseCents: purchaseCents, trendCents: trendCents)
-    }
-
     /// From the entries read, so an edit, a move or a removal shows at once: the copies of the
     /// finish all binders together, at the average of the prices present weighted by quantity
     /// (the server's merge rule). `nil` when the player has none of the finish.

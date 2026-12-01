@@ -2,22 +2,14 @@ import ArcaneExchangeCore
 import SwiftUI
 
 /// What the user owns of this card: how many, what they paid, and how the trend has moved
-/// since. Shown only when the card is in their collection.
+/// since. Shown only when the card is in their collection, in either finish.
 struct CardOwnedCopies: View {
-    let entry: CollectionEntry
-    let foil: Bool
+    /// The figures of the displayed finish; `nil` when the player only has the other one.
+    let figures: OwnedCopiesFigures?
     let trendCents: Int?
     let entries: CollectionEntriesViewModel
 
     @State private var editing: CollectionEntryDetail?
-
-    /// The figures of the card's finish: those of the entries once read, so they follow an edit,
-    /// a move or a removal; the card list's until then.
-    private var figures: OwnedCopiesFigures? {
-        entries.hasLoaded
-            ? OwnedCopiesFigures(entries: entries.entries, foil: foil, trendCents: trendCents)
-            : OwnedCopiesFigures(entry: entry, trendCents: trendCents)
-    }
 
     var body: some View {
         CardDetailGroup(header: "Dans ma collection") {
@@ -69,10 +61,9 @@ extension CollectionEntryDetail: @retroactive Identifiable {}
 
 #Preview {
     CardOwnedCopies(
-        entry: .init(added_at: "2026-01-05T10:00:00Z", purchase_price: 980, quantity: 2),
-        foil: false,
+        figures: OwnedCopiesFigures(entries: [.preview], foil: false, trendCents: 1240),
         trendCents: 1240,
-        entries: CollectionEntriesViewModel(card: CollectionCard.previewGrid[0], api: APIClientFactory.preview)
+        entries: CollectionEntriesViewModel(card: .preview, api: APIClientFactory.preview)
     )
     .padding()
 }

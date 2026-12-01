@@ -6,12 +6,12 @@ import SwiftUI
 /// cheapest first, reserved copies last. Tapping a row — the whole row, see `CardOfferRow` —
 /// opens the trade with that player, this card already on the table. A reserved row is inert.
 struct CardOffersView: View {
-    let card: CollectionCard
+    let card: CardBaseInfo
 
     @State private var model: CardOffersViewModel
     @Environment(\.tradeNavigator) private var openTrade
 
-    init(card: CollectionCard, api: any APIProtocol) {
+    init(card: CardBaseInfo, api: any APIProtocol) {
         self.card = card
         _model = State(initialValue: CardOffersViewModel(card: card, api: api))
     }
@@ -86,7 +86,7 @@ struct CardOffersView: View {
 
     private var cardRow: some View {
         HStack(spacing: 12) {
-            CardImageView(url: CardArtwork.url(imagePath: card.image_url))
+            CardImageView(url: CardArtwork.url(imagePath: card.imagePath))
                 .frame(width: 40, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
 
@@ -111,17 +111,7 @@ struct CardOffersView: View {
 #Preview {
     NavigationStack {
         CardOffersView(
-            card: CollectionCard(
-                collector_number: "243",
-                foil: false,
-                language_code: "fr",
-                name: "The Soul Stone",
-                price_guide: .init(avg: 870, low: 830, trend: 900),
-                rarity_code: "R",
-                reserved: false,
-                scryfall_id: "7a79190f-de60-4eb6-b925-594eb76ca8c3",
-                set_code: "FIN"
-            ),
+            card: .preview,
             api: APIClientFactory.preview
         )
     }
