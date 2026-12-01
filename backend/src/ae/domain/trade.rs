@@ -4,6 +4,7 @@ use crate::domain::error::FunctionalError;
 use crate::domain::inclusion_rate::InclusionRate;
 use crate::domain::pagination::{PageRequest, Pagination};
 use crate::domain::price::PriceGuide;
+use crate::domain::rarity_code::RarityCode;
 use crate::domain::user::UserId;
 use chrono::{DateTime, Utc};
 use std::fmt::{Display, Formatter};
@@ -352,6 +353,7 @@ pub struct TradeCardDetail {
     pub card_id: CopyId,
     pub owner_user_id: UserId,
     pub name: String,
+    pub rarity_code: RarityCode,
     pub quantity: u32,
     pub price_guide: Option<PriceGuide>,
     pub scryfall_id: uuid::Uuid,

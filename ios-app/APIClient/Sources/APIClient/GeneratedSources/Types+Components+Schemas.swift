@@ -2180,6 +2180,8 @@ extension Components {
             public var price_guide: Components.Schemas.PriceGuideResponse?
             /// - Remark: Generated from `#/components/schemas/TradeCardResponse/quantity`.
             public var quantity: Swift.Int32
+            /// - Remark: Generated from `#/components/schemas/TradeCardResponse/rarity_code`.
+            public var rarity_code: Swift.String
             /// - Remark: Generated from `#/components/schemas/TradeCardResponse/scryfall_id`.
             public var scryfall_id: Swift.String
             /// - Remark: Generated from `#/components/schemas/TradeCardResponse/set_code`.
@@ -2196,6 +2198,7 @@ extension Components {
             ///   - name:
             ///   - price_guide:
             ///   - quantity:
+            ///   - rarity_code:
             ///   - scryfall_id:
             ///   - set_code:
             public init(
@@ -2208,6 +2211,7 @@ extension Components {
                 name: Swift.String,
                 price_guide: Components.Schemas.PriceGuideResponse? = nil,
                 quantity: Swift.Int32,
+                rarity_code: Swift.String,
                 scryfall_id: Swift.String,
                 set_code: Swift.String
             ) {
@@ -2220,6 +2224,7 @@ extension Components {
                 self.name = name
                 self.price_guide = price_guide
                 self.quantity = quantity
+                self.rarity_code = rarity_code
                 self.scryfall_id = scryfall_id
                 self.set_code = set_code
             }
@@ -2233,6 +2238,7 @@ extension Components {
                 case name
                 case price_guide
                 case quantity
+                case rarity_code
                 case scryfall_id
                 case set_code
             }

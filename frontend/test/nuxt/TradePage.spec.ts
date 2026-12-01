@@ -45,6 +45,7 @@ const card = (name: string, trend: number): TradeCard => ({
   language_code: 'FR',
   foil: false,
   name,
+  rarity_code: 'R',
   quantity: 1,
   price_guide: { low: 0, avg: 0, trend },
   scryfall_id: name,

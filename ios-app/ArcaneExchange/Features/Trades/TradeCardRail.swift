@@ -115,18 +115,26 @@ private struct TradeCardTile: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            face
-            Text(card.name)
-                .font(.system(size: 11.5))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Text(Price.euros(cents: value))
-                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                .foregroundStyle(valueTint)
+        // The remove button is laid over the link rather than inside it, so it stays a target of
+        // its own: tapping it removes the card, tapping anywhere else opens the detail, the lock
+        // badge included.
+        NavigationLink(value: CardDetailRoute(card: CardBaseInfo(card))) {
+            VStack(alignment: .leading, spacing: 5) {
+                face
+                Text(card.name)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Text(Price.euros(cents: value))
+                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(valueTint)
+            }
+            .frame(width: width, alignment: .leading)
+            .overlay(alignment: .topLeading) { lockBadge }
+            .accessibilityElement(children: .combine)
         }
-        .frame(width: width, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .overlay(alignment: .topLeading) { removeButton }
     }
 
     private var face: some View {
@@ -139,9 +147,8 @@ private struct TradeCardTile: View {
             // The mockup dims a locked card rather than covering it: it is still the card you
             // are trading, just no longer yours to move.
             .opacity(isReserved && onRemove == nil ? 0.82 : 1)
-            // `TradeCardResponse` carries no rarity, so the halo falls back to a neutral light.
+            // The halo is a neutral light, as on the Collection grid.
             .cardArtworkLift(tint: nil, shadowOpacity: 0.55, shadowRadius: 4, shadowY: 4, haloRadius: 6)
-            .overlay(alignment: .topLeading) { cornerBadge }
             .frame(width: width)
     }
 
@@ -151,7 +158,7 @@ private struct TradeCardTile: View {
 
     /// Overhangs the corner (`top:-7;left:-7`), ringed in the page colour so it reads as a
     /// control sitting on top of the card rather than printed on it.
-    @ViewBuilder private var cornerBadge: some View {
+    @ViewBuilder private var removeButton: some View {
         if let onRemove {
             Button {
                 onRemove(card)
@@ -162,7 +169,11 @@ private struct TradeCardTile: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Retirer \(card.name)")
-        } else if isReserved {
+        }
+    }
+
+    @ViewBuilder private var lockBadge: some View {
+        if onRemove == nil, isReserved {
             badgeShape(fill: Palette.secondary.opacity(0.36), foreground: Palette.secondaryInk) {
                 Image(systemName: "lock.fill")
             }
@@ -300,6 +311,7 @@ struct TradeRailPivot: View {
             name: name,
             price_guide: .init(avg: nil, low: nil, trend: trend),
             quantity: quantity,
+            rarity_code: "R",
             scryfall_id: name,
             set_code: "FIN"
         )

@@ -3406,6 +3406,7 @@ components:
       - language_code
       - foil
       - name
+      - rarity_code
       - quantity
       - scryfall_id
       properties:
@@ -3439,6 +3440,8 @@ components:
           type: integer
           format: int32
           minimum: 0
+        rarity_code:
+          type: string
         scryfall_id:
           type: string
         set_code:

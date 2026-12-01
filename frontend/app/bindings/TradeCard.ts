@@ -11,6 +11,7 @@ export type TradeCard = {
   language_code: string;
   foil: boolean;
   name: string;
+  rarity_code: string;
   quantity: number;
   price_guide: PriceGuide | null;
   scryfall_id: string;
