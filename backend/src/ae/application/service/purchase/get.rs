@@ -44,11 +44,13 @@ mod tests {
     use crate::domain::error::FunctionalError;
     use crate::domain::language_code::LanguageCode;
     use crate::domain::purchase::PurchaseContentLine;
+    use crate::domain::rarity_code::RarityCode;
 
     fn line() -> PurchaseContentLine {
         PurchaseContentLine {
             card_id: CardId::new("FDN", "1", LanguageCode::EN),
             name: "Card".to_string(),
+            rarity_code: RarityCode::C,
             image: None,
             foil: true,
             quantity: 2,

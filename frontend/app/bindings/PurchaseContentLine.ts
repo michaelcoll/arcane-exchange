@@ -8,10 +8,15 @@ export type PurchaseContentLine = {
   collector_number: string;
   language_code: string;
   name: string;
+  rarity_code: string;
   /**
    * Front image, `null` while it is pending.
    */
   image_url: string | null;
+  /**
+   * Back image of a double-faced card, like `image_url`; `null` for a single-faced card.
+   */
+  image_back_url: string | null;
   foil: boolean;
   /**
    * Copies of this card and finish the Purchase brought.

@@ -14,7 +14,7 @@ use crate::domain::set_name::{SetCode, SetName};
 use crate::domain::user::UserId;
 use crate::infrastructure::adapter_out::repository::collection_entry_repository_adapter::add_copies;
 use crate::infrastructure::adapter_out::repository::entities::{
-    card_id_from_db, card_image_from_db,
+    card_id_from_db, card_image_from_db, from_db_rarity,
 };
 use crate::infrastructure::adapter_out::repository::sealed_product_content::{
     add_content_line, lock_sealed_product,
@@ -331,7 +331,7 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
             r#"
             SELECT pc.set_code, pc.collector_number, pc.language_code, pc.foil, pc.quantity,
                    c.name, c.image_source AS "image_source?", c.image_has_back,
-                   lp.trend AS "trend?"
+                   lp.trend AS "trend?", c.rarity
             FROM purchase_content pc
                      JOIN card c ON (c.set_code, c.collector_number, c.language_code) =
                                     (pc.set_code, pc.collector_number, pc.language_code)
@@ -356,6 +356,7 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
                     )
                     .map_err(AppError::from)?,
                     name: row.name,
+                    rarity_code: from_db_rarity(&row.rarity).map_err(AppError::from)?,
                     image: card_image_from_db(row.image_source.as_deref(), row.image_has_back)
                         .map_err(AppError::from)?,
                     foil: row.foil,
@@ -1054,12 +1055,17 @@ mod tests {
                     line.card_id.impression.collector_number.as_str(),
                     line.foil,
                     line.quantity,
+                    line.rarity_code.clone(),
                 )
             })
             .collect();
         assert_eq!(
             lines,
-            vec![("1", false, 5), ("1", true, 1), ("2", false, 1)]
+            vec![
+                ("1", false, 5, RarityCode::C),
+                ("1", true, 1, RarityCode::C),
+                ("2", false, 1, RarityCode::C)
+            ]
         );
     }
 

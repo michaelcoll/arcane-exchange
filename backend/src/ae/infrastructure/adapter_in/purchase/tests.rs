@@ -13,6 +13,7 @@ use crate::domain::purchase::{
     PurchaseKindFilter, PurchaseListItem, PurchaseSummary, PurchasedCard, SealedProductSource,
     SealedProductType,
 };
+use crate::domain::rarity_code::RarityCode;
 use crate::domain::set_name::{SetCode, SetName};
 use crate::infrastructure::testing::{
     assert_error, assert_routes_refuse_anonymous, authed, authed_json, json_of,
@@ -365,9 +366,10 @@ async fn get_purchase_returns_the_purchase_with_its_content_and_profitability() 
                         PurchaseContentLine {
                             card_id: CardId::new("FDN", "1", LanguageCode::FR),
                             name: "Card".to_string(),
+                            rarity_code: RarityCode::M,
                             image: Some(CardImage {
                                 source: CardImageSource::GathererLocalized,
-                                has_back: false,
+                                has_back: true,
                             }),
                             foil: true,
                             quantity: 2,
@@ -376,6 +378,7 @@ async fn get_purchase_returns_the_purchase_with_its_content_and_profitability() 
                         PurchaseContentLine {
                             card_id: CardId::new("FDN", "2", LanguageCode::EN),
                             name: "No price".to_string(),
+                            rarity_code: RarityCode::C,
                             image: None,
                             foil: false,
                             quantity: 1,
@@ -404,7 +407,9 @@ async fn get_purchase_returns_the_purchase_with_its_content_and_profitability() 
                     "collector_number": "1",
                     "language_code": "FR",
                     "name": "Card",
+                    "rarity_code": "M",
                     "image_url": "/card-images/FDN_1_FR.webp?v=gatherer",
+                    "image_back_url": "/card-images/FDN_1_FR_back.webp?v=gatherer",
                     "foil": true,
                     "quantity": 2,
                     "trend_cents": 1000,
@@ -414,7 +419,9 @@ async fn get_purchase_returns_the_purchase_with_its_content_and_profitability() 
                     "collector_number": "2",
                     "language_code": "EN",
                     "name": "No price",
+                    "rarity_code": "C",
                     "image_url": null,
+                    "image_back_url": null,
                     "foil": false,
                     "quantity": 1,
                     "trend_cents": null,

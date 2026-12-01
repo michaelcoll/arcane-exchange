@@ -2,6 +2,7 @@ use crate::domain::card::CardId;
 use crate::domain::card_image::CardImage;
 use crate::domain::error::FunctionalError;
 use crate::domain::product_reference::ProductReference;
+use crate::domain::rarity_code::RarityCode;
 use crate::domain::set_name::{SetCode, SetName};
 use chrono::NaiveDate;
 use std::fmt::{Display, Formatter};
@@ -271,6 +272,7 @@ impl PurchaseChanges {
 pub struct PurchaseContentLine {
     pub card_id: CardId,
     pub name: String,
+    pub rarity_code: RarityCode,
     pub image: Option<CardImage>,
     pub foil: bool,
     pub quantity: u32,
@@ -408,6 +410,7 @@ mod tests {
         PurchaseContentLine {
             card_id: CardId::new("FDN", "1", LanguageCode::EN),
             name: "Card".to_string(),
+            rarity_code: RarityCode::C,
             image: None,
             foil: false,
             quantity,

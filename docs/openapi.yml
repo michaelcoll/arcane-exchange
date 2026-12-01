@@ -2823,6 +2823,7 @@ components:
       - collector_number
       - language_code
       - name
+      - rarity_code
       - foil
       - quantity
       properties:
@@ -2830,6 +2831,11 @@ components:
           type: string
         foil:
           type: boolean
+        image_back_url:
+          type:
+          - string
+          - 'null'
+          description: Back image of a double-faced card, like `image_url`; `null` for a single-faced card.
         image_url:
           type:
           - string
@@ -2844,6 +2850,8 @@ components:
           format: int32
           description: Copies of this card and finish the Purchase brought.
           minimum: 0
+        rarity_code:
+          type: string
         set_code:
           type: string
         trend_cents:

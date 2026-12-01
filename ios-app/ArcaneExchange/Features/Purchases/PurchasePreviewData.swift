@@ -73,6 +73,7 @@
                 language_code: "fr",
                 name: "Eirdu, Carrier of Dawn // Isilu, Carrier of Twilight",
                 quantity: 1,
+                rarity_code: "M",
                 set_code: "ECL",
                 trend_cents: 1850
             ),
@@ -82,6 +83,7 @@
                 language_code: "fr",
                 name: "Brigid, Clachan's Heart // Brigid, Doun's Mind",
                 quantity: 1,
+                rarity_code: "R",
                 set_code: "ECL",
                 trend_cents: 210
             ),
@@ -91,6 +93,7 @@
                 language_code: "fr",
                 name: "Goblin Boarders",
                 quantity: 3,
+                rarity_code: "C",
                 set_code: "FDN",
                 trend_cents: 12
             ),
@@ -100,6 +103,7 @@
                 language_code: "fr",
                 name: "Repeal",
                 quantity: 2,
+                rarity_code: "U",
                 set_code: "GPT",
                 trend_cents: 95
             ),
@@ -109,6 +113,7 @@
                 language_code: "fr",
                 name: "Vampiric Tutor",
                 quantity: 1,
+                rarity_code: "R",
                 set_code: "SOA",
                 trend_cents: nil
             )
