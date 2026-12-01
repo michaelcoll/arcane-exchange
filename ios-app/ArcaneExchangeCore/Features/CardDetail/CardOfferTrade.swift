@@ -17,10 +17,10 @@ package final class CardOfferTrade {
     /// Set when opening a trade is refused; the view shows it in an alert and clears it.
     package var startError: String?
 
-    private let card: CollectionCard
+    private let card: CardBaseInfo
     private let api: any APIProtocol
 
-    package init(card: CollectionCard, api: any APIProtocol) {
+    package init(card: CardBaseInfo, api: any APIProtocol) {
         self.card = card
         self.api = api
     }
@@ -39,11 +39,11 @@ package final class CardOfferTrade {
             _ = try await api.add_trade_card(
                 path: .init(trade_id: tradeID),
                 body: .json(.init(
-                    collector_number: card.collector_number,
+                    collector_number: card.collectorNumber,
                     foil: card.foil,
-                    language_code: card.language_code,
+                    language_code: card.languageCode,
                     owner_username: offer.owner_username,
-                    set_code: card.set_code
+                    set_code: card.setCode
                 ))
             ).noContent
         } catch {

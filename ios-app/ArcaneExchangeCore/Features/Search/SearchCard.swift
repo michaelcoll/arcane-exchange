@@ -31,25 +31,4 @@ package extension SearchCard {
     var referencePriceCents: Int? {
         (price_guide?.trend ?? foil_price_guide?.trend).map(Int.init)
     }
-
-    /// The card as the detail screens read it: they take a `CollectionCard`, which has a language
-    /// and a finish where an impression has none. It opens on the French card when it is offered,
-    /// the English one otherwise, in foil when the impression only has a foil price. A search
-    /// result carries no collection entry.
-    var asCollectionCard: CollectionCard {
-        CollectionCard(
-            collection_entry: nil,
-            collector_number: collector_number,
-            foil: isFoilOnly,
-            image_back_url: image_back_url,
-            image_url: image_url,
-            language_code: offered_languages.contains("FR") ? "FR" : "EN",
-            name: displayName,
-            price_guide: isFoilOnly ? foil_price_guide : price_guide,
-            rarity_code: rarity_code,
-            reserved: reserved ?? false,
-            scryfall_id: scryfall_id,
-            set_code: set_code
-        )
-    }
 }

@@ -4,17 +4,16 @@ import SwiftUI
 
 /// Pushed card screen (`ScrCard` in the iOS mockup): artwork, the price guide with its
 /// 30-day chart, and — when the card is in the user's collection — their own copies.
+/// It opens with the card's base info and loads every other section itself.
 struct CardDetailView: View {
-    let card: CollectionCard
+    let card: CardBaseInfo
 
     @State private var model: CardDetailViewModel
-    @State private var entriesModel: CollectionEntriesViewModel
     @Environment(\.tradeNavigator) private var openTrade
 
-    init(card: CollectionCard, api: any APIProtocol) {
+    init(card: CardBaseInfo, api: any APIProtocol) {
         self.card = card
         _model = State(initialValue: CardDetailViewModel(card: card, api: api))
-        _entriesModel = State(initialValue: CollectionEntriesViewModel(card: card, api: api))
     }
 
     var body: some View {
@@ -22,17 +21,16 @@ struct CardDetailView: View {
             VStack(spacing: 20) {
                 CardDetailArtwork(card: card)
                 header
-                if card.reserved {
+                if model.isReserved {
                     CardReservedBanner()
                 }
                 CardPriceGuide(guide: model.priceGuide, history: model.history)
                 ownersSection
-                if let entry = card.collection_entry {
+                if model.showsCollection {
                     CardOwnedCopies(
-                        entry: entry,
-                        foil: card.foil,
+                        figures: model.ownedFigures,
                         trendCents: model.priceGuide?.trend.map(Int.init),
-                        entries: entriesModel
+                        entries: model.collection
                     )
                 }
             }
@@ -44,11 +42,7 @@ struct CardDetailView: View {
         .task { await model.loadHistory() }
         .task { await model.loadSetName() }
         .task { await model.loadOffers() }
-        .task {
-            if card.collection_entry != nil {
-                await entriesModel.load()
-            }
-        }
+        .task { await model.loadCollection() }
         .alert(
             "Échange impossible",
             isPresented: Binding(get: { model.tradeOpener.startError != nil }, set: {
@@ -136,17 +130,13 @@ struct CardDetailView: View {
 #Preview {
     NavigationStack {
         CardDetailView(
-            card: CollectionCard(
-                collection_entry: .init(added_at: "2026-01-05T10:00:00Z", purchase_price: 980, quantity: 1),
-                collector_number: "243",
+            card: CardBaseInfo(
+                setCode: "SOA",
+                collectorNumber: "243",
+                languageCode: "fr",
                 foil: true,
-                language_code: "fr",
                 name: "The Soul Stone",
-                price_guide: .init(avg: 870, low: 830, trend: 900),
-                rarity_code: "M",
-                reserved: true,
-                scryfall_id: "7a79190f-de60-4eb6-b925-594eb76ca8c3",
-                set_code: "SOA"
+                rarityCode: "M"
             ),
             api: APIClientFactory.preview
         )

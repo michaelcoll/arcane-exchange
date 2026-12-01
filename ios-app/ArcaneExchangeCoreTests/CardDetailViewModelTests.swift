@@ -77,9 +77,7 @@ struct CardDetailViewModelTests {
             input = $0
             return .ok(.init(body: .json([])))
         }
-        var foilCard = testCard()
-        foilCard.foil = true
-        let model = CardDetailViewModel(card: foilCard, api: api)
+        let model = CardDetailViewModel(card: testCard(foil: true), api: api)
 
         await model.loadHistory()
 
@@ -145,6 +143,118 @@ struct CardDetailViewModelTests {
         await model.loadHistory()
 
         #expect(model.history == .failed)
+    }
+
+    private func entry(_ id: String, foil: Bool = false, quantity: Int32 = 2, purchase: Int32? = nil)
+        -> CollectionEntryDetail
+    {
+        CollectionEntryDetail(
+            added_at: "2026-01-05T10:00:00Z",
+            foil: foil,
+            id: id,
+            purchase_price: purchase,
+            quantity: quantity
+        )
+    }
+
+    private func answer(
+        _ api: FakeAPI,
+        _ entries: [CollectionEntryDetail],
+        reservedNormal: Int32 = 0,
+        reservedFoil: Int32 = 0
+    ) {
+        api.onGetCollectionEntries = { _ in
+            .ok(.init(body: .json(.init(
+                entries: entries,
+                reserved_quantity: .init(foil: reservedFoil, normal: reservedNormal)
+            ))))
+        }
+    }
+
+    @Test func hidesTheCollectionBeforeItLoadsAndWithoutAnyEntry() async {
+        let api = FakeAPI()
+        answer(api, [])
+        let model = CardDetailViewModel(card: testCard(), api: api)
+        #expect(!model.showsCollection)
+
+        await model.loadCollection()
+
+        #expect(!model.showsCollection)
+        #expect(model.ownedFigures == nil)
+    }
+
+    @Test func showsTheCollectionForAnEntryOfTheOtherFinishOnly() async {
+        let api = FakeAPI()
+        answer(api, [entry("f", foil: true, quantity: 4, purchase: 900)])
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+
+        await model.loadCollection()
+
+        #expect(model.showsCollection)
+        #expect(model.collection.entries.map(\.id) == ["f"])
+        #expect(model.ownedFigures == nil)
+    }
+
+    @Test func figuresAreThoseOfTheDisplayedFinishAndListShowsEveryEntry() async {
+        let api = FakeAPI()
+        answer(api, [entry("n", quantity: 2, purchase: 500), entry("f", foil: true, quantity: 4, purchase: 900)])
+        let model = CardDetailViewModel(card: testCard(foil: true), api: api)
+
+        await model.loadCollection()
+
+        #expect(model.ownedFigures?.quantity == 4)
+        #expect(model.ownedFigures?.purchaseCents == 900)
+        #expect(model.collection.entries.count == 2)
+    }
+
+    @Test func measuresTheSpreadAgainstTheTrendOfTheHistory() async {
+        let api = FakeAPI()
+        answer(api, [entry("n", quantity: 1, purchase: 500)])
+        api.onGetCardPriceHistory = { _ in
+            .ok(.init(body: .json([PriceHistoryEntry(avg: 850, date: "2026-08-01", low: 800, trend: 1000)])))
+        }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadCollection()
+        await model.loadHistory()
+
+        #expect(model.ownedFigures?.spread?.kind == .gain)
+    }
+
+    @Test func isReservedWhenTheDisplayedFinishHasReservedCopies() async {
+        let api = FakeAPI()
+        answer(api, [entry("n"), entry("f", foil: true)], reservedNormal: 0, reservedFoil: 1)
+        let normal = CardDetailViewModel(card: testCard(foil: false), api: api)
+        let foil = CardDetailViewModel(card: testCard(foil: true), api: api)
+
+        await normal.loadCollection()
+        await foil.loadCollection()
+
+        #expect(!normal.isReserved)
+        #expect(foil.isReserved)
+    }
+
+    @Test func hidesTheCollectionWhenTheReadFails() async {
+        let api = FakeAPI()
+        api.onGetCollectionEntries = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadCollection()
+
+        #expect(!model.showsCollection)
+        #expect(!model.isReserved)
+    }
+
+    @Test func aFailingSectionLeavesTheOthersIntact() async {
+        let api = FakeAPI()
+        api.onGetCollectionEntries = { _ in throw APIError(code: "internal", status: 500) }
+        api.onGetCardOffers = { _ in offersPage([offer("a")], total: 1, pageSize: 3) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadCollection()
+        await model.loadOffers()
+
+        #expect(model.offers == .loaded(preview: [offer("a")], total: 1))
     }
 
     @Test func startsATradeThroughTheSharedOpeningModule() async {

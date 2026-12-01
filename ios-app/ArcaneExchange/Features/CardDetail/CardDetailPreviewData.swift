@@ -18,6 +18,17 @@
         }()
     }
 
+    extension CardBaseInfo {
+        static let preview = CardBaseInfo(
+            setCode: "SOA",
+            collectorNumber: "243",
+            languageCode: "fr",
+            foil: false,
+            name: "The Soul Stone",
+            rarityCode: "R"
+        )
+    }
+
     extension PriceGuide {
         static let preview = PriceGuide(avg: 1350, low: 1000, trend: 1240)
     }

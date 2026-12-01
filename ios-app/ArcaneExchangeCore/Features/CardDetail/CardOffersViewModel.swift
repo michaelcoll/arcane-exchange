@@ -12,7 +12,7 @@ package final class CardOffersViewModel {
         case failed
     }
 
-    package let card: CollectionCard
+    package let card: CardBaseInfo
     package private(set) var state: State = .loading
     /// Opens a trade from an offer row; the view reads its spinner and error from here.
     package let tradeOpener: CardOfferTrade
@@ -23,16 +23,16 @@ package final class CardOffersViewModel {
 
     private let api: any APIProtocol
 
-    package init(card: CollectionCard, api: any APIProtocol) {
+    package init(card: CardBaseInfo, api: any APIProtocol) {
         self.card = card
         self.api = api
         tradeOpener = CardOfferTrade(card: card, api: api)
-        setName = card.set_code.uppercased()
+        setName = card.setCode.uppercased()
     }
 
     /// Resolves the human-readable set name for the card row. A failure keeps the code.
     package func loadSetName() async {
-        if let name = await SetName.resolve(card.set_code, api: api) {
+        if let name = await SetName.resolve(card.setCode, api: api) {
             setName = name
             isSetKnown = true
         }
@@ -43,9 +43,9 @@ package final class CardOffersViewModel {
         do {
             let page = try await api.get_card_offers(
                 query: .init(
-                    set_code: card.set_code,
-                    collector_number: card.collector_number,
-                    language_code: card.language_code,
+                    set_code: card.setCode,
+                    collector_number: card.collectorNumber,
+                    language_code: card.languageCode,
                     foil: card.foil,
                     sort_by: .selling_price,
                     page: 0,

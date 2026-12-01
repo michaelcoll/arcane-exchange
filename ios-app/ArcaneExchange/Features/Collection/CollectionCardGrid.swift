@@ -1,6 +1,12 @@
 import ArcaneExchangeCore
 import SwiftUI
 
+/// A card pushed from the grid: the Collection stack opens its detail with a zoom from the
+/// tapped cell, which a `CardDetailRoute` pushed from anywhere else must not get.
+struct CollectionCardRoute: Hashable {
+    let card: CardBaseInfo
+}
+
 struct CollectionCardGrid: View {
     let cards: [CollectionCard]
     let isLoadingMore: Bool
@@ -28,11 +34,12 @@ struct CollectionCardGrid: View {
 
                 LazyVGrid(columns: columns, spacing: 18) {
                     ForEach(cards, id: \.self) { card in
-                        NavigationLink(value: CardDetailRoute(card: card)) {
+                        let base = CardBaseInfo(card)
+                        NavigationLink(value: CollectionCardRoute(card: base)) {
                             CollectionCardCell(card: card)
                         }
                         .buttonStyle(.plain)
-                        .matchedTransitionSource(id: card.scryfall_id, in: cardTransition)
+                        .matchedTransitionSource(id: base, in: cardTransition)
                         .task { await onCardAppear(card) }
                     }
                 }

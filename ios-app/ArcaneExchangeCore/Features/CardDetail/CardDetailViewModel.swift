@@ -1,10 +1,11 @@
 import APIClient
 import Foundation
 
-/// Backs `CardDetailView`: the chart's price history, plus the first few players offering
-/// the card — the mockup shows three of them inline before the link to the full list.
-/// The price guide is the last point of that history; the collection figures come from the
-/// `CollectionCard` the list passed in.
+/// Backs `CardDetailView`. It opens with the card's `CardBaseInfo` and loads each section on
+/// its own, so one failing never touches the others: the chart's price history (the price
+/// guide is its last point), the first few players offering the card — the mockup shows three
+/// of them inline before the link to the full list — and the player's copies ("Dans ma
+/// collection"), which the screen hides when there are none or the read failed.
 @MainActor
 @Observable
 package final class CardDetailViewModel {
@@ -28,13 +29,15 @@ package final class CardDetailViewModel {
     /// How many offers the card screen shows before "Voir tous les possesseurs".
     package static let previewCount = 3
 
-    package let card: CollectionCard
+    package let card: CardBaseInfo
     package private(set) var history: HistoryState = .loading
     package private(set) var offers: OffersState = .loading
     /// The last point of the history, in cents; `nil` while it loads and when it has no point.
     package private(set) var priceGuide: PriceGuide?
     /// Opens a trade from an offer row; the view reads its spinner and error from here.
     package let tradeOpener: CardOfferTrade
+    /// The player's copies of the card, both finishes: the edit sheet writes through it.
+    package let collection: CollectionEntriesViewModel
 
     /// The set name once `/sets/{set_code}` resolves; falls back to the raw code
     /// (mirrors `frontend/`'s `DetailModal.vue` `setName`/`isSetKnown`).
@@ -43,16 +46,41 @@ package final class CardDetailViewModel {
 
     private let api: any APIProtocol
 
-    package init(card: CollectionCard, api: any APIProtocol) {
+    package init(card: CardBaseInfo, api: any APIProtocol) {
         self.card = card
         self.api = api
         tradeOpener = CardOfferTrade(card: card, api: api)
-        setName = card.set_code.uppercased()
+        collection = CollectionEntriesViewModel(card: card, api: api)
+        setName = card.setCode.uppercased()
+    }
+
+    /// "Dans ma collection" shows as soon as the player has an entry, in either finish.
+    package var showsCollection: Bool {
+        !collection.entries.isEmpty
+    }
+
+    /// The figures of the displayed finish, at the trend of the history; `nil` when the player
+    /// only has the other finish.
+    package var ownedFigures: OwnedCopiesFigures? {
+        OwnedCopiesFigures(
+            entries: collection.entries,
+            foil: card.foil,
+            trendCents: priceGuide?.trend.map(Int.init)
+        )
+    }
+
+    /// Whether copies of the displayed finish are committed to an accepted trade.
+    package var isReserved: Bool {
+        collection.reserved(foil: card.foil) > 0
+    }
+
+    package func loadCollection() async {
+        await collection.load()
     }
 
     /// Resolves the human-readable set name. A failure just keeps showing the code.
     package func loadSetName() async {
-        if let name = await SetName.resolve(card.set_code, api: api) {
+        if let name = await SetName.resolve(card.setCode, api: api) {
             setName = name
             isSetKnown = true
         }
@@ -63,9 +91,9 @@ package final class CardDetailViewModel {
         do {
             let page = try await api.get_card_offers(
                 query: .init(
-                    set_code: card.set_code,
-                    collector_number: card.collector_number,
-                    language_code: card.language_code,
+                    set_code: card.setCode,
+                    collector_number: card.collectorNumber,
+                    language_code: card.languageCode,
                     foil: card.foil,
                     sort_by: .selling_price,
                     page: 0,
@@ -84,7 +112,7 @@ package final class CardDetailViewModel {
         history = .loading
         do {
             let entries = try await api.get_card_price_history(
-                path: .init(set_code: card.set_code, collector_number: card.collector_number),
+                path: .init(set_code: card.setCode, collector_number: card.collectorNumber),
                 query: .init(foil: card.foil)
             ).ok.body.json
             let points = PriceHistorySeries.points(from: entries)

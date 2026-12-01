@@ -3,15 +3,13 @@ import Testing
 
 @testable import ArcaneExchangeCore
 
-private let card = CollectionCard(
-    collector_number: "1",
+private let card = CardBaseInfo(
+    setCode: "TST",
+    collectorNumber: "1",
+    languageCode: "FR",
     foil: false,
-    language_code: "FR",
     name: "Test",
-    rarity_code: "C",
-    reserved: false,
-    scryfall_id: "s-1",
-    set_code: "TST"
+    rarityCode: "C"
 )
 
 private func entry(
@@ -56,28 +54,6 @@ struct CollectionEntriesViewModelTests {
         #expect(asked?.set_code == "TST")
         #expect(asked?.collector_number == "1")
         #expect(asked?.language_code == "FR")
-    }
-
-    @Test func knowsOnceTheEntriesWereRead() async {
-        let api = FakeAPI()
-        api.onGetCollectionEntries = { _ in .ok(.init(body: .json(entries([])))) }
-        let model = CollectionEntriesViewModel(card: card, api: api)
-        #expect(!model.hasLoaded)
-
-        await model.load()
-
-        // An empty answer is an answer: the card is no longer in the collection.
-        #expect(model.hasLoaded)
-    }
-
-    @Test func aFailedReadIsNotAnAnswer() async {
-        let api = FakeAPI()
-        api.onGetCollectionEntries = { _ in throw APIError(code: "internal", status: 500) }
-        let model = CollectionEntriesViewModel(card: card, api: api)
-
-        await model.load()
-
-        #expect(!model.hasLoaded)
     }
 
     @Test func editSendsOnlyWhatChangedAndShowsTheAnswer() async {

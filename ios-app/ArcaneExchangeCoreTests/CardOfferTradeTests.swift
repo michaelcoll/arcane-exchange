@@ -23,11 +23,11 @@ struct CardOfferTradeTests {
         #expect(api.calls == ["create_trade", "add_trade_card"])
         #expect(added?.path.trade_id == "t1")
         #expect(added?.body == .json(.init(
-            collector_number: testCard().collector_number,
+            collector_number: testCard().collectorNumber,
             foil: testCard().foil,
-            language_code: testCard().language_code,
+            language_code: testCard().languageCode,
             owner_username: "mizzix_42",
-            set_code: testCard().set_code
+            set_code: testCard().setCode
         )))
     }
 

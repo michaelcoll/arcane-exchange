@@ -9,18 +9,15 @@ package typealias CollectionEntryDetail = Components.Schemas.CollectionEntryDeta
 @MainActor
 @Observable
 package final class CollectionEntriesViewModel {
-    private let card: CollectionCard
+    private let card: CardBaseInfo
     private let api: any APIProtocol
 
-    package init(card: CollectionCard, api: any APIProtocol) {
+    package init(card: CardBaseInfo, api: any APIProtocol) {
         self.card = card
         self.api = api
     }
 
     package private(set) var entries: [CollectionEntryDetail] = []
-    /// Whether the server answered with the entries: until then, and after a failed read, the
-    /// screen keeps what the card list showed.
-    package private(set) var hasLoaded = false
     /// Copies committed by the accepted trades, per finish: the owned quantity cannot go under.
     package private(set) var reservedNormal = 0
     package private(set) var reservedFoil = 0
@@ -33,15 +30,14 @@ package final class CollectionEntriesViewModel {
     package func load() async {
         do {
             let output = try await api.get_collection_entries(path: .init(
-                set_code: card.set_code,
-                collector_number: card.collector_number,
-                language_code: card.language_code
+                set_code: card.setCode,
+                collector_number: card.collectorNumber,
+                language_code: card.languageCode
             ))
             try apply(output.ok.body.json)
         } catch {
             // The entries are an addition to the card screen: a failed read leaves it without them.
             entries = []
-            hasLoaded = false
         }
     }
 
@@ -105,7 +101,6 @@ package final class CollectionEntriesViewModel {
 
     private func apply(_ response: Components.Schemas.CardEntriesResponse) {
         entries = response.entries
-        hasLoaded = true
         reservedNormal = Int(response.reserved_quantity.normal)
         reservedFoil = Int(response.reserved_quantity.foil)
     }

@@ -29,14 +29,13 @@ struct SearchCardTests {
         )
     }
 
-    /// The detail screens read a `CollectionCard`: a search result opens them with its public
-    /// figures and no collection entry.
-    @Test func opensTheDetailWithoutACollectionEntry() {
-        let result = searchCard("abc").asCollectionCard
+    @Test func opensTheDetailWithTheBaseInfoOfTheResult() {
+        let base = CardBaseInfo(impression(french: "Anneau solaire"))
 
-        #expect(result.scryfall_id == "abc")
-        #expect(result.name == "Card abc")
-        #expect(result.collection_entry == nil)
+        #expect(base.setCode == "LTR")
+        #expect(base.collectorNumber == "246")
+        #expect(base.rarityCode == "R")
+        #expect(base.name == "Anneau solaire")
     }
 
     @Test func showsTheFrenchNameWhenThereIsOne() {
@@ -65,35 +64,25 @@ struct SearchCardTests {
         #expect(!card.isFoilOnly)
     }
 
-    @Test func theDetailOpensOnTheEnglishCardWithTheNormalPrice() {
-        let detail = impression(french: "Anneau solaire", normal: 500, foil: 900).asCollectionCard
+    @Test func theDetailOpensOnTheEnglishCardInTheNormalFinish() {
+        let base = CardBaseInfo(impression(french: "Anneau solaire", normal: 500, foil: 900))
 
-        #expect(detail.language_code == "EN")
-        #expect(!detail.foil)
-        #expect(detail.name == "Anneau solaire")
-        #expect(detail.price_guide?.trend == 500)
+        #expect(base.languageCode == "EN")
+        #expect(!base.foil)
     }
 
     @Test func theDetailOpensOnTheFrenchCardWhenItIsOffered() {
-        #expect(impression(offeredLanguages: ["EN", "FR"]).asCollectionCard.language_code == "FR")
-        #expect(impression(offeredLanguages: ["FR"]).asCollectionCard.language_code == "FR")
+        #expect(CardBaseInfo(impression(offeredLanguages: ["EN", "FR"])).languageCode == "FR")
+        #expect(CardBaseInfo(impression(offeredLanguages: ["FR"])).languageCode == "FR")
     }
 
     @Test func theDetailOpensOnTheEnglishCardWhenFrenchIsNotOffered() {
-        #expect(impression(offeredLanguages: ["EN", "JA"]).asCollectionCard.language_code == "EN")
-        #expect(impression(offeredLanguages: ["JA"]).asCollectionCard.language_code == "EN")
-        #expect(impression(offeredLanguages: []).asCollectionCard.language_code == "EN")
+        #expect(CardBaseInfo(impression(offeredLanguages: ["EN", "JA"])).languageCode == "EN")
+        #expect(CardBaseInfo(impression(offeredLanguages: ["JA"])).languageCode == "EN")
+        #expect(CardBaseInfo(impression(offeredLanguages: [])).languageCode == "EN")
     }
 
     @Test func theDetailOfAFoilOnlyImpressionOpensInFoil() {
-        let detail = impression(foil: 900).asCollectionCard
-
-        #expect(detail.foil)
-        #expect(detail.price_guide?.trend == 900)
-    }
-
-    @Test func theDetailKeepsTheReservationOfTheSearchedPlayer() {
-        #expect(impression(reserved: true).asCollectionCard.reserved)
-        #expect(!impression().asCollectionCard.reserved)
+        #expect(CardBaseInfo(impression(foil: 900)).foil)
     }
 }
