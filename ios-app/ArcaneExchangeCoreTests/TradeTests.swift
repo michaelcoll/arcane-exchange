@@ -12,6 +12,7 @@ private func card(trend: Int32?, quantity: Int32 = 1) -> TradeCard {
         name: "The Soul Stone",
         price_guide: trend.map { .init(avg: nil, low: nil, trend: $0) },
         quantity: quantity,
+        rarity_code: "R",
         scryfall_id: "7a79190f-de60-4eb6-b925-594eb76ca8c3",
         set_code: "FIN"
     )
@@ -144,5 +145,35 @@ struct TradeCopyTests {
 
     @Test func identifiesACardLineByItsFourKeyFields() {
         #expect(card(trend: 900).lineID == "FIN-243-fr-false")
+    }
+}
+
+struct TradeCardBaseInfoTests {
+    @Test func opensTheDetailOnTheCardOfTheLine() {
+        let line = TradeCard(
+            collector_number: "243",
+            foil: true,
+            image_back_url: "/card-images/FIN_243_FR_back.webp",
+            image_url: "/card-images/FIN_243_FR.webp",
+            language_code: "FR",
+            name: "The Soul Stone",
+            quantity: 2,
+            rarity_code: "M",
+            scryfall_id: "7a79190f-de60-4eb6-b925-594eb76ca8c3",
+            set_code: "FIN"
+        )
+
+        let base = CardBaseInfo(line)
+
+        #expect(base == CardBaseInfo(
+            setCode: "FIN",
+            collectorNumber: "243",
+            languageCode: "FR",
+            foil: true,
+            name: "The Soul Stone",
+            rarityCode: "M",
+            imagePath: "/card-images/FIN_243_FR.webp",
+            imageBackPath: "/card-images/FIN_243_FR_back.webp"
+        ))
     }
 }

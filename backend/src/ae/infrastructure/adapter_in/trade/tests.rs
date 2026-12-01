@@ -12,6 +12,7 @@ use crate::domain::inclusion_rate::InclusionRate;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::{PageRequest, Paginated, Pagination};
 use crate::domain::price::PriceGuide;
+use crate::domain::rarity_code::RarityCode;
 use crate::domain::trade::{
     TradeCardDetail, TradeDetail, TradeId, TradePartyState, TradeStatus, TradeSummary,
 };
@@ -746,6 +747,7 @@ async fn get_trade_response_maps_card_details() {
         card_id: copy_id(),
         owner_user_id: UserId::new("bob"),
         name: "Goblin Boarders".to_string(),
+        rarity_code: RarityCode::U,
         quantity: 3,
         price_guide: Some(PriceGuide::new(150u32, 220u32, 200u32)),
         scryfall_id,
@@ -786,6 +788,7 @@ async fn get_trade_response_maps_card_details() {
     assert_eq!(card["language_code"], "FR");
     assert_eq!(card["foil"], false);
     assert_eq!(card["name"], "Goblin Boarders");
+    assert_eq!(card["rarity_code"], "U");
     assert_eq!(card["quantity"], 3);
     assert_eq!(card["scryfall_id"], "00000000-0000-0000-0000-00000000abcd");
     assert_eq!(card["image_url"], "/card-images/FDN_87_EN.webp?v=gatherer");
@@ -803,6 +806,7 @@ async fn partner_card_of(inclusion_rate: Option<InclusionRate>) -> serde_json::V
         card_id: copy_id(),
         owner_user_id: UserId::new("bob"),
         name: "Sol Ring".to_string(),
+        rarity_code: RarityCode::U,
         quantity: 1,
         price_guide: None,
         scryfall_id: Uuid::from_u128(1),

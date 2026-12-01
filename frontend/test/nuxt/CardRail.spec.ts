@@ -11,6 +11,7 @@ const card = (overrides: Partial<TradeCard> = {}): TradeCard => ({
   language_code: 'FR',
   foil: false,
   name: 'Sol Ring',
+  rarity_code: 'R',
   quantity: 1,
   price_guide: { low: 0, avg: 0, trend: 1200 },
   scryfall_id: 'sol-ring',

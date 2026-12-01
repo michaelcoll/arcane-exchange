@@ -54,6 +54,8 @@ struct CollectionView: View {
                     CardDetailView(card: route.card, api: api)
                         .navigationTransition(.zoom(sourceID: route.card, in: cardTransition))
                 }
+                // A card pushed from a trade has no grid cell to zoom from.
+                .navigationDestination(for: CardDetailRoute.self) { CardDetailView(card: $0.card, api: api) }
                 .navigationDestination(for: CardOffersRoute.self) { route in
                     CardOffersView(card: route.card, api: api)
                 }

@@ -78,6 +78,7 @@ mod tests {
         make_base_trade, make_card_id, make_initiator_id, make_respondent_id, make_stranger_id,
     };
     use crate::domain::error::FunctionalError;
+    use crate::domain::rarity_code::RarityCode;
     use crate::domain::trade::{Trade, TradeCardDetail};
     use crate::domain::user::User;
 
@@ -86,6 +87,7 @@ mod tests {
             card_id: make_card_id(),
             owner_user_id: owner,
             name: "Goblin Boarders".to_string(),
+            rarity_code: RarityCode::U,
             quantity: 1,
             price_guide: None,
             scryfall_id: uuid::Uuid::new_v4(),

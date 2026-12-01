@@ -278,7 +278,7 @@ impl TradeRepository for TradeRepositoryAdapter {
             r#"SELECT tc.set_code AS "set_code!", tc.collector_number AS "collector_number!",
                        tc.language_code AS "language_code!", tc.foil AS "foil!",
                        tc.owner_user_id AS "owner_user_id!", tc.quantity AS "quantity!",
-                       c.name AS "name!", c.scryfall_id AS "scryfall_id!",
+                       c.name AS "name!", c.rarity AS "rarity!", c.scryfall_id AS "scryfall_id!",
                        c.image_source, c.image_has_back,
                        lcp.low, lcp.trend, lcp.avg,
                        ei.num_decks AS "num_decks?", ei.potential_decks AS "potential_decks?"

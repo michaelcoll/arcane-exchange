@@ -58,6 +58,7 @@ pub struct TradeCardResponse {
     pub language_code: String,
     pub foil: bool,
     pub name: String,
+    pub rarity_code: String,
     pub quantity: u32,
     #[schema(value_type = PriceGuideResponse, required = false)]
     pub price_guide: Option<PriceGuideResponse>,
@@ -83,6 +84,7 @@ impl From<TradeCardDetail> for TradeCardResponse {
             language_code: c.card_id.card_id.language_code.to_string(),
             foil: c.card_id.foil,
             name: c.name,
+            rarity_code: c.rarity_code.to_string(),
             quantity: c.quantity,
             price_guide: c.price_guide.map(PriceGuideResponse::from),
             scryfall_id: c.scryfall_id.to_string(),

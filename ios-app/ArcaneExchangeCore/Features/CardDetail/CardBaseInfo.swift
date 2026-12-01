@@ -5,7 +5,7 @@ import Foundation
 /// Nothing private travels with it — the detail loads the player's copies itself.
 ///
 /// Every screen that shows a card builds one from what it already holds: `init(_: CollectionCard)`
-/// and `init(_: SearchCard)` for the lists; a trade or a purchase line uses the memberwise
+/// `init(_: SearchCard)` and `init(_: TradeCard)`; a purchase line uses the memberwise
 /// initializer with the rarity code and image paths its API response carries.
 package struct CardBaseInfo: Hashable, Sendable {
     package let setCode: String
@@ -62,6 +62,20 @@ package struct CardBaseInfo: Hashable, Sendable {
             languageCode: card.offered_languages.contains("FR") ? "FR" : "EN",
             foil: card.isFoilOnly,
             name: card.displayName,
+            rarityCode: card.rarity_code,
+            imagePath: card.image_url,
+            imageBackPath: card.image_back_url
+        )
+    }
+
+    /// A line of a trade rail opens the detail of its own card, in its own language and finish.
+    package init(_ card: TradeCard) {
+        self.init(
+            setCode: card.set_code,
+            collectorNumber: card.collector_number,
+            languageCode: card.language_code,
+            foil: card.foil,
+            name: card.name,
             rarityCode: card.rarity_code,
             imagePath: card.image_url,
             imageBackPath: card.image_back_url

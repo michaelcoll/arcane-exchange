@@ -26,6 +26,7 @@ private let partnerCard = TradeCard(
     name: "The Soul Stone",
     price_guide: nil,
     quantity: 1,
+    rarity_code: "R",
     scryfall_id: "7a79190f-de60-4eb6-b925-594eb76ca8c3",
     set_code: "FIN"
 )
