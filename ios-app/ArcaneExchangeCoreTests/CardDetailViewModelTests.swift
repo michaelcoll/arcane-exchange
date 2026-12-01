@@ -70,6 +70,60 @@ struct CardDetailViewModelTests {
         #expect(points.count == 2)
     }
 
+    @Test func asksForTheHistoryOfTheImpressionInTheDisplayedFinish() async {
+        let api = FakeAPI()
+        var input: Operations.get_card_price_history.Input?
+        api.onGetCardPriceHistory = {
+            input = $0
+            return .ok(.init(body: .json([])))
+        }
+        var foilCard = testCard()
+        foilCard.foil = true
+        let model = CardDetailViewModel(card: foilCard, api: api)
+
+        await model.loadHistory()
+
+        #expect(input?.path.set_code == "FIN")
+        #expect(input?.path.collector_number == "243")
+        #expect(input?.query.foil == true)
+    }
+
+    @Test func takesThePriceGuideFromTheLastPointOfTheHistory() async {
+        let api = FakeAPI()
+        api.onGetCardPriceHistory = { _ in
+            .ok(.init(body: .json([
+                PriceHistoryEntry(avg: 850, date: "2026-08-01", low: 800, trend: 880),
+                PriceHistoryEntry(avg: 870, date: "2026-08-02", low: 830, trend: 900),
+            ])))
+        }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadHistory()
+
+        #expect(model.priceGuide == PriceGuide(avg: 870, low: 830, trend: 900))
+    }
+
+    @Test func hasNoPriceGuideWithoutAnyPoint() async {
+        let api = FakeAPI()
+        api.onGetCardPriceHistory = { _ in .ok(.init(body: .json([]))) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadHistory()
+
+        #expect(model.priceGuide == nil)
+        #expect(model.history == .notEnoughData)
+    }
+
+    @Test func hasNoPriceGuideWhenTheHistoryFails() async {
+        let api = FakeAPI()
+        api.onGetCardPriceHistory = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadHistory()
+
+        #expect(model.priceGuide == nil)
+    }
+
     @Test func saysThereIsNotEnoughDataForASinglePoint() async {
         let api = FakeAPI()
         api.onGetCardPriceHistory = { _ in
@@ -80,6 +134,7 @@ struct CardDetailViewModelTests {
         await model.loadHistory()
 
         #expect(model.history == .notEnoughData)
+        #expect(model.priceGuide == PriceGuide(avg: 850, low: 800, trend: 880))
     }
 
     @Test func failsTheHistoryWhenTheServerIsUnreachable() async {

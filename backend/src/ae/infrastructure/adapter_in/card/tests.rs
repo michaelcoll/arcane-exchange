@@ -1,7 +1,7 @@
 use super::dto::*;
 use crate::application::error::AppError;
 use crate::application::use_case::{MockGetCardOffersUseCase, MockGetCardPriceHistoryUseCase};
-use crate::domain::card::CollectionEntry;
+use crate::domain::card::{CollectionEntry, ImpressionId};
 use crate::domain::card_offer::CardOfferSortField;
 use crate::domain::error::FunctionalError;
 use crate::domain::pagination::{PageRequest, Paginated, Pagination};
@@ -15,7 +15,6 @@ use axum::http::{Method, StatusCode};
 use chrono::NaiveDate;
 use serde_json::json;
 use std::sync::Arc;
-use uuid::Uuid;
 
 fn price_history_app(mock: MockGetCardPriceHistoryUseCase) -> axum::Router {
     create_router(AppState {
@@ -36,13 +35,11 @@ const OFFERS_URI: &str =
 
 #[tokio::test]
 async fn get_card_price_history_returns_entries() {
-    let scryfall_id = Uuid::new_v4();
-
     let mut mock = MockGetCardPriceHistoryUseCase::new();
     mock.expect_get_card_price_history()
         .times(1)
-        .withf(move |id, foil, start, end| {
-            *id == scryfall_id
+        .withf(move |impression, foil, start, end| {
+            *impression == ImpressionId::new("FDN", "87")
                 && !*foil
                 && *start == NaiveDate::from_ymd_opt(2025, 1, 1)
                 && *end == NaiveDate::from_ymd_opt(2025, 1, 31)
@@ -60,10 +57,8 @@ async fn get_card_price_history_returns_entries() {
             })
         });
 
-    let uri = format!(
-        "/card/{scryfall_id}/price-history?foil=false&start_date=2025-01-01&end_date=2025-01-31"
-    );
-    let response = authed(price_history_app(mock), Method::GET, &uri).await;
+    let uri = "/card/FDN/87/price-history?foil=false&start_date=2025-01-01&end_date=2025-01-31";
+    let response = authed(price_history_app(mock), Method::GET, uri).await;
 
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(
@@ -80,8 +75,12 @@ async fn get_card_price_history_returns_empty_list() {
         .withf(|_, foil, start, end| *foil && start.is_none() && end.is_none())
         .returning(|_, _, _, _| Box::pin(async { Ok(vec![]) }));
 
-    let uri = format!("/card/{}/price-history?foil=true", Uuid::new_v4());
-    let response = authed(price_history_app(mock), Method::GET, &uri).await;
+    let response = authed(
+        price_history_app(mock),
+        Method::GET,
+        "/card/FDN/87/price-history?foil=true",
+    )
+    .await;
 
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(json_of(response).await, json!([]));
@@ -96,8 +95,12 @@ async fn get_card_price_history_returns_404_when_card_not_found() {
             Box::pin(async { Err(AppError::Functional(FunctionalError::CardNotFound)) })
         });
 
-    let uri = format!("/card/{}/price-history?foil=false", Uuid::new_v4());
-    let response = authed(price_history_app(mock), Method::GET, &uri).await;
+    let response = authed(
+        price_history_app(mock),
+        Method::GET,
+        "/card/FDN/87/price-history?foil=false",
+    )
+    .await;
 
     assert_error(response, StatusCode::NOT_FOUND, "card_not_found").await;
 }
@@ -115,11 +118,8 @@ async fn get_card_price_history_propagates_wrong_format_error() {
             })
         });
 
-    let uri = format!(
-        "/card/{}/price-history?foil=false&start_date=2025-02-01&end_date=2025-01-01",
-        Uuid::new_v4()
-    );
-    let response = authed(price_history_app(mock), Method::GET, &uri).await;
+    let uri = "/card/FDN/87/price-history?foil=false&start_date=2025-02-01&end_date=2025-01-01";
+    let response = authed(price_history_app(mock), Method::GET, uri).await;
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = json_of(response).await;
@@ -133,11 +133,10 @@ async fn get_card_price_history_propagates_wrong_format_error() {
 #[tokio::test]
 async fn get_card_price_history_rejects_missing_foil_with_bad_request() {
     // The catalog doesn't know a card's finish, so `foil` is required on this endpoint.
-    let uri = format!("/card/{}/price-history", Uuid::new_v4());
     let response = authed(
         price_history_app(MockGetCardPriceHistoryUseCase::new()),
         Method::GET,
-        &uri,
+        "/card/FDN/87/price-history",
     )
     .await;
 
@@ -321,9 +320,8 @@ async fn get_card_offers_rejects_non_numeric_page_size_with_bad_request() {
 
 #[tokio::test]
 async fn every_route_refuses_an_anonymous_request() {
-    let price_history_uri = format!("/card/{}/price-history?foil=false", Uuid::new_v4());
     let routes = [
-        (Method::GET, price_history_uri.as_str()),
+        (Method::GET, "/card/FDN/87/price-history?foil=false"),
         (Method::GET, OFFERS_URI),
     ];
 

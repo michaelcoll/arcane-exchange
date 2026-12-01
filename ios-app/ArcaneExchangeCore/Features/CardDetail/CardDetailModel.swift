@@ -26,7 +26,7 @@ package struct PricePoint: Identifiable, Equatable, Codable {
     }
 }
 
-/// Turns `GET /card/{id}/price-history` (cents, `YYYY-MM-DD` strings) into chart-ready
+/// Turns `GET /card/{set_code}/{collector_number}/price-history` (cents, `YYYY-MM-DD` strings) into chart-ready
 /// points and the values the chart derives from them. Free of SwiftUI so it stays testable.
 package enum PriceHistorySeries {
     private static let dateParser: DateFormatter = {

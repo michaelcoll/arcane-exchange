@@ -6,10 +6,18 @@ import type { PriceHistoryEntry } from '~/bindings/PriceHistoryEntry';
 export const useCardsService = () => {
   const { apiCall } = useApi();
 
-  // `foil` is required: the catalog doesn't know a card's finish, so the caller must always
-  // say which price series it wants.
-  const getCardPriceHistory = (scryfallId: string, params: CardPriceHistoryParams) =>
-    apiCall<PriceHistoryEntry[]>(`/card/${scryfallId}/price-history`, { query: params });
+  // Keyed by impression (set and collector number), whatever the language. `foil` is required:
+  // the catalog doesn't know a card's finish, so the caller must always say which price series
+  // it wants.
+  const getCardPriceHistory = (
+    setCode: string,
+    collectorNumber: string,
+    params: CardPriceHistoryParams,
+  ) =>
+    apiCall<PriceHistoryEntry[]>(
+      `/card/${encodeURIComponent(setCode)}/${encodeURIComponent(collectorNumber)}/price-history`,
+      { query: params },
+    );
 
   const getCardOffers = (params: CardOffersParams) =>
     apiCall<PaginatedCardOffers>('/card/offers', { query: params });

@@ -45,11 +45,6 @@ pub trait CardRepository: Send + Sync {
     async fn get_all_in_fallback_or_pending(
         &self,
     ) -> Result<Vec<(CardId, CardImageLookup)>, AppError>;
-    /// Outer `None`: no card has this `scryfall_id`; inner `None`: the card has no `cardmarket_id`.
-    async fn find_by_scryfall_id(
-        &self,
-        scryfall_id: uuid::Uuid,
-    ) -> Result<Option<Option<u32>>, AppError>;
     /// Writes `cards` in bulk (grouped `INSERT ... ON CONFLICT DO UPDATE`), in one transaction.
     /// `cards` is expected to already fit within a single statement's bound-parameter budget —
     /// callers importing a large collection chunk it themselves.

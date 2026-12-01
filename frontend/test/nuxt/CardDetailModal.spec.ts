@@ -98,7 +98,7 @@ describe('CardDetailModal', () => {
   });
 
   it.each([false, true])(
-    'asks for the price history of the card with its finish (foil: %s) over the last 30 days',
+    'asks for the price history of the impression with its finish (foil: %s) over the last 30 days',
     async (foil) => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(2026, 2, 15));
@@ -108,7 +108,7 @@ describe('CardDetailModal', () => {
       });
       await flushPromises();
       expect(getCardPriceHistoryMock).toHaveBeenCalledTimes(1);
-      expect(getCardPriceHistoryMock).toHaveBeenCalledWith('scryfall-1', {
+      expect(getCardPriceHistoryMock).toHaveBeenCalledWith('neo', '123', {
         foil,
         start_date: '2026-02-14',
         end_date: '2026-03-15',

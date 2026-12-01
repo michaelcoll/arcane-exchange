@@ -107,19 +107,24 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
-  /card/{scryfall_id}/price-history:
+  /card/{set_code}/{collector_number}/price-history:
     get:
       tags:
       - card
       operationId: get_card_price_history
       parameters:
-      - name: scryfall_id
+      - name: set_code
         in: path
-        description: Card's Scryfall identifier
+        description: Impression's set code
         required: true
         schema:
           type: string
-          format: uuid
+      - name: collector_number
+        in: path
+        description: Impression's collector number
+        required: true
+        schema:
+          type: string
       - name: foil
         in: query
         description: Whether to return the foil price series
@@ -140,7 +145,7 @@ paths:
           type: string
       responses:
         '200':
-          description: Card price history
+          description: Price history of the impression; empty when it has no Cardmarket product
           content:
             application/json:
               schema:
@@ -148,7 +153,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/PriceHistoryEntryResponse'
         '400':
-          description: Invalid date range (start_date > end_date), or missing `foil`
+          description: Invalid date range (start_date > end_date), invalid collector number, or missing `foil`
           content:
             application/json:
               schema:
@@ -160,7 +165,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: No card found for this scryfall_id
+          description: Impression absent from the Catalogue
           content:
             application/json:
               schema:

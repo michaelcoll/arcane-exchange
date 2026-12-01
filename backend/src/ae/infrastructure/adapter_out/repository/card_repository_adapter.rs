@@ -85,28 +85,6 @@ impl CardRepository for CardRepositoryAdapter {
         .collect::<Result<Vec<_>, _>>()?)
     }
 
-    #[tracing::instrument(name = "card_repo.find_by_scryfall_id", skip_all, fields(sentry.op = "db"))]
-    async fn find_by_scryfall_id(
-        &self,
-        scryfall_id: uuid::Uuid,
-    ) -> Result<Option<Option<u32>>, AppError> {
-        // Several rows can share a scryfall_id — the same printing in several languages. The
-        // cardmarket_id is identical across languages, but the pick must still be deterministic:
-        // prefer the French row when it exists.
-        let record = sqlx::query!(
-            r#"SELECT cardmarket_id
-               FROM card
-               WHERE scryfall_id = $1
-               ORDER BY (language_code = 'FR') DESC, language_code
-               LIMIT 1"#,
-            scryfall_id
-        )
-        .fetch_optional(&self.pool)
-        .await?;
-
-        Ok(record.map(|r| r.cardmarket_id.map(|id| id as u32)))
-    }
-
     #[tracing::instrument(name = "card_repo.save_all", skip_all, fields(sentry.op = "db"))]
     async fn save_all(&self, user: &User, cards: &[ImportedCard]) -> Result<(), AppError> {
         if cards.is_empty() {
@@ -900,109 +878,6 @@ mod tests {
                 ("SP".to_string(), None, false),
             ]
         );
-    }
-
-    #[sqlx::test]
-    async fn find_by_scryfall_id_returns_cardmarket_id_when_present(pool: PgPool) {
-        let scryfall_id = Uuid::new_v4();
-        insert_card_with_scryfall_id(
-            &pool,
-            "FDN",
-            "87",
-            "FR",
-            "Goblin Boarders",
-            scryfall_id,
-            Some(123),
-        )
-        .await;
-
-        let result = CardRepositoryAdapter::new(pool)
-            .find_by_scryfall_id(scryfall_id)
-            .await
-            .unwrap();
-
-        assert_eq!(result, Some(Some(123)));
-    }
-
-    #[sqlx::test]
-    async fn find_by_scryfall_id_returns_none_cardmarket_id_when_not_linked(pool: PgPool) {
-        let scryfall_id = Uuid::new_v4();
-        insert_card_with_scryfall_id(
-            &pool,
-            "FDN",
-            "87",
-            "FR",
-            "Goblin Boarders",
-            scryfall_id,
-            None,
-        )
-        .await;
-
-        let result = CardRepositoryAdapter::new(pool)
-            .find_by_scryfall_id(scryfall_id)
-            .await
-            .unwrap();
-
-        assert_eq!(result, Some(None));
-    }
-
-    #[sqlx::test]
-    async fn find_by_scryfall_id_is_deterministic_across_languages(pool: PgPool) {
-        // Several rows (one per language) can share a scryfall_id — a printing's normal and
-        // foil copies, in every language, all point to the same Scryfall card. The pick must
-        // not depend on insertion or scan order.
-        let scryfall_id = Uuid::new_v4();
-        insert_card_with_scryfall_id(
-            &pool,
-            "FDN",
-            "87",
-            "EN",
-            "Goblin Boarders",
-            scryfall_id,
-            Some(999),
-        )
-        .await;
-        insert_card_with_scryfall_id(
-            &pool,
-            "FDN",
-            "87",
-            "FR",
-            "Goblin Boarders",
-            scryfall_id,
-            Some(123),
-        )
-        .await;
-        insert_card_with_scryfall_id(
-            &pool,
-            "FDN",
-            "87",
-            "DE",
-            "Goblin Boarders",
-            scryfall_id,
-            Some(999),
-        )
-        .await;
-
-        let result = CardRepositoryAdapter::new(pool)
-            .find_by_scryfall_id(scryfall_id)
-            .await
-            .unwrap();
-
-        assert_eq!(
-            result,
-            Some(Some(123)),
-            "the French row must be preferred when it exists"
-        );
-    }
-
-    #[sqlx::test]
-    async fn find_by_scryfall_id_returns_none_when_card_unknown(pool: PgPool) {
-        let result = CardRepositoryAdapter::new(pool)
-            .find_by_scryfall_id(Uuid::new_v4())
-            .await
-            .unwrap();
-
-        assert_eq!(result, None);
     }
 
     fn imported_card(

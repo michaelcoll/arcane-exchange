@@ -438,7 +438,7 @@ pub trait GetCollectionPriceHistoryUseCase: Send + Sync {
 pub trait GetCardPriceHistoryUseCase: Send + Sync {
     async fn get_card_price_history(
         &self,
-        scryfall_id: uuid::Uuid,
+        impression: ImpressionId,
         foil: bool,
         start_date: Option<chrono::NaiveDate>,
         end_date: Option<chrono::NaiveDate>,

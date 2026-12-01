@@ -462,39 +462,48 @@ public enum Operations {
             }
         }
     }
-    /// - Remark: HTTP `GET /card/{scryfall_id}/price-history`.
-    /// - Remark: Generated from `#/paths//card/{scryfall_id}/price-history/get(get_card_price_history)`.
+    /// - Remark: HTTP `GET /card/{set_code}/{collector_number}/price-history`.
+    /// - Remark: Generated from `#/paths//card/{set_code}/{collector_number}/price-history/get(get_card_price_history)`.
     public enum get_card_price_history {
         public static let id: Swift.String = "get_card_price_history"
         public struct Input: Sendable, Hashable {
-            /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/path`.
+            /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/path`.
             public struct Path: Sendable, Hashable {
-                /// Card's Scryfall identifier
+                /// Impression's set code
                 ///
-                /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/path/scryfall_id`.
-                public var scryfall_id: Swift.String
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/path/set_code`.
+                public var set_code: Swift.String
+                /// Impression's collector number
+                ///
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/path/collector_number`.
+                public var collector_number: Swift.String
                 /// Creates a new `Path`.
                 ///
                 /// - Parameters:
-                ///   - scryfall_id: Card's Scryfall identifier
-                public init(scryfall_id: Swift.String) {
-                    self.scryfall_id = scryfall_id
+                ///   - set_code: Impression's set code
+                ///   - collector_number: Impression's collector number
+                public init(
+                    set_code: Swift.String,
+                    collector_number: Swift.String
+                ) {
+                    self.set_code = set_code
+                    self.collector_number = collector_number
                 }
             }
             public var path: Operations.get_card_price_history.Input.Path
-            /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/query`.
+            /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/query`.
             public struct Query: Sendable, Hashable {
                 /// Whether to return the foil price series
                 ///
-                /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/query/foil`.
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/query/foil`.
                 public var foil: Swift.Bool
                 /// Start date (ISO 8601: YYYY-MM-DD, inclusive). Defaults to end_date minus 30 days
                 ///
-                /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/query/start_date`.
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/query/start_date`.
                 public var start_date: Swift.String?
                 /// End date (ISO 8601: YYYY-MM-DD, inclusive). Defaults to today
                 ///
-                /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/query/end_date`.
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/query/end_date`.
                 public var end_date: Swift.String?
                 /// Creates a new `Query`.
                 ///
@@ -513,7 +522,7 @@ public enum Operations {
                 }
             }
             public var query: Operations.get_card_price_history.Input.Query
-            /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/header`.
+            /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/header`.
             public struct Headers: Sendable, Hashable {
                 public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.get_card_price_history.AcceptableContentType>]
                 /// Creates a new `Headers`.
@@ -543,9 +552,9 @@ public enum Operations {
         }
         @frozen public enum Output: Sendable, Hashable {
             public struct Ok: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/responses/200/content`.
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/responses/200/content`.
                 @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/responses/200/content/application\/json`.
+                    /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/responses/200/content/application\/json`.
                     case json([Components.Schemas.PriceHistoryEntryResponse])
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
@@ -570,9 +579,9 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Card price history
+            /// Price history of the impression; empty when it has no Cardmarket product
             ///
-            /// - Remark: Generated from `#/paths//card/{scryfall_id}/price-history/get(get_card_price_history)/responses/200`.
+            /// - Remark: Generated from `#/paths//card/{set_code}/{collector_number}/price-history/get(get_card_price_history)/responses/200`.
             ///
             /// HTTP response code: `200 ok`.
             case ok(Operations.get_card_price_history.Output.Ok)
@@ -594,9 +603,9 @@ public enum Operations {
                 }
             }
             public struct BadRequest: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/responses/400/content`.
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/responses/400/content`.
                 @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/responses/400/content/application\/json`.
+                    /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/responses/400/content/application\/json`.
                     case json(Components.Schemas.ErrorResponse)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
@@ -621,9 +630,9 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Invalid date range (start_date > end_date), or missing `foil`
+            /// Invalid date range (start_date > end_date), invalid collector number, or missing `foil`
             ///
-            /// - Remark: Generated from `#/paths//card/{scryfall_id}/price-history/get(get_card_price_history)/responses/400`.
+            /// - Remark: Generated from `#/paths//card/{set_code}/{collector_number}/price-history/get(get_card_price_history)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
             case badRequest(Operations.get_card_price_history.Output.BadRequest)
@@ -645,9 +654,9 @@ public enum Operations {
                 }
             }
             public struct Unauthorized: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/responses/401/content`.
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/responses/401/content`.
                 @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/responses/401/content/application\/json`.
+                    /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/responses/401/content/application\/json`.
                     case json(Components.Schemas.ErrorResponse)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
@@ -674,7 +683,7 @@ public enum Operations {
             }
             /// Missing or invalid token
             ///
-            /// - Remark: Generated from `#/paths//card/{scryfall_id}/price-history/get(get_card_price_history)/responses/401`.
+            /// - Remark: Generated from `#/paths//card/{set_code}/{collector_number}/price-history/get(get_card_price_history)/responses/401`.
             ///
             /// HTTP response code: `401 unauthorized`.
             case unauthorized(Operations.get_card_price_history.Output.Unauthorized)
@@ -696,9 +705,9 @@ public enum Operations {
                 }
             }
             public struct NotFound: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/responses/404/content`.
+                /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/responses/404/content`.
                 @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/card/{scryfall_id}/price-history/GET/responses/404/content/application\/json`.
+                    /// - Remark: Generated from `#/paths/card/{set_code}/{collector_number}/price-history/GET/responses/404/content/application\/json`.
                     case json(Components.Schemas.ErrorResponse)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
@@ -723,9 +732,9 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// No card found for this scryfall_id
+            /// Impression absent from the Catalogue
             ///
-            /// - Remark: Generated from `#/paths//card/{scryfall_id}/price-history/get(get_card_price_history)/responses/404`.
+            /// - Remark: Generated from `#/paths//card/{set_code}/{collector_number}/price-history/get(get_card_price_history)/responses/404`.
             ///
             /// HTTP response code: `404 notFound`.
             case notFound(Operations.get_card_price_history.Output.NotFound)

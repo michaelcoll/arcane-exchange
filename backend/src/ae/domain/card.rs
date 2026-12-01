@@ -11,7 +11,8 @@ use std::fmt::{Display, Formatter};
 pub const MAX_COLLECTOR_NUMBER_LENGTH: usize = 10;
 
 /// Identifies an **Impression**: a set and a collector number, all languages together. Does not
-/// normalize the number: the catalog's form (no leading zeros) is up to the caller.
+/// normalize the number: the catalog's form (no leading zeros) is up to the caller, through
+/// [`ImpressionId::without_leading_zeros`].
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct ImpressionId {
     pub set_code: SetCode,
@@ -39,6 +40,21 @@ impl ImpressionId {
 
     pub fn new(set_code: impl Into<SetCode>, collector_number: impl Into<String>) -> Self {
         Self::try_new(set_code, collector_number).expect("invalid collector number")
+    }
+
+    /// The same Impression with its collector number as the catalog stores it: `012` is `12`,
+    /// `000` is `0`.
+    pub fn without_leading_zeros(self) -> Self {
+        let trimmed = self.collector_number.trim_start_matches('0');
+        let collector_number = if trimmed.is_empty() && !self.collector_number.is_empty() {
+            "0".to_string()
+        } else {
+            trimmed.to_string()
+        };
+        Self {
+            collector_number,
+            ..self
+        }
     }
 }
 
@@ -248,6 +264,20 @@ mod tests {
             }
             _ => panic!("Expected InvalidCollectorNumber variant"),
         }
+    }
+
+    #[test]
+    fn impression_id_without_leading_zeros_strips_them_but_keeps_a_zero_number() {
+        let stripped = |number: &str| {
+            ImpressionId::new("FDN", number)
+                .without_leading_zeros()
+                .collector_number
+        };
+
+        assert_eq!(stripped("012"), "12");
+        assert_eq!(stripped("000"), "0");
+        assert_eq!(stripped("H13"), "H13");
+        assert_eq!(stripped("12"), "12");
     }
 
     #[test]

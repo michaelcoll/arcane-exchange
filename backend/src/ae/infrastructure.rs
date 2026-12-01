@@ -381,7 +381,7 @@ fn create_app_state(
         CollectionPriceHistoryService::new(repos.collection_price_history.clone()),
     );
     let card_price_history_service: Arc<dyn GetCardPriceHistoryUseCase> = Arc::new(
-        CardPriceHistoryService::new(repos.card.clone(), repos.card_market),
+        CardPriceHistoryService::new(repos.catalog.clone(), repos.card_market),
     );
     let collection_stats_service: Arc<dyn GetCollectionStatsUseCase> =
         Arc::new(CollectionStatsService::new(repos.collection_stats));

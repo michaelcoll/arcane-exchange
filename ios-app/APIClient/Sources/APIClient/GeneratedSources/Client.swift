@@ -274,17 +274,18 @@ public struct Client: APIProtocol {
             }
         )
     }
-    /// - Remark: HTTP `GET /card/{scryfall_id}/price-history`.
-    /// - Remark: Generated from `#/paths//card/{scryfall_id}/price-history/get(get_card_price_history)`.
+    /// - Remark: HTTP `GET /card/{set_code}/{collector_number}/price-history`.
+    /// - Remark: Generated from `#/paths//card/{set_code}/{collector_number}/price-history/get(get_card_price_history)`.
     public func get_card_price_history(_ input: Operations.get_card_price_history.Input) async throws -> Operations.get_card_price_history.Output {
         try await client.send(
             input: input,
             forOperation: Operations.get_card_price_history.id,
             serializer: { input in
                 let path = try converter.renderedPath(
-                    template: "/card/{}/price-history",
+                    template: "/card/{}/{}/price-history",
                     parameters: [
-                        input.path.scryfall_id
+                        input.path.set_code,
+                        input.path.collector_number
                     ]
                 )
                 var request: HTTPTypes.HTTPRequest = .init(

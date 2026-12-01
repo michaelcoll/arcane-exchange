@@ -75,7 +75,10 @@ watch(
     isSetKnown.value = false;
     try {
       const [history, offers, set] = await Promise.all([
-        getCardPriceHistory(card.scryfall_id, { foil: card.foil, ...periodDateRange('30 j') }),
+        getCardPriceHistory(card.set_code, card.collector_number, {
+          foil: card.foil,
+          ...periodDateRange('30 j'),
+        }),
         getCardOffers({
           set_code: card.set_code,
           collector_number: card.collector_number,

@@ -3,7 +3,8 @@ import Foundation
 
 /// Backs `CardDetailView`: the chart's price history, plus the first few players offering
 /// the card — the mockup shows three of them inline before the link to the full list.
-/// The price guide and collection figures come from the `CollectionCard` the list passed in.
+/// The price guide is the last point of that history; the collection figures come from the
+/// `CollectionCard` the list passed in.
 @MainActor
 @Observable
 package final class CardDetailViewModel {
@@ -30,6 +31,8 @@ package final class CardDetailViewModel {
     package let card: CollectionCard
     package private(set) var history: HistoryState = .loading
     package private(set) var offers: OffersState = .loading
+    /// The last point of the history, in cents; `nil` while it loads and when it has no point.
+    package private(set) var priceGuide: PriceGuide?
     /// Opens a trade from an offer row; the view reads its spinner and error from here.
     package let tradeOpener: CardOfferTrade
 
@@ -81,12 +84,17 @@ package final class CardDetailViewModel {
         history = .loading
         do {
             let entries = try await api.get_card_price_history(
-                path: .init(scryfall_id: card.scryfall_id),
+                path: .init(set_code: card.set_code, collector_number: card.collector_number),
                 query: .init(foil: card.foil)
             ).ok.body.json
             let points = PriceHistorySeries.points(from: entries)
             history = points.count >= 2 ? .ready(points) : .notEnoughData
+            // `YYYY-MM-DD` dates sort as text: the greatest is the latest.
+            priceGuide = entries.max { $0.date < $1.date }.map {
+                PriceGuide(avg: Int32(clamping: $0.avg), low: Int32(clamping: $0.low), trend: Int32(clamping: $0.trend))
+            }
         } catch {
+            priceGuide = nil
             // An unknown card here just means "nothing to plot".
             history = APIError.read(error).code == "card_not_found" ? .notEnoughData : .failed
         }
