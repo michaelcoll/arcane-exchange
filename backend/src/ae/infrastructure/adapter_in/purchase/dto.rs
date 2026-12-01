@@ -1,4 +1,7 @@
+use crate::application::error::AppError;
+use crate::domain::card::CardId;
 use crate::domain::error::FunctionalError;
+use crate::domain::language_code::LanguageCode;
 use crate::domain::purchase::{
     ProfitabilityBasis, Purchase, PurchaseContentLine, PurchaseDetail, PurchaseEditRequest,
     PurchaseKind, PurchaseKindFilter, PurchaseListItem, PurchasedCard, SealedProductRequest,
@@ -335,6 +338,29 @@ pub(crate) struct PurchasesParams {
     #[serde(default = "default_page_size")]
     pub(crate) page_size: u32,
     pub(crate) kind: Option<PurchaseKindFilterParam>,
+    pub(crate) set_code: Option<String>,
+    pub(crate) collector_number: Option<String>,
+    pub(crate) language_code: Option<String>,
+}
+
+impl PurchasesParams {
+    /// The Card the list is narrowed to: all three of its parts, or none of them.
+    pub(crate) fn card(&self) -> Result<Option<CardId>, AppError> {
+        match (&self.set_code, &self.collector_number, &self.language_code) {
+            (None, None, None) => Ok(None),
+            (Some(set_code), Some(collector_number), Some(language_code)) => {
+                Ok(Some(CardId::try_new(
+                    SetCode::try_new(set_code.as_str())?,
+                    collector_number.as_str(),
+                    LanguageCode::try_new(language_code)?,
+                )?))
+            }
+            _ => Err(FunctionalError::InvalidRequest(
+                "`set_code`, `collector_number` and `language_code` go together".to_string(),
+            )
+            .into()),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, TS, ToSchema)]

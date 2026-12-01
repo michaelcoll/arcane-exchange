@@ -1203,6 +1203,24 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/PurchaseKindFilterParam'
+      - name: set_code
+        in: query
+        description: 'With `collector_number` and `language_code`: only the Purchases whose content has a line for this Card, normal or foil, in the page and in the total'
+        required: false
+        schema:
+          type: string
+      - name: collector_number
+        in: query
+        description: See `set_code`
+        required: false
+        schema:
+          type: string
+      - name: language_code
+        in: query
+        description: See `set_code`
+        required: false
+        schema:
+          type: string
       responses:
         '200':
           description: The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value; a single card Purchase carries none of them
@@ -1211,7 +1229,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPurchasesResponse'
         '400':
-          description: Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`
+          description: Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`, or the Card given in part or invalid
           content:
             application/json:
               schema:

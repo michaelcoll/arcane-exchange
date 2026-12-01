@@ -1,6 +1,7 @@
 use crate::application::error::AppError;
 use crate::application::repository::PurchaseRepository;
 use crate::application::use_case::ListPurchasesUseCase;
+use crate::domain::card::CardId;
 use crate::domain::pagination::{PageRequest, Paginated};
 use crate::domain::purchase::{PurchaseKindFilter, PurchaseListItem};
 use crate::domain::user::UserId;
@@ -26,11 +27,14 @@ impl ListPurchasesUseCase for ListPurchasesService {
         &self,
         user_id: UserId,
         kind: Option<PurchaseKindFilter>,
+        card: Option<CardId>,
         page: PageRequest,
     ) -> Result<Paginated<PurchaseListItem>, AppError> {
         let pagination = page.paginate(PURCHASES_MAX_OFFSET)?;
 
-        self.repository.list(&user_id, kind, pagination).await
+        self.repository
+            .list(&user_id, kind, card.as_ref(), pagination)
+            .await
     }
 }
 
@@ -40,6 +44,7 @@ mod tests {
     use crate::application::repository::MockPurchaseRepository;
     use crate::application::service::purchase::test_fixtures::booster;
     use crate::domain::error::FunctionalError;
+    use crate::domain::language_code::LanguageCode;
 
     fn item() -> PurchaseListItem {
         PurchaseListItem {
@@ -53,14 +58,15 @@ mod tests {
         let mut mock_repository = MockPurchaseRepository::new();
         mock_repository
             .expect_list()
-            .withf(|user, kind, pagination| {
+            .withf(|user, kind, card, pagination| {
                 user.as_str() == "user_1"
                     && *kind == Some(PurchaseKindFilter::SealedProduct)
+                    && *card == Some(&CardId::new("FDN", "87", LanguageCode::FR))
                     && pagination.page() == 1
                     && pagination.limit() == 10
             })
             .times(1)
-            .returning(|_, _, pagination| {
+            .returning(|_, _, _, pagination| {
                 Box::pin(async move {
                     Ok(Paginated {
                         items: vec![item()],
@@ -75,6 +81,7 @@ mod tests {
             .list_purchases(
                 UserId::new("user_1"),
                 Some(PurchaseKindFilter::SealedProduct),
+                Some(CardId::new("FDN", "87", LanguageCode::FR)),
                 PageRequest {
                     page: 1,
                     page_size: 10,
@@ -95,6 +102,7 @@ mod tests {
         let result = service
             .list_purchases(
                 UserId::new("user_1"),
+                None,
                 None,
                 PageRequest {
                     page: 21,

@@ -26,6 +26,7 @@ struct CardDetailView: View {
                 }
                 CardPriceGuide(guide: model.priceGuide, history: model.history)
                 ownersSection
+                openedInSection
                 if model.showsCollection {
                     CardOwnedCopies(
                         figures: model.ownedFigures,
@@ -43,6 +44,7 @@ struct CardDetailView: View {
         .task { await model.loadSetName() }
         .task { await model.loadOffers() }
         .task { await model.loadCollection() }
+        .task { await model.loadOpenedIn() }
         .alert(
             "Échange impossible",
             isPresented: Binding(get: { model.tradeOpener.startError != nil }, set: {
@@ -99,6 +101,38 @@ struct CardDetailView: View {
             CardDetailGroup(header: "Possesseurs") { ownersLink }
         case .loaded:
             EmptyView()
+        }
+    }
+
+    /// Informative: the sealed products the card came out of, each one opening its purchase.
+    /// Absent when there is none or the read failed.
+    @ViewBuilder private var openedInSection: some View {
+        if model.showsOpenedIn {
+            CardDetailGroup(header: "Ouverte dans") {
+                ForEach(Array(model.openedIn.enumerated()), id: \.element.id) { index, purchase in
+                    if index > 0 {
+                        Divider()
+                    }
+                    NavigationLink(value: purchase) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(PurchaseCopy.title(of: purchase))
+                                    .font(.subheadline)
+                                Text(PurchaseDate.display(purchase.purchased_on))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 12)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .contentShape(Rectangle())
+                        .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 

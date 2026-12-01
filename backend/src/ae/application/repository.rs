@@ -396,12 +396,14 @@ pub trait BinderRepository: Send + Sync {
 #[cfg_attr(test, automock)]
 pub trait PurchaseRepository: Send + Sync {
     /// `user_id`'s Purchases, by purchase date then creation date, both most recent first,
-    /// narrowed to one kind when `kind` is given: the page and the total both are. A sealed
+    /// narrowed to one kind when `kind` is given and to those whose content has a line for `card`
+    /// (either finish) when it is given: the page and the total both are. A sealed
     /// product comes with its summary: its cards, the value of its content and its Sealed value.
     async fn list(
         &self,
         user_id: &UserId,
         kind: Option<PurchaseKindFilter>,
+        card: Option<&CardId>,
         pagination: Pagination,
     ) -> Result<Paginated<PurchaseListItem>, AppError>;
 
