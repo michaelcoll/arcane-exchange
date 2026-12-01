@@ -5,7 +5,8 @@ import Foundation
 /// its own, so one failing never touches the others: the chart's price history (the price
 /// guide is its last point), the first few players offering the card — the mockup shows three
 /// of them inline before the link to the full list — and the player's copies ("Dans ma
-/// collection"), which the screen hides when there are none or the read failed.
+/// collection") and the sealed products it was opened in ("Ouverte dans"), which the screen
+/// hides when there are none or the read failed.
 @MainActor
 @Observable
 package final class CardDetailViewModel {
@@ -38,6 +39,10 @@ package final class CardDetailViewModel {
     package let tradeOpener: CardOfferTrade
     /// The player's copies of the card, both finishes: the edit sheet writes through it.
     package let collection: CollectionEntriesViewModel
+
+    /// The sealed products the card came out of, most recent first; empty while they load, when
+    /// there are none and when the read failed.
+    package private(set) var openedIn: [Purchase] = []
 
     /// The set name once `/sets/{set_code}` resolves; falls back to the raw code
     /// (mirrors `frontend/`'s `DetailModal.vue` `setName`/`isSetKnown`).
@@ -72,6 +77,29 @@ package final class CardDetailViewModel {
     /// Whether copies of the displayed finish are committed to an accepted trade.
     package var isReserved: Bool {
         collection.reserved(foil: card.foil) > 0
+    }
+
+    /// "Ouverte dans" shows as soon as a sealed product has the card in its content.
+    package var showsOpenedIn: Bool {
+        !openedIn.isEmpty
+    }
+
+    /// Reads the first page only: a card is hardly in more than a hundred products.
+    package func loadOpenedIn() async {
+        do {
+            openedIn = try await api.list_purchases(
+                query: .init(
+                    page: 0,
+                    page_size: 100,
+                    kind: .sealed_product,
+                    set_code: card.setCode,
+                    collector_number: card.collectorNumber,
+                    language_code: card.languageCode
+                )
+            ).ok.body.json.items
+        } catch {
+            openedIn = []
+        }
     }
 
     package func loadCollection() async {

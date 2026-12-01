@@ -245,6 +245,44 @@ struct CardDetailViewModelTests {
         #expect(!model.isReserved)
     }
 
+    @Test func listsTheSealedProductsTheCardWasOpenedIn() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var query: Operations.list_purchases.Input.Query?
+        api.onListPurchases = { input in
+            query = input.query
+            return .ok(.init(body: .json(.init(
+                items: [purchase("2", name: "Mon booster"), purchase("1")],
+                page: 0,
+                page_size: 100,
+                total: 2
+            ))))
+        }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        #expect(!model.showsOpenedIn)
+        await model.loadOpenedIn()
+
+        #expect(model.showsOpenedIn)
+        #expect(model.openedIn.map(\.id) == ["2", "1"])
+        #expect(query?.kind == .sealed_product)
+        #expect(query?.set_code == "FIN")
+        #expect(query?.collector_number == "243")
+        #expect(query?.language_code == "fr")
+    }
+
+    @Test func hidesOpenedInWithoutAnyProductOrWhenTheReadFails() async {
+        let api = FakeAPI()
+        api.onListPurchases = { _ in .ok(.init(body: .json(.init(items: [], page: 0, page_size: 100, total: 0)))) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadOpenedIn()
+        #expect(!model.showsOpenedIn)
+
+        api.onListPurchases = { _ in throw APIError(code: "internal", status: 500) }
+        await model.loadOpenedIn()
+        #expect(!model.showsOpenedIn)
+    }
+
     @Test func aFailingSectionLeavesTheOthersIntact() async {
         let api = FakeAPI()
         api.onGetCollectionEntries = { _ in throw APIError(code: "internal", status: 500) }

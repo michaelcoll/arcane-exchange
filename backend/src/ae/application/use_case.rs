@@ -169,11 +169,13 @@ pub trait DeleteBinderUseCase: Send + Sync {
 #[cfg_attr(test, automock)]
 pub trait ListPurchasesUseCase: Send + Sync {
     /// The player's Purchases, by purchase date then creation date, both most recent first,
-    /// narrowed to one kind when `kind` is given, each with its summary when it is a sealed product.
+    /// narrowed to one kind when `kind` is given and to those whose content has a line for `card`
+    /// (either finish) when it is given, each with its summary when it is a sealed product.
     async fn list_purchases(
         &self,
         user_id: UserId,
         kind: Option<PurchaseKindFilter>,
+        card: Option<CardId>,
         page: PageRequest,
     ) -> Result<Paginated<PurchaseListItem>, AppError>;
 }

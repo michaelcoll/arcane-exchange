@@ -207,19 +207,31 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
         &self,
         user_id: &UserId,
         kind: Option<PurchaseKindFilter>,
+        card: Option<&CardId>,
         pagination: Pagination,
     ) -> Result<Paginated<PurchaseListItem>, AppError> {
         let kind = kind.map(PurchaseKindFilter::as_str);
+        let card_set_code = card.map(|card| card.impression.set_code.to_string());
+        let card_collector_number = card.map(|card| card.impression.collector_number.as_str());
+        let card_language_code = card.map(|card| card.language_code.to_string());
 
         let rows = select_purchases!(
             r#"
             WHERE p.user_id = $1
               AND ($2::text IS NULL OR p.kind = $2)
+              AND ($3::text IS NULL OR EXISTS (
+                  SELECT 1 FROM purchase_content x
+                  WHERE x.purchase_id = p.id
+                    AND (x.set_code, x.collector_number, x.language_code) =
+                        ($3::text, $4::text, $5::text)))
             ORDER BY p.purchased_on DESC, p.created_at DESC, p.id DESC
-            LIMIT $3 OFFSET $4
+            LIMIT $6 OFFSET $7
             "#,
             user_id.as_str(),
             kind,
+            card_set_code.as_deref(),
+            card_collector_number,
+            card_language_code.as_deref(),
             i64::from(pagination.limit()),
             i64::from(pagination.offset())
         )
@@ -232,9 +244,17 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
             FROM purchase
             WHERE user_id = $1
               AND ($2::text IS NULL OR kind = $2)
+              AND ($3::text IS NULL OR EXISTS (
+                  SELECT 1 FROM purchase_content x
+                  WHERE x.purchase_id = purchase.id
+                    AND (x.set_code, x.collector_number, x.language_code) =
+                        ($3::text, $4::text, $5::text)))
             "#,
             user_id.as_str(),
-            kind
+            kind,
+            card_set_code.as_deref(),
+            card_collector_number,
+            card_language_code.as_deref()
         )
         .fetch_one(&self.pool)
         .await?;
@@ -702,7 +722,9 @@ mod tests {
         .await
         .unwrap();
 
-        let result = repository.list(&user("user-1"), None, page(0, 10)).await;
+        let result = repository
+            .list(&user("user-1"), None, None, page(0, 10))
+            .await;
 
         assert!(matches!(result, Err(AppError::Infra(_))));
     }
@@ -730,7 +752,7 @@ mod tests {
             .unwrap();
 
         let listed = repository
-            .list(&user("user-1"), None, page(0, 10))
+            .list(&user("user-1"), None, None, page(0, 10))
             .await
             .unwrap();
 
@@ -750,7 +772,7 @@ mod tests {
         }
 
         let second = repository
-            .list(&user("user-1"), None, page(1, 2))
+            .list(&user("user-1"), None, None, page(1, 2))
             .await
             .unwrap();
 
@@ -773,7 +795,7 @@ mod tests {
             .unwrap();
 
         let listed = repository
-            .list(&user("user-1"), None, page(0, 10))
+            .list(&user("user-1"), None, None, page(0, 10))
             .await
             .unwrap();
 
@@ -1327,7 +1349,7 @@ mod tests {
         id: PurchaseId,
     ) -> Option<PurchaseSummary> {
         repository
-            .list(&user("user-1"), None, page(0, 10))
+            .list(&user("user-1"), None, None, page(0, 10))
             .await
             .unwrap()
             .items
@@ -1569,7 +1591,7 @@ mod tests {
             .await
             .unwrap();
         repository
-            .list(&user(user_id), None, page(0, 1))
+            .list(&user(user_id), None, None, page(0, 1))
             .await
             .unwrap()
             .items
@@ -1699,7 +1721,7 @@ mod tests {
         let single = buy_single_card(&pool, &repository, "user-1", false, 1, 150).await;
 
         let listed = repository
-            .list(&user("user-1"), None, page(0, 10))
+            .list(&user("user-1"), None, None, page(0, 10))
             .await
             .unwrap();
 
@@ -1726,6 +1748,7 @@ mod tests {
             .list(
                 &user("user-1"),
                 Some(PurchaseKindFilter::SealedProduct),
+                None,
                 page(0, 1),
             )
             .await
@@ -1734,6 +1757,7 @@ mod tests {
             .list(
                 &user("user-1"),
                 Some(PurchaseKindFilter::SealedProduct),
+                None,
                 page(1, 1),
             )
             .await
@@ -1742,6 +1766,7 @@ mod tests {
             .list(
                 &user("user-1"),
                 Some(PurchaseKindFilter::SingleCard),
+                None,
                 page(0, 10),
             )
             .await
@@ -1773,5 +1798,91 @@ mod tests {
             vec![single.id]
         );
         assert_eq!(singles.total, 1);
+    }
+
+    #[sqlx::test]
+    async fn list_narrowed_to_a_card_keeps_the_purchases_with_a_line_for_it_in_either_finish(
+        pool: PgPool,
+    ) {
+        let repository = setup(&pool).await;
+        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_cardmarket_id(&pool, "FDN", "2", "FR", "Other").await;
+        let normal = repository
+            .create_sealed_product(&user("user-1"), booster(day(1), 499))
+            .await
+            .unwrap();
+        let foil = repository
+            .create_sealed_product(&user("user-1"), booster(day(2), 499))
+            .await
+            .unwrap();
+        let other = repository
+            .create_sealed_product(&user("user-1"), booster(day(3), 499))
+            .await
+            .unwrap();
+        let theirs = repository
+            .create_sealed_product(&user("user-2"), booster(day(4), 499))
+            .await
+            .unwrap();
+        for (purchase, number, foil_finish) in [
+            (normal.id, "1", false),
+            (foil.id, "1", true),
+            (other.id, "2", false),
+            (theirs.id, "1", false),
+        ] {
+            sqlx::query(
+                r#"INSERT INTO purchase_content (purchase_id, set_code, collector_number, language_code, foil, quantity)
+                   VALUES ($1, 'FDN', $2, 'FR', $3, 1)"#,
+            )
+            .bind(purchase.0)
+            .bind(number)
+            .bind(foil_finish)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let card = CardId::new("FDN", "1", LanguageCode::FR);
+
+        let listed = repository
+            .list(
+                &user("user-1"),
+                Some(PurchaseKindFilter::SealedProduct),
+                Some(&card),
+                page(0, 1),
+            )
+            .await
+            .unwrap();
+        let second_page = repository
+            .list(&user("user-1"), None, Some(&card), page(1, 1))
+            .await
+            .unwrap();
+        let singles = repository
+            .list(
+                &user("user-1"),
+                Some(PurchaseKindFilter::SingleCard),
+                Some(&card),
+                page(0, 10),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(
+            listed
+                .items
+                .iter()
+                .map(|p| p.purchase.id)
+                .collect::<Vec<_>>(),
+            vec![foil.id]
+        );
+        assert_eq!(listed.total, 2);
+        assert_eq!(
+            second_page
+                .items
+                .iter()
+                .map(|p| p.purchase.id)
+                .collect::<Vec<_>>(),
+            vec![normal.id]
+        );
+        assert!(singles.items.is_empty());
+        assert_eq!(singles.total, 0);
     }
 }

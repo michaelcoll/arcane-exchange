@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT p.id, p.kind, p.amount_cents, p.purchased_on, p.product_type, p.name,\n                   p.set_code, sn.name AS \"set_name?\", p.product_reference_id,\n                   (pr.image_status = 'stored') AS \"has_product_image?\",\n                   pc.set_code AS \"card_set_code?\", csn.name AS \"card_set_name?\",\n                   pc.collector_number AS \"collector_number?\", pc.language_code AS \"language_code?\",\n                   c.name AS \"card_name?\", c.image_source AS \"image_source?\",\n                   c.image_has_back AS \"image_has_back?\", pc.foil AS \"foil?\",\n                   pc.quantity AS \"quantity?\"\n            FROM purchase p\n                     LEFT JOIN set_name sn ON sn.set_code = p.set_code\n                     LEFT JOIN product_reference pr ON pr.id = p.product_reference_id\n                     LEFT JOIN purchase_content pc ON pc.purchase_id = p.id AND p.kind = 'single_card'\n                     LEFT JOIN card c ON (c.set_code, c.collector_number, c.language_code) =\n                                         (pc.set_code, pc.collector_number, pc.language_code)\n                     LEFT JOIN set_name csn ON csn.set_code = pc.set_code\n            \n            WHERE p.user_id = $1\n              AND ($2::text IS NULL OR p.kind = $2)\n            ORDER BY p.purchased_on DESC, p.created_at DESC, p.id DESC\n            LIMIT $3 OFFSET $4\n            ",
+  "query": "\n            SELECT p.id, p.kind, p.amount_cents, p.purchased_on, p.product_type, p.name,\n                   p.set_code, sn.name AS \"set_name?\", p.product_reference_id,\n                   (pr.image_status = 'stored') AS \"has_product_image?\",\n                   pc.set_code AS \"card_set_code?\", csn.name AS \"card_set_name?\",\n                   pc.collector_number AS \"collector_number?\", pc.language_code AS \"language_code?\",\n                   c.name AS \"card_name?\", c.image_source AS \"image_source?\",\n                   c.image_has_back AS \"image_has_back?\", pc.foil AS \"foil?\",\n                   pc.quantity AS \"quantity?\"\n            FROM purchase p\n                     LEFT JOIN set_name sn ON sn.set_code = p.set_code\n                     LEFT JOIN product_reference pr ON pr.id = p.product_reference_id\n                     LEFT JOIN purchase_content pc ON pc.purchase_id = p.id AND p.kind = 'single_card'\n                     LEFT JOIN card c ON (c.set_code, c.collector_number, c.language_code) =\n                                         (pc.set_code, pc.collector_number, pc.language_code)\n                     LEFT JOIN set_name csn ON csn.set_code = pc.set_code\n            \n            WHERE p.user_id = $1\n              AND ($2::text IS NULL OR p.kind = $2)\n              AND ($3::text IS NULL OR EXISTS (\n                  SELECT 1 FROM purchase_content x\n                  WHERE x.purchase_id = p.id\n                    AND (x.set_code, x.collector_number, x.language_code) =\n                        ($3::text, $4::text, $5::text)))\n            ORDER BY p.purchased_on DESC, p.created_at DESC, p.id DESC\n            LIMIT $6 OFFSET $7\n            ",
   "describe": {
     "columns": [
       {
@@ -212,6 +212,9 @@
       "Left": [
         "Text",
         "Text",
+        "Text",
+        "Text",
+        "Text",
         "Int8",
         "Int8"
       ]
@@ -238,5 +241,5 @@
       false
     ]
   },
-  "hash": "9384914e4a4e5d20ee221df1b152ae6c144a6c9f3b8757245a5c8ce0234cae42"
+  "hash": "cf40709738667f58b5e07eba83eb44027acd2ee28ac90e2479db24362dd8c348"
 }

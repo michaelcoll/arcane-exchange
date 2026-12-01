@@ -3683,6 +3683,27 @@ public struct Client: APIProtocol {
                     name: "kind",
                     value: input.query.kind
                 )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "set_code",
+                    value: input.query.set_code
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "collector_number",
+                    value: input.query.collector_number
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "language_code",
+                    value: input.query.language_code
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept

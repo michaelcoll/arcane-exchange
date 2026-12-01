@@ -7576,20 +7576,41 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/purchases/GET/query/kind`.
                 public var kind: Components.Schemas.PurchaseKindFilterParam?
+                /// With `collector_number` and `language_code`: only the Purchases whose content has a line for this Card, normal or foil, in the page and in the total
+                ///
+                /// - Remark: Generated from `#/paths/purchases/GET/query/set_code`.
+                public var set_code: Swift.String?
+                /// See `set_code`
+                ///
+                /// - Remark: Generated from `#/paths/purchases/GET/query/collector_number`.
+                public var collector_number: Swift.String?
+                /// See `set_code`
+                ///
+                /// - Remark: Generated from `#/paths/purchases/GET/query/language_code`.
+                public var language_code: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - page: Page number, 0-based (default 0). `page * page_size` must not exceed 2000
                 ///   - page_size: Items per page, 1 to 100 (default 20)
                 ///   - kind: Only the Purchases of this kind, in the page and in the total (default: all kinds)
+                ///   - set_code: With `collector_number` and `language_code`: only the Purchases whose content has a line for this Card, normal or foil, in the page and in the total
+                ///   - collector_number: See `set_code`
+                ///   - language_code: See `set_code`
                 public init(
                     page: Swift.Int32? = nil,
                     page_size: Swift.Int32? = nil,
-                    kind: Components.Schemas.PurchaseKindFilterParam? = nil
+                    kind: Components.Schemas.PurchaseKindFilterParam? = nil,
+                    set_code: Swift.String? = nil,
+                    collector_number: Swift.String? = nil,
+                    language_code: Swift.String? = nil
                 ) {
                     self.page = page
                     self.page_size = page_size
                     self.kind = kind
+                    self.set_code = set_code
+                    self.collector_number = collector_number
+                    self.language_code = language_code
                 }
             }
             public var query: Operations.list_purchases.Input.Query
@@ -7698,7 +7719,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`
+            /// Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`, or the Card given in part or invalid
             ///
             /// - Remark: Generated from `#/paths//purchases/get(list_purchases)/responses/400`.
             ///

@@ -59,6 +59,7 @@ struct CollectionView: View {
                 .navigationDestination(for: CardOffersRoute.self) { route in
                     CardOffersView(card: route.card, api: api)
                 }
+                .purchaseDetailDestination()
                 .tradeDestinations()
                 .sheet(isPresented: $isShowingFilters) {
                     CollectionFiltersSheet(filters: $model.filters, sets: model.sets)

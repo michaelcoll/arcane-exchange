@@ -30,10 +30,13 @@ pub fn create_purchase_router() -> axum::Router<AppState> {
         ("page" = Option<u32>, Query, description = "Page number, 0-based (default 0). `page * page_size` must not exceed 2000"),
         ("page_size" = Option<u32>, Query, description = "Items per page, 1 to 100 (default 20)"),
         ("kind" = Option<PurchaseKindFilterParam>, Query, description = "Only the Purchases of this kind, in the page and in the total (default: all kinds)"),
+        ("set_code" = Option<String>, Query, description = "With `collector_number` and `language_code`: only the Purchases whose content has a line for this Card, normal or foil, in the page and in the total"),
+        ("collector_number" = Option<String>, Query, description = "See `set_code`"),
+        ("language_code" = Option<String>, Query, description = "See `set_code`"),
     ),
     responses(
         (status = 200, description = "The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value; a single card Purchase carries none of them", body = PaginatedPurchasesResponse),
-        (status = 400, description = "Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`"),
+        (status = 400, description = "Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`, or the Card given in part or invalid"),
         (status = 401, description = "Missing or invalid token"),
     ),
     security(("bearer_auth" = [])),
@@ -44,11 +47,13 @@ pub(crate) async fn list_purchases(
     State(state): State<AppState>,
     Query(params): Query<PurchasesParams>,
 ) -> Result<axum::Json<PaginatedPurchasesResponse>, AppError> {
+    let card = params.card()?;
     let result = state
         .list_purchases_use_case
         .list_purchases(
             user.id,
             params.kind.map(Into::into),
+            card,
             PageRequest {
                 page: params.page,
                 page_size: params.page_size,

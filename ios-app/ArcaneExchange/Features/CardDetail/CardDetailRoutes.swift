@@ -21,12 +21,30 @@ private struct CardBrowsingDestinations: ViewModifier {
             .navigationDestination(for: SearchResultsRoute.self) { SearchResultsView(route: $0, api: api) }
             .navigationDestination(for: CardDetailRoute.self) { CardDetailView(card: $0.card, api: api) }
             .navigationDestination(for: CardOffersRoute.self) { CardOffersView(card: $0.card, api: api) }
+            .purchaseDetailDestination()
+    }
+}
+
+/// The purchase an "Ouverte dans" row opens. A modifier for the same reason as above.
+private struct PurchaseDetailDestination: ViewModifier {
+    @Environment(\.api) private var api
+
+    func body(content: Content) -> some View {
+        content.navigationDestination(for: Purchase.self) { PurchaseDetailView(purchase: $0, api: api) }
     }
 }
 
 extension View {
-    /// Registers the card-browsing chain — a player or free-text search, a card, its owners —
-    /// on the enclosing `NavigationStack`.
+    /// Registers the destination of a purchase's detail. Every stack that shows the card
+    /// screen needs it, since the card's "Ouverte dans" section leads there.
+    func purchaseDetailDestination() -> some View {
+        modifier(PurchaseDetailDestination())
+    }
+}
+
+extension View {
+    /// Registers the card-browsing chain — a player or free-text search, a card, its owners,
+    /// the purchase a card was opened in — on the enclosing `NavigationStack`.
     ///
     /// Shared by the Rechercher and Échanges tabs, which both reach it. The Collection tab
     /// keeps its own registration: its card destination carries a zoom transition from the
