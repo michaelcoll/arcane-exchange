@@ -19,7 +19,7 @@ pub(crate) struct PriceHistoryParams {
     pub(crate) end_date: Option<NaiveDate>,
 }
 
-/// Params for `/card/{scryfall_id}/price-history`. Unlike [`PriceHistoryParams`], `foil` is
+/// Params for `/card/{set_code}/{collector_number}/price-history`. Unlike [`PriceHistoryParams`], `foil` is
 /// required: the catalog doesn't know a card's finish, so the caller must say which series
 /// (normal or foil) it wants.
 #[derive(Deserialize, TS)]

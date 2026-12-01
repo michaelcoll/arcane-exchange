@@ -3,34 +3,38 @@ use super::dto::{
     PriceHistoryEntryResponse,
 };
 use crate::application::error::AppError;
+use crate::domain::card::ImpressionId;
 use crate::domain::pagination::PageRequest;
 use crate::infrastructure::AppState;
 use crate::infrastructure::adapter_in::auth_extractor::AuthenticatedUser;
 use crate::infrastructure::adapter_in::parse_copy_id;
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
-use uuid::Uuid;
 
 pub fn create_card_router() -> axum::Router<AppState> {
     axum::Router::new()
-        .route("/{scryfall_id}/price-history", get(get_card_price_history))
+        .route(
+            "/{set_code}/{collector_number}/price-history",
+            get(get_card_price_history),
+        )
         .route("/offers", get(get_card_offers))
 }
 
 #[utoipa::path(
     get,
-    path = "/card/{scryfall_id}/price-history",
+    path = "/card/{set_code}/{collector_number}/price-history",
     params(
-        ("scryfall_id" = Uuid, Path, description = "Card's Scryfall identifier"),
+        ("set_code" = String, Path, description = "Impression's set code"),
+        ("collector_number" = String, Path, description = "Impression's collector number"),
         ("foil" = bool, Query, description = "Whether to return the foil price series"),
         ("start_date" = Option<String>, Query, description = "Start date (ISO 8601: YYYY-MM-DD, inclusive). Defaults to end_date minus 30 days"),
         ("end_date" = Option<String>, Query, description = "End date (ISO 8601: YYYY-MM-DD, inclusive). Defaults to today"),
     ),
     responses(
-        (status = 200, description = "Card price history", body = Vec<PriceHistoryEntryResponse>),
-        (status = 400, description = "Invalid date range (start_date > end_date), or missing `foil`"),
+        (status = 200, description = "Price history of the impression; empty when it has no Cardmarket product", body = Vec<PriceHistoryEntryResponse>),
+        (status = 400, description = "Invalid date range (start_date > end_date), invalid collector number, or missing `foil`"),
         (status = 401, description = "Missing or invalid token"),
-        (status = 404, description = "No card found for this scryfall_id"),
+        (status = 404, description = "Impression absent from the Catalogue"),
     ),
     security(("bearer_auth" = [])),
     tag = "card",
@@ -38,12 +42,13 @@ pub fn create_card_router() -> axum::Router<AppState> {
 pub(crate) async fn get_card_price_history(
     AuthenticatedUser(_user): AuthenticatedUser,
     State(state): State<AppState>,
-    Path(scryfall_id): Path<Uuid>,
+    Path((set_code, collector_number)): Path<(String, String)>,
     Query(params): Query<CardPriceHistoryParams>,
 ) -> Result<axum::Json<Vec<PriceHistoryEntryResponse>>, AppError> {
+    let impression = ImpressionId::try_new(set_code.as_str(), collector_number)?;
     let entries = state
         .get_card_price_history_use_case
-        .get_card_price_history(scryfall_id, params.foil, params.start_date, params.end_date)
+        .get_card_price_history(impression, params.foil, params.start_date, params.end_date)
         .await?;
 
     Ok(axum::Json(

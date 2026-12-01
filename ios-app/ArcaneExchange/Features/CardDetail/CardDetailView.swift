@@ -25,13 +25,13 @@ struct CardDetailView: View {
                 if card.reserved {
                     CardReservedBanner()
                 }
-                CardPriceGuide(guide: card.price_guide, history: model.history)
+                CardPriceGuide(guide: model.priceGuide, history: model.history)
                 ownersSection
                 if let entry = card.collection_entry {
                     CardOwnedCopies(
                         entry: entry,
                         foil: card.foil,
-                        trendCents: card.price_guide?.trend.map(Int.init),
+                        trendCents: model.priceGuide?.trend.map(Int.init),
                         entries: entriesModel
                     )
                 }

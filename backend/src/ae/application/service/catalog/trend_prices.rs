@@ -35,23 +35,10 @@ impl TrendPricesUseCase for TrendPricesService {
         }
         let cards: Vec<ImpressionId> = cards
             .into_iter()
-            .map(|impression| ImpressionId {
-                collector_number: without_leading_zeros(&impression.collector_number),
-                ..impression
-            })
+            .map(ImpressionId::without_leading_zeros)
             .collect();
 
         self.repository.trend_prices(&cards).await
-    }
-}
-
-/// The collector number as the catalog stores it: `012` is `12`, `000` is `0`.
-fn without_leading_zeros(number: &str) -> String {
-    let trimmed = number.trim_start_matches('0');
-    if trimmed.is_empty() && !number.is_empty() {
-        "0".to_string()
-    } else {
-        trimmed.to_string()
     }
 }
 

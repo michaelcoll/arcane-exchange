@@ -15,8 +15,8 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /card/offers`.
     /// - Remark: Generated from `#/paths//card/offers/get(get_card_offers)`.
     func get_card_offers(_ input: Operations.get_card_offers.Input) async throws -> Operations.get_card_offers.Output
-    /// - Remark: HTTP `GET /card/{scryfall_id}/price-history`.
-    /// - Remark: Generated from `#/paths//card/{scryfall_id}/price-history/get(get_card_price_history)`.
+    /// - Remark: HTTP `GET /card/{set_code}/{collector_number}/price-history`.
+    /// - Remark: Generated from `#/paths//card/{set_code}/{collector_number}/price-history/get(get_card_price_history)`.
     func get_card_price_history(_ input: Operations.get_card_price_history.Input) async throws -> Operations.get_card_price_history.Output
     /// - Remark: HTTP `GET /catalog/scan-index`.
     /// - Remark: Generated from `#/paths//catalog/scan-index/get(get_scan_index)`.
@@ -209,8 +209,8 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// - Remark: HTTP `GET /card/{scryfall_id}/price-history`.
-    /// - Remark: Generated from `#/paths//card/{scryfall_id}/price-history/get(get_card_price_history)`.
+    /// - Remark: HTTP `GET /card/{set_code}/{collector_number}/price-history`.
+    /// - Remark: Generated from `#/paths//card/{set_code}/{collector_number}/price-history/get(get_card_price_history)`.
     public func get_card_price_history(
         path: Operations.get_card_price_history.Input.Path,
         query: Operations.get_card_price_history.Input.Query,
