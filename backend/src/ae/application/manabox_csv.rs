@@ -182,7 +182,7 @@ pub fn parse_cards(csv: &str) -> Result<ParsedCollection, AppError> {
                 unreachable!("parsed cards always carry a CollectionEntry::Mine");
             };
 
-            // The merge rule of the Collection entries (ADR-0010), saturating at 255 copies.
+            // The merge rule of the Collection entries (ADR-0008), saturating at 255 copies.
             let merged = EntryCopies {
                 quantity: u32::from(existing_quantity),
                 purchase_price: existing_purchase_price,

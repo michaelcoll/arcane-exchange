@@ -322,7 +322,7 @@ pub trait UpdateCatalogUseCase: Send + Sync {
 #[async_trait]
 #[cfg_attr(test, automock)]
 pub trait RefreshProductReferencesUseCase: Send + Sync {
-    /// Reloads the Product references from MTGJSON (ADR-0028), then queues the images they miss.
+    /// Reloads the Product references from MTGJSON (ADR-0023), then queues the images they miss.
     /// A failure of the source leaves the stored references untouched.
     async fn refresh_product_references(&self) -> Result<(), AppError>;
 }

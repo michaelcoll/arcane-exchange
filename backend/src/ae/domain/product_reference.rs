@@ -2,7 +2,7 @@ use crate::domain::purchase::SealedProductType;
 use crate::domain::set_name::SetCode;
 use uuid::Uuid;
 
-/// A sealed product as sold in the trade, independent of any purchase (ADR-0028).
+/// A sealed product as sold in the trade, independent of any purchase (ADR-0023).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProductReference {
     /// The MTGJSON uuid.

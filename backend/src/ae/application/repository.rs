@@ -78,7 +78,7 @@ pub trait CardRepository: Send + Sync {
     async fn delete_all(&self, user: User) -> Result<(), AppError>;
 }
 
-/// Inclusion rates (ADR-0027), one per English card name.
+/// Inclusion rates (ADR-0022), one per English card name.
 #[async_trait]
 #[cfg_attr(test, automock)]
 pub trait InclusionRateRepository: Send + Sync {

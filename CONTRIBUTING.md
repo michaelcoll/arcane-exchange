@@ -89,6 +89,7 @@ notably:
 - [`CODING_STANDARDS.md`](CODING_STANDARDS.md) — the rules code is written and reviewed against, per area.
 - [`GLOSSARY.md`](GLOSSARY.md) — the domain glossary.
 - [`docs/adr/`](docs/adr) — architecture decisions.
+- [`docs/pdr/`](docs/pdr) — product decisions.
 - [`docs/openapi.yml`](docs/openapi.yml) — the HTTP API, generated from the backend.
 - [`docs/db.md`](docs/db.md) — the database schema (ERD).
 - [`AGENTS.md`](AGENTS.md) and [`.claude/`](.claude) — agents, skills and references per area (endpoints, iOS,

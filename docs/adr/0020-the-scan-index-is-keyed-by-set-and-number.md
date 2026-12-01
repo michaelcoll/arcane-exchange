@@ -1,6 +1,6 @@
 ---
-status: accepted
 date: 2026-11-07
+formerly: ADR-0024
 ---
 
 # L'index de scan est clé par set et numéro, la langue est lue sur la carte

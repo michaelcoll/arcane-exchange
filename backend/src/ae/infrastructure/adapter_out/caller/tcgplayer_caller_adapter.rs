@@ -4,7 +4,7 @@ use crate::infrastructure::adapter_out::caller::http;
 use crate::infrastructure::adapter_out::caller::image_encoding::jpeg_to_webp;
 use async_trait::async_trait;
 
-/// Reads the product images of the TCGplayer CDN, a public but undocumented one (ADR-0028).
+/// Reads the product images of the TCGplayer CDN, a public but undocumented one (ADR-0023).
 pub struct TcgPlayerCallerAdapter {
     client: reqwest::Client,
     cdn_base_url: String,

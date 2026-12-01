@@ -1,6 +1,7 @@
 ---
 date: 2026-11-15
-status: supersedes ADR-0007, amends ADR-0006
+status: supersedes PDR-0002, amends ADR-0005
+formerly: ADR-0026
 ---
 
 # La recherche parcourt le Catalogue, impression par impression
@@ -20,10 +21,10 @@ proposent l'impression.
 
 ## Conséquences
 
-- La recherche ne parle plus seulement des cartes des autres (ADR-0006) : le choix de la route ne
-  tranche plus à lui seul ce qui est privé. C'est le contenu du résultat qui l'encadre.
+- La recherche ne parle plus seulement des cartes des autres : elle dit aussi ce que le joueur
+  connecté possède.
 - Une impression que personne ne possède est un résultat. Possession et offre deviennent deux filtres
   indépendants, ce qui permet de chercher « ce qui me manque et que quelqu'un propose ».
 - La langue et la finition ne sont plus visibles dans la liste : elles se détaillent sur la fiche.
-- L'image d'un résultat reste hétérogène tant que les impressions jamais possédées n'ont pas
-  d'image locale.
+- L'image d'un résultat reste hétérogène tant que la plateforme n'a pas récupéré l'image des
+  impressions que personne n'a jamais possédées.

@@ -89,7 +89,7 @@ pub enum FunctionalError {
 
 impl FunctionalError {
     /// Stable identifier of the error, part of the API contract: clients translate it into a
-    /// message, so renaming one breaks the clients already deployed (ADR 0018).
+    /// message, so renaming one breaks the clients already deployed (ADR-0016).
     pub fn code(&self) -> &'static str {
         match self {
             FunctionalError::ParseError { .. } => "parse_error",

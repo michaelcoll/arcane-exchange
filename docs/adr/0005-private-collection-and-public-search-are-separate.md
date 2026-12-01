@@ -1,6 +1,7 @@
 ---
 date: 2026-07-29
-status: amended by ADR-0026
+status: amended by PDR-0010
+formerly: ADR-0006
 ---
 
 # La collection privée et la recherche publique sont deux endpoints distincts
@@ -15,6 +16,9 @@ authentifié, sans aucun moyen de le désactiver ; un endpoint de recherche, qui
 cartes des autres. Dans la foulée, les endpoints agissant sur une carte unique ont été regroupés sous
 leur propre préfixe, la recherche a été préfixée par type de ressource pour accueillir de futures
 recherches, et aucun alias de compatibilité n'a été conservé.
+
+_Amendé par le PDR-0010 : la recherche ne parle plus seulement des cartes des autres, le choix de la
+route ne tranche plus à lui seul ce qui est privé : c'est le contenu du résultat qui l'encadre._
 
 ## Conséquences
 

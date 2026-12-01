@@ -5,7 +5,7 @@ import HTTPTypes
 import OpenAPIRuntime
 import OpenAPIURLSession
 
-/// Builds the live API client, the only way the app (and the widgets) reach the API (ADR 0020).
+/// Builds the live API client, the only way the app (and the widgets) reach the API (ADR-0018).
 /// Callers hold it as `any APIProtocol`, read the success of an `Output` through its generated
 /// accessor (`.ok`, `.noContent`…) and catch failures with `APIError.read`.
 package enum APIClientFactory {

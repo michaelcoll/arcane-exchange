@@ -1,5 +1,6 @@
 ---
 date: 2026-10-14
+formerly: ADR-0019
 ---
 
 # Les services applicatifs sont rangés par ressource HTTP, un fichier par use case

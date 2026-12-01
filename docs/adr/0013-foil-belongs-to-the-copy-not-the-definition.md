@@ -1,6 +1,7 @@
 ---
-status: amends ADR-0001
 date: 2026-09-11
+status: amends ADR-0001
+formerly: ADR-0015
 ---
 
 # Le foil est un attribut de l'exemplaire, pas de la définition de carte

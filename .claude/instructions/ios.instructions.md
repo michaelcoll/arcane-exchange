@@ -25,7 +25,7 @@ code : [CODING_STANDARDS.md](../../CODING_STANDARDS.md) › iOS.
 - The `APIClient` target builds with `-suppress-warnings` (`Package.swift`): the generator writes a `public import`
   per module in every file, one `UnusedImportAccess` warning each. It mutes **every** warning of the module, so keep
   hand-written code out of it — and check `swift build` without the flag after bumping `swift-openapi-*`.
-- New code goes through `APIClientFactory` (`ArcaneExchangeCore/Networking/`, ADR-0020): view models take
+- New code goes through `APIClientFactory` (`ArcaneExchangeCore/Networking/`, ADR-0018): view models take
   `any APIProtocol` in their initializer (views read it from `\.api`), read only the success of an `Output` (`.ok`,
   `.noContent`) and catch with `APIError.read`. Tests use `FakeAPI` (`TestSupport/`). The app builds its client once, in `ArcaneExchangeApp`.
 - `APIClientFactory` takes the base URL as a closure (`AppConfig.apiBaseURL()` by default), read on each request: the
@@ -35,7 +35,7 @@ code : [CODING_STANDARDS.md](../../CODING_STANDARDS.md) › iOS.
 
 - `ArcaneExchangeCore/` (framework, `import ArcaneExchangeCore`) holds everything that is not a screen;
   `ArcaneExchange/` holds the screens. Declarations the app, the extension or the tests use are `package`, never
-  `public` (ADR 0025).
+  `public` (ADR-0021).
 - `ArcaneExchangeCoreTests/` is the only test target: it tests `ArcaneExchangeCore/` and runs with no host app (no
   `TEST_HOST`), so nothing in it can `@testable import ArcaneExchange`. Logic worth testing never stays in a screen
   file: it goes into `ArcaneExchangeCore/` (`AppRouter`, `OwnedEntryLabel`, `AccountIdentity`…). `TestSupport/`
@@ -59,7 +59,7 @@ Players know iOS components: reach for the system one before building a custom o
 ## Home-screen widgets
 
 - The `ArcaneExchangeWidgets` extension holds only its entry point and `WidgetSession`: everything else it runs lives
-  in the `ArcaneExchangeCore` framework (ADR 0025), which it links and the app embeds. A type the widgets need goes
+  in the `ArcaneExchangeCore` framework (ADR-0021), which it links and the app embeds. A type the widgets need goes
   into `ArcaneExchangeCore/`, with no `sources` line to keep. Keep `ArcaneExchangeCore` free of screens and of
   `NukeUI` / `ClerkKitUI` imports.
 - Clerk and Nuke are linked through `APIClient`'s dynamic products `ClerkKitShared` and `NukeShared` (plus `NukeUI`

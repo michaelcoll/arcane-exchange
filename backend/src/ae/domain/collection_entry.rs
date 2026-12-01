@@ -36,7 +36,7 @@ pub struct CollectionEntryDetail {
     /// `None` for an entry stored in no binder.
     pub binder: Option<EntryBinder>,
     pub quantity: u8,
-    /// Price in cents; `None` when the copies have no purchase price (ADR-0023).
+    /// Price in cents; `None` when the copies have no purchase price (PDR-0009).
     pub purchase_price: Option<u32>,
     pub added_at: DateTime<Utc>,
 }
@@ -52,7 +52,7 @@ pub struct CardEntries {
 }
 
 /// The copies the accepted Trades commit of a card, per finish (Carte réservée). Read, never
-/// stored (ADR-0008).
+/// stored (ADR-0006).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct ReservedQuantities {
     pub normal: u32,

@@ -6,7 +6,7 @@ package typealias SealedProductType = Components.Schemas.SealedProductTypeParam
 package typealias ProductReference = Components.Schemas.ProductReferenceResponse
 
 /// The picture a sealed product shows when it has no image: the pictogram of its type, with its
-/// set's symbol over it. Kept off the `View`, which is `@MainActor` (ADR 0025).
+/// set's symbol over it. Kept off the `View`, which is `@MainActor` (ADR-0021).
 package enum SealedProductPictogram {
     /// The SF Symbol of a type.
     package static func symbolName(for type: SealedProductType) -> String {

@@ -1,5 +1,5 @@
 /// The money figures of the copies the user owns: what they paid, and how the trend has moved
-/// since. A copy without a purchase price has neither (ADR-0023): no `0 €`, no fictitious gain.
+/// since. A copy without a purchase price has neither (PDR-0009): no `0 €`, no fictitious gain.
 package struct OwnedCopiesFigures: Equatable {
     package let quantity: Int
     package let purchaseCents: Int?
@@ -31,7 +31,7 @@ package enum OwnedEntryLabel {
         return entry.foil ? "\(binder) · Foil" : binder
     }
 
-    /// The purchase price of the copies of the entry, `nil` when they have none (ADR-0023).
+    /// The purchase price of the copies of the entry, `nil` when they have none (PDR-0009).
     package static func price(for entry: CollectionEntryDetail) -> String? {
         entry.purchase_price.map { Price.euros(cents: Int($0)) }
     }

@@ -1,5 +1,6 @@
 ---
 date: 2026-07-19
+formerly: ADR-0005
 ---
 
 # L'état de chaque partie d'un trade est porté par des colonnes appariées

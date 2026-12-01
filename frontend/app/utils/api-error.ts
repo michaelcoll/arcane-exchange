@@ -1,5 +1,5 @@
 /**
- * The one shape an API failure reaches a caller in (ADR 0018). Never test its type (`instanceof`):
+ * The one shape an API failure reaches a caller in (ADR-0016). Never test its type (`instanceof`):
  * read any caught value with `readApiError`, which is the only place allowed to look at the raw
  * error response.
  */

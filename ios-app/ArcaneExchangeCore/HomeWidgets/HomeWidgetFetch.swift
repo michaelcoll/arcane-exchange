@@ -2,7 +2,7 @@ import APIClient
 import Foundation
 
 /// The widgets' API calls: the same endpoints as the web home page's two tiles. They take the
-/// client as `any APIProtocol` (ADR 0020), so tests run them against `FakeAPI`.
+/// client as `any APIProtocol` (ADR-0018), so tests run them against `FakeAPI`.
 package enum HomeWidgetFetch {
     /// The trade statuses the web tile lists — the active trades, so not the « En cours » tab's
     /// `completed` ones.

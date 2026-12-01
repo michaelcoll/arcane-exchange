@@ -1,6 +1,6 @@
 ---
 date: 2026-11-28
-status: accepted
+formerly: ADR-0028
 ---
 
 # Les Références de produit viennent de MTGJSON, avec les images TCGplayer
@@ -13,7 +13,7 @@ chaque produit son set, son type et ses identifiants externes : l'id Cardmarket 
 scellé grâce au price guide qu'on importe déjà, et l'id TCGplayer donne l'image, publique sur le CDN
 TCGplayer.
 
-Comme les images de cartes (ADR-0017), les images sont téléchargées et servies par la plateforme :
+Comme les images de cartes (ADR-0015), les images sont téléchargées et servies par la plateforme :
 les clients ne chargent jamais rien chez TCGplayer.
 
 ## Conséquences

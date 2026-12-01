@@ -1,10 +1,10 @@
 ---
 date: 2026-09-24
+status: supersedes ADR-0002
+formerly: ADR-0017
 ---
 
 # Les images de cartes sont téléchargées et servies par la plateforme
-
-Remplace [0002](0002-card-images-scraped-from-gatherer.md).
 
 Jusqu'ici, on stockait l'identifiant d'image Gatherer, résolu dans la seule langue de la carte, et
 chaque client construisait l'URL, Gatherer ou, à défaut, Scryfall. Désormais, un enrichissement
@@ -16,7 +16,7 @@ La source d'image suit une préférence stricte : Gatherer dans la langue, puis 
 puis Scryfall. Gatherer passe en premier parce que ses images sont officielles, plus grandes que la
 version Scryfall affichée jusqu'ici, et déjà en WebP : on les garde octet pour octet. Le dernier
 recours Scryfall télécharge la version `normal` (JPEG 488 × 680) et la réencode en WebP avec perte. Le scraping de
-Gatherer (ADR 0002) reste nécessaire pour découvrir les URL d'image, y compris celle du verso d'une
+Gatherer (ADR-0002) reste nécessaire pour découvrir les URL d'image, y compris celle du verso d'une
 carte double face.
 
 Le nom de fichier se déduit du CardId, jamais d'un identifiant externe : `{SET}_{numéro}_{LANGUE}.webp`

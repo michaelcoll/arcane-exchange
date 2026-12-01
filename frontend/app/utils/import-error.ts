@@ -16,7 +16,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 /**
- * Message of an import failure from its bare `code` (ADR 0018), read in the one table of
+ * Message of an import failure from its bare `code` (ADR-0016), read in the one table of
  * `api-error.ts`. Never the API's technical message: an unknown or missing code gets the import's
  * own generic one.
  */

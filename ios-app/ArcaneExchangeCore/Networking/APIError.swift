@@ -2,7 +2,7 @@ import APIClient
 import Foundation
 import OpenAPIRuntime
 
-/// The one shape an API failure reaches a caller in (ADR 0018, ADR 0020): the iOS counterpart
+/// The one shape an API failure reaches a caller in (ADR-0016, ADR-0018): the iOS counterpart
 /// of the web's `ApiError`. A caller never looks at a generated error case, nor at a raw
 /// status: it reads any caught value with `APIError.read` and shows `message`.
 package struct APIError: Error, Equatable, LocalizedError {
@@ -65,7 +65,7 @@ package struct APIError: Error, Equatable, LocalizedError {
 }
 
 /// French messages of the stable codes the API returns, copied word for word from
-/// `frontend/app/utils/api-error.ts` (ADR 0018): keep the two tables aligned. An unknown code
+/// `frontend/app/utils/api-error.ts` (ADR-0016): keep the two tables aligned. An unknown code
 /// shows the generic message, so a code added by the backend never breaks an older app.
 package enum APIErrorMessages {
     package static let generic = "Une erreur est survenue."

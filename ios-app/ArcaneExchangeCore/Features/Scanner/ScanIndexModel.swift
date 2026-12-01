@@ -1,7 +1,7 @@
 import APIClient
 import Foundation
 
-/// Keeps the scan index on the iPhone up to date and in memory (ADR-0024): downloaded at launch and
+/// Keeps the scan index on the iPhone up to date and in memory (ADR-0020): downloaded at launch and
 /// whenever the Scanner tab opens, with `If-None-Match`. Whatever goes wrong with the download (a
 /// `304`, a `503`, no network) leaves the local index in place, with no visible error.
 @MainActor

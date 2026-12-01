@@ -5,7 +5,7 @@ décisions qui ne se devinent pas en lisant le code ; les détails (signatures, 
 se lisent directement dans les sources et dans les documents générés.
 
 Pour le vocabulaire métier, voir [GLOSSARY.md](GLOSSARY.md) ; pour les décisions de conception,
-[docs/adr/](docs/adr/).
+[docs/adr/](docs/adr/) (architecture) et [docs/pdr/](docs/pdr/) (produit).
 
 ## Vue d'ensemble
 
@@ -55,7 +55,7 @@ Points structurants :
 - **`AppState`** est le conteneur d'injection : un champ par use case, partagé par tous les routeurs.
 - **Un dossier par ressource HTTP** côté `adapter_in/` (`controller.rs`, `dto.rs`, `tests.rs`), et
   `application/service/` calque cette arborescence
-  ([ADR 0019](docs/adr/0019-application-services-are-grouped-by-http-resource.md)) :
+  ([ADR-0017](docs/adr/0017-application-services-are-grouped-by-http-resource.md)) :
   - chaque use case a son fichier `service/<ressource>/<action>.rs`, où `<ressource>` reprend le nom
     du dossier `adapter_in/` dont le contrôleur l'appelle ; un use case sans route va avec la
     ressource qui le déclenche ;
@@ -105,7 +105,7 @@ régénération. Modifier un modèle côté client est toujours une erreur.
   (`{SET}_{numéro}_{LANGUE}.webp`, `_back` pour le verso). Une carte en fallback lit le fichier de
   la carte anglaise, partagé. La base ne retient que la source retenue (`card.image_source`,
   `NULL` = en attente). Le dossier est une donnée à sauvegarder au même titre que la base
-  (ADR 0017).
+  (ADR-0015).
 - **Images de cartes dans l'API** : `image_url` et `image_back_url`, des chemins relatifs au front
   (`/card-images/FDN_1_EN.webp?v=gatherer`), `null` pour une carte en attente ou sans verso. Ils se
   déduisent de `card.image_source`, lue sur `card` plutôt que dans `mv_card_prices` pour qu'une image
@@ -144,7 +144,7 @@ Tout tourne dans le même processus que l'API, sans ordonnanceur externe :
   meilleure, et toutes les cartes qui la partagent sont alors alignées. Une image enregistrée n'est
   jamais retéléchargée automatiquement : `POST /maintenance/update-card-images` remet en file les
   cartes en fallback et celles en attente.
-- **Taux d'inclusion EDHREC** : indexé par nom anglais de carte (ADR-0027), une carte par nom en
+- **Taux d'inclusion EDHREC** : indexé par nom anglais de carte (ADR-0022), une carte par nom en
   file, 4 cartes en parallèle et au plus 5 requêtes par seconde vers EDHREC (1 par seconde après un
   429 ou un 503). Une nouvelle carte est mise en file si son nom n'a pas encore de taux ; une tâche
   planifiée hebdomadaire (cron in-process, dimanche) ou `POST /maintenance/update-inclusion-rates`
@@ -156,7 +156,7 @@ Tout tourne dans le même processus que l'API, sans ordonnanceur externe :
   est lu en flux, ligne par ligne, par le `ScryfallCaller` ; les règles (tokens écartés, une impression par
   set et numéro) vivent dans le use case. Le catalogue remplace l'ancien en une transaction en fin de
   lecture : un échec le laisse intact. Il ne crée aucune Card et n'alimente aucune file.
-- **Références de produit** (ADR-0028) : tâche planifiée quotidienne (cron in-process) ou
+- **Références de produit** (ADR-0023) : tâche planifiée quotidienne (cron in-process) ou
   `POST /maintenance/update-product-references`. Le `MtgJsonCaller` lit `SetList.json` ; le use case
   garde les cinq types de produit scellé des sets connus, upsert les références et supprime celles qui
   ont disparu de MTGJSON, sauf si un achat y est relié (elles sont alors marquées retirées). Il met
@@ -196,7 +196,7 @@ ses idiomes plutôt que de la transposer littéralement.
   le jeton, `publicApiCall` n'en envoie aucun pour les endpoints publics (comme `/stats`, lu par le
   footer hors session). Un composable de service par ressource (`use<Ressource>Service`), au contrat
   fixe : chaque fonction rend une `Promise<T>` (`T` issu des bindings générés) et lève un `ApiError`
-  (ADR 0018) ; un service ne connaît ni `useAsyncData`, ni clé de cache, ni `MaybeRefOrGetter`.
+  (ADR-0016) ; un service ne connaît ni `useAsyncData`, ni clé de cache, ni `MaybeRefOrGetter`.
   L'appelant (page ou composant) porte `useAsyncData` et choisit sa clé ; un comportement réactif
   non trivial va dans un composable dédié (`useSearchSets`). Thème sombre par défaut, jetons de
   design en variables CSS.
@@ -209,7 +209,7 @@ ses idiomes plutôt que de la transposer littéralement.
   Keychain partagé, et gardent leur dernier instantané dans un App Group.
   Tout ce qui n'est pas un écran (modèles, view models, réseau, config, vues des widgets) vit dans un
   framework partagé `ArcaneExchangeCore`, lié par l'app, l'extension et les tests, qui tournent sans app hôte
-  (ADR 0025). Il n'existe qu'une cible de tests, `ArcaneExchangeCoreTests`.
+  (ADR-0021). Il n'existe qu'une cible de tests, `ArcaneExchangeCoreTests`.
 
 ## Outillage et déploiement
 

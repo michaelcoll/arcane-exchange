@@ -1,5 +1,6 @@
 ---
 date: 2026-09-29
+formerly: ADR-0018
 ---
 
 # Les erreurs de l'API portent un code stable, traduit par les clients

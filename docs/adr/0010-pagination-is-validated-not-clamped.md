@@ -1,5 +1,6 @@
 ---
 date: 2026-08-17
+formerly: ADR-0012
 ---
 
 # La pagination est validée par le domaine et refusée, jamais corrigée en silence
