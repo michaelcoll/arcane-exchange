@@ -2,8 +2,10 @@ use ae::config::Config;
 use ae::infrastructure;
 use dotenv::dotenv;
 use sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer, LogLayer, SpanLayer};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::ConnectOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use std::net::SocketAddr;
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tracing::{Level, info};
 use tracing_subscriber::filter::{LevelFilter, filter_fn};
@@ -42,9 +44,15 @@ fn main() -> Result<(), sqlx::Error> {
         .enable_all()
         .build()?
         .block_on(async {
+            let connect_options = config
+                .database_url
+                .parse::<PgConnectOptions>()
+                .expect("Invalid database URL !")
+                .log_slow_statements(log::LevelFilter::Warn, Duration::from_secs(5));
+
             let pool = PgPoolOptions::new()
                 .max_connections(config.database_max_connections)
-                .connect(config.database_url.as_str())
+                .connect_with(connect_options)
                 .await
                 .expect("Failed to create database connection pool !");
 
