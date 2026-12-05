@@ -209,6 +209,7 @@ dependencies = [
  "futures",
  "image",
  "jsonwebtoken",
+ "log",
  "mockall",
  "ratelimit",
  "reqwest",
