@@ -178,9 +178,8 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
     /// Refreshes `mv_last_cardmarket_prices` before `mv_card_prices`, which reads it: the
     /// reverse order would populate `mv_card_prices` from a cycle-old price with no visible
     /// error. Both refreshes are attempted even if the first fails — a chained `?` would let a
-    /// `mv_last_cardmarket_prices` failure (e.g. a diverging `cardmarket_id` between two
-    /// languages of the same card) freeze `mv_card_prices`, and with it the collection, search
-    /// and stats, which refresh fine today.
+    /// `mv_last_cardmarket_prices` failure freeze `mv_card_prices`, and with it the collection,
+    /// search and stats, which can still refresh on their own.
     #[tracing::instrument(name = "card_prices_view_repo.refresh", skip_all, fields(sentry.op = "db"))]
     async fn refresh(&self) -> Result<(), AppError> {
         let last_prices_result =
@@ -311,7 +310,7 @@ mod tests {
     use crate::domain::rarity_code::RarityCode;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
         insert_card, insert_card_with_rarity, insert_card_without_cardmarket_id,
-        insert_collection_entry, insert_collection_entry_with_binder,
+        insert_catalog_card, insert_collection_entry, insert_collection_entry_with_binder,
         insert_collection_entry_without_price, insert_price, insert_rarity_filter, insert_set,
         insert_trading_binder, insert_user, insert_user_with_visibility, refresh_view,
     };
@@ -469,7 +468,9 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn last_cardmarket_prices_is_absent_without_a_cardmarket_id(pool: PgPool) {
+    async fn last_cardmarket_prices_is_absent_when_the_catalogue_lacks_the_impression(
+        pool: PgPool,
+    ) {
         insert_set(&pool, "TST").await;
         insert_card_without_cardmarket_id(&pool, "TST", "1", "EN", "Test Card").await;
         refresh_view(&pool).await;
@@ -523,6 +524,67 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn last_cardmarket_prices_takes_the_catalog_id_when_languages_disagree(pool: PgPool) {
+        insert_set(&pool, "TST").await;
+        insert_catalog_card(&pool, "TST", "1", "Test Card", None, Some(3), "C").await;
+        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_card(&pool, "TST", "1", "FR", "Carte de test", 2).await;
+        insert_price(&pool, CardMarketPriceEntity::with_foil(1, 100, 110)).await;
+        insert_price(&pool, CardMarketPriceEntity::with_foil(2, 200, 220)).await;
+        insert_price(&pool, CardMarketPriceEntity::with_foil(3, 300, 330)).await;
+
+        CardPricesViewRepositoryAdapter::new(pool.clone())
+            .refresh()
+            .await
+            .expect("diverging card.cardmarket_id must not break the refresh");
+
+        for (foil, expected) in [(false, 300), (true, 330)] {
+            assert_eq!(
+                count_last_cardmarket_prices(&pool, "TST", "1", foil).await,
+                1
+            );
+            let row = fetch_last_cardmarket_price(&pool, "TST", "1", foil)
+                .await
+                .unwrap();
+            assert_eq!(
+                row.avg,
+                Some(expected),
+                "the price is the catalog's product"
+            );
+        }
+    }
+
+    #[sqlx::test]
+    async fn last_cardmarket_prices_takes_the_catalog_id_when_a_language_has_none(pool: PgPool) {
+        insert_set(&pool, "TST").await;
+        insert_catalog_card(&pool, "TST", "1", "Test Card", None, Some(3), "C").await;
+        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_card_without_cardmarket_id(&pool, "TST", "1", "FR", "Carte de test").await;
+        insert_price(&pool, CardMarketPriceEntity::with_foil(1, 100, 110)).await;
+        insert_price(&pool, CardMarketPriceEntity::with_foil(3, 300, 330)).await;
+
+        CardPricesViewRepositoryAdapter::new(pool.clone())
+            .refresh()
+            .await
+            .expect("a language without card.cardmarket_id must not break the refresh");
+
+        for (foil, expected) in [(false, 300), (true, 330)] {
+            assert_eq!(
+                count_last_cardmarket_prices(&pool, "TST", "1", foil).await,
+                1
+            );
+            let row = fetch_last_cardmarket_price(&pool, "TST", "1", foil)
+                .await
+                .unwrap();
+            assert_eq!(
+                row.avg,
+                Some(expected),
+                "the price is the catalog's product"
+            );
+        }
+    }
+
+    #[sqlx::test]
     async fn refresh_reflects_a_card_inserted_after_the_first_population(pool: PgPool) {
         // The migration populates the view once at zero rows; a card inserted afterwards must
         // become visible after an explicit refresh, without re-running migrations.
@@ -541,6 +603,7 @@ mod tests {
     #[sqlx::test]
     async fn refresh_reflects_a_cardmarket_id_resolved_after_the_first_population(pool: PgPool) {
         insert_set(&pool, "TST").await;
+        insert_catalog_card(&pool, "TST", "1", "Test Card", None, None, "C").await;
         insert_card_without_cardmarket_id(&pool, "TST", "1", "EN", "Test Card").await;
         insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
         refresh_view(&pool).await;
@@ -551,7 +614,7 @@ mod tests {
         assert_eq!(row_before.avg, None);
 
         sqlx::query(
-            "UPDATE card SET cardmarket_id = $1 WHERE set_code = 'TST' AND collector_number = '1'",
+            "UPDATE catalog_card SET cardmarket_id = $1 WHERE set_code = 'TST' AND collector_number = '1'",
         )
         .bind(1)
         .execute(&pool)
