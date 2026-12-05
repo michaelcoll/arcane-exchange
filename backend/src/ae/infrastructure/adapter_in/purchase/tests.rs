@@ -840,6 +840,7 @@ async fn update_purchase_passes_only_the_given_fields() {
                 && edit.purchased_on.is_none()
                 && edit.product_type.is_none()
                 && edit.set_code.is_none()
+                && edit.product_reference_id.is_none()
         })
         .times(1)
         .returning(|_, _, _| Box::pin(async { Ok(purchase(None)) }));

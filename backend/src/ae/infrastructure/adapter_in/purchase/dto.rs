@@ -463,18 +463,29 @@ pub(crate) struct UpdatePurchaseRequest {
     /// type, set and name replace the purchase's. Not combinable with `product_type`, `set_code`
     /// or `name`. Unknown or removed: `product_reference_not_found` (404). An explicit `null`
     /// would remove the reference, which is refused (`invalid_request`, 400).
-    #[serde(default, deserialize_with = "explicit_null_or_value")]
+    #[serde(default)]
     #[ts(optional, type = "string")]
     #[schema(value_type = Option<String>, format = Uuid, required = false)]
-    pub(crate) product_reference_id: Option<Option<Uuid>>,
+    pub(crate) product_reference_id: ProductReferenceChange,
 }
 
-/// Tells an absent field (`None`, through `default`) from an explicit `null` (`Some(None)`).
-fn explicit_null_or_value<'de, D>(deserializer: D) -> Result<Option<Option<Uuid>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Option::<Uuid>::deserialize(deserializer).map(Some)
+/// Serde calls `deserialize` only for a present key: an absent one gets `Keep` from
+/// `#[serde(default)]`, while an explicit `null` reads as `Unlink`.
+#[derive(Debug, Default)]
+pub(crate) enum ProductReferenceChange {
+    #[default]
+    Keep,
+    Unlink,
+    Link(Uuid),
+}
+
+impl<'de> Deserialize<'de> for ProductReferenceChange {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        Ok(Option::<Uuid>::deserialize(deserializer)?.map_or(Self::Unlink, Self::Link))
+    }
 }
 
 impl UpdatePurchaseRequest {
@@ -482,14 +493,14 @@ impl UpdatePurchaseRequest {
         self,
     ) -> Result<PurchaseEditRequest, crate::application::error::AppError> {
         let product_reference_id = match self.product_reference_id {
-            Some(None) => {
+            ProductReferenceChange::Unlink => {
                 return Err(FunctionalError::InvalidRequest(
                     "the product reference of a purchase cannot be removed".to_string(),
                 )
                 .into());
             }
-            Some(Some(id)) => Some(id),
-            None => None,
+            ProductReferenceChange::Link(id) => Some(id),
+            ProductReferenceChange::Keep => None,
         };
         Ok(PurchaseEditRequest {
             product_reference_id,
