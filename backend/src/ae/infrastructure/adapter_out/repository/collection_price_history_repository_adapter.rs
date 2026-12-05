@@ -53,11 +53,10 @@ impl CollectionPriceHistoryRepository for CollectionPriceHistoryRepositoryAdapte
                              CASE WHEN ce.foil THEN cmp.low_foil ELSE cmp.low END * ce.quantity     AS low,
                              CASE WHEN ce.foil THEN cmp.avg_foil ELSE cmp.avg END * ce.quantity     AS avg,
                              CASE WHEN ce.foil THEN cmp.trend_foil ELSE cmp.trend END * ce.quantity AS trend
-                       FROM card c
-                               JOIN collection_entry ce
-                                    ON c.set_code = ce.set_code AND c.collector_number = ce.collector_number AND
-                                       c.language_code = ce.language_code
-                               JOIN cardmarket_price cmp ON cardmarket_id = cmp.id_produit) AS prices
+                       FROM collection_entry ce
+                               JOIN catalog_card cc
+                                    ON cc.set_code = ce.set_code AND cc.collector_number = ce.collector_number
+                               JOIN cardmarket_price cmp ON cc.cardmarket_id = cmp.id_produit) AS prices
                 WHERE prices.user_id = $1
                   AND prices.date = $2
                   AND CAST(prices.added_at AS DATE) <= to_timestamp(prices.date::text, 'YYYY-MM-DD')
@@ -105,8 +104,9 @@ impl CollectionPriceHistoryRepository for CollectionPriceHistoryRepositoryAdapte
 mod tests {
     use super::*;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        fetch_collection_price_history, insert_card, insert_collection_entry,
-        insert_collection_price_history, insert_price, insert_set, insert_user,
+        fetch_collection_price_history, insert_card, insert_card_without_cardmarket_id,
+        insert_catalog_card, insert_collection_entry, insert_collection_price_history,
+        insert_price, insert_set, insert_user,
     };
     use crate::infrastructure::adapter_out::repository::entities::{
         CardMarketPriceEntity, PriceGuideEntity,
@@ -298,6 +298,57 @@ mod tests {
         assert_eq!(to_update.len(), 1);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].trend, 100, "only the owned card is valued");
+    }
+
+    #[sqlx::test]
+    async fn update_for_date_and_user_values_both_languages_on_the_catalog_product(pool: PgPool) {
+        let adapter = CollectionPriceHistoryRepositoryAdapter::new(pool.clone());
+        let user = User::from_id(UserId::new("user1"));
+        let date = NaiveDate::from_ymd_opt(2025, 12, 25).unwrap();
+        let added_at = date.and_hms_opt(0, 0, 0).unwrap().and_utc();
+
+        insert_set(&pool, "TST").await;
+        insert_catalog_card(&pool, "TST", "1", "Test Card", None, Some(3), "C").await;
+        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_card(&pool, "TST", "1", "FR", "Carte de test", 2).await;
+        insert_user(&pool, "user1", "User1").await;
+        insert_collection_entry(&pool, "TST", "1", "EN", false, "user1", 1, 100, added_at).await;
+        insert_collection_entry(&pool, "TST", "1", "FR", false, "user1", 1, 100, added_at).await;
+        insert_price(&pool, CardMarketPriceEntity::simple_at(1, date, 100)).await;
+        insert_price(&pool, CardMarketPriceEntity::simple_at(2, date, 200)).await;
+        insert_price(&pool, CardMarketPriceEntity::simple_at(3, date, 300)).await;
+
+        adapter.update_for_date_and_user(date, user).await.unwrap();
+
+        let rows = fetch_collection_price_history(&pool, date, "user1").await;
+
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            rows[0].trend, 600,
+            "both copies are valued on the catalog's product (2 x 300)"
+        );
+    }
+
+    #[sqlx::test]
+    async fn update_for_date_and_user_values_a_card_only_the_catalog_knows(pool: PgPool) {
+        let adapter = CollectionPriceHistoryRepositoryAdapter::new(pool.clone());
+        let user = User::from_id(UserId::new("user1"));
+        let date = NaiveDate::from_ymd_opt(2025, 12, 25).unwrap();
+        let added_at = date.and_hms_opt(0, 0, 0).unwrap().and_utc();
+
+        insert_set(&pool, "TST").await;
+        insert_catalog_card(&pool, "TST", "1", "Test Card", None, Some(3), "C").await;
+        insert_card_without_cardmarket_id(&pool, "TST", "1", "EN", "Test Card").await;
+        insert_user(&pool, "user1", "User1").await;
+        insert_collection_entry(&pool, "TST", "1", "EN", false, "user1", 1, 100, added_at).await;
+        insert_price(&pool, CardMarketPriceEntity::simple_at(3, date, 300)).await;
+
+        adapter.update_for_date_and_user(date, user).await.unwrap();
+
+        let rows = fetch_collection_price_history(&pool, date, "user1").await;
+
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].trend, 300);
     }
 
     #[sqlx::test]
