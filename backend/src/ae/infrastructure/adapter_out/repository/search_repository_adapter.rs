@@ -746,7 +746,7 @@ mod tests {
             ("3", "M", Some("Trade Binder")),
         ] {
             sqlx::query(
-                "INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id, cardmarket_id) VALUES ('TST', $1, 'EN', 'Card', $2, $3, 1)",
+                "INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id) VALUES ('TST', $1, 'EN', 'Card', $2, $3)",
             )
             .bind(number)
             .bind(rarity)

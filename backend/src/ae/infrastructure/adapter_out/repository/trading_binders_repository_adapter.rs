@@ -109,7 +109,7 @@ impl TradingBinderRepository for TradingBindersRepositoryAdapter {
 mod tests {
     use super::*;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        insert_binder, insert_card_without_cardmarket_id, insert_collection_entry_with_binder,
+        insert_binder, insert_card_without_catalog, insert_collection_entry_with_binder,
         insert_set, insert_user,
     };
     use chrono::Utc;
@@ -211,7 +211,7 @@ mod tests {
     #[sqlx::test]
     async fn binder_exists_is_true_when_present_in_collection(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry_with_binder(
             &pool,
@@ -252,7 +252,7 @@ mod tests {
     #[sqlx::test]
     async fn binder_exists_is_false_for_another_users_binder(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
         insert_user(&pool, "user-other", "UserOther").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry_with_binder(
@@ -281,7 +281,7 @@ mod tests {
     #[sqlx::test]
     async fn purge_missing_removes_orphaned_selections(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry_with_binder(
             &pool,
@@ -311,7 +311,7 @@ mod tests {
     #[sqlx::test]
     async fn purge_missing_does_not_touch_other_users(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_user(&pool, "user-2", "User2").await;
         insert_collection_entry_with_binder(
@@ -344,8 +344,8 @@ mod tests {
         let migrator = sqlx::migrate!("./migrations");
         migrator.run_to(34, &pool).await.unwrap();
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "2", "en", "Card B").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "2", "en", "Card B").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_user(&pool, "user-2", "User2").await;
         for (user, number, binder) in [
@@ -461,7 +461,7 @@ mod tests {
         migrator.run_to(34, &pool).await.unwrap();
         insert_set(&pool, "TST").await;
         for (number, name) in [("1", "Card A"), ("2", "Card B"), ("3", "Card C")] {
-            insert_card_without_cardmarket_id(&pool, "TST", number, "en", name).await;
+            insert_card_without_catalog(&pool, "TST", number, "en", name).await;
         }
         insert_user(&pool, "user-1", "User1").await;
         // "A" and "A " are two binders to the old import, which never trimmed names.
@@ -540,7 +540,7 @@ mod tests {
         migrator.run_to(35, &pool).await.unwrap();
         insert_set(&pool, "TST").await;
         for (number, name) in [("1", "Card A"), ("2", "Card B")] {
-            insert_card_without_cardmarket_id(&pool, "TST", number, "en", name).await;
+            insert_card_without_catalog(&pool, "TST", number, "en", name).await;
         }
         insert_user(&pool, "user-1", "User1").await;
         for (number, price) in [("1", 0), ("2", 250)] {

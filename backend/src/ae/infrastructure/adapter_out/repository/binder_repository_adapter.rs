@@ -157,7 +157,7 @@ impl BinderRepository for BinderRepositoryAdapter {
 mod tests {
     use super::*;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        insert_binder, insert_card_without_cardmarket_id, insert_collection_entry_with_binder,
+        insert_binder, insert_card_without_catalog, insert_collection_entry_with_binder,
         insert_trading_binder, insert_user,
     };
     use chrono::Utc;
@@ -185,7 +185,7 @@ mod tests {
     }
 
     async fn store_copies(pool: &PgPool, user_id: &str, binder: &str, quantity: i32) {
-        insert_card_without_cardmarket_id(pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(pool, "FDN", "1", "FR", "Card").await;
         insert_collection_entry_with_binder(
             pool,
             "FDN",

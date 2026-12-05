@@ -12,8 +12,8 @@ indexes, constraints). Read it for column names and relations; this file only do
 - **`cardmarket_price` is append-only**: one row per product per day, never updated.
 - **The materialized views are stale by design and read-only.** `mv_card_prices` is collection-gated (one row per
   owned copy); `mv_last_cardmarket_prices` is keyed `(set_code, collector_number, foil)` without `language_code`,
-  because a Cardmarket price doesn't depend on the language. It reads the Cardmarket id from `catalog_card` (one
-  per impression), never from `card` (one per language, whose ids can diverge and break the unique key).
+  because a Cardmarket price doesn't depend on the language. The Cardmarket id lives only on `catalog_card` (one
+  per impression).
 - **Refresh order is load-bearing**: `mv_last_cardmarket_prices` must be refreshed _before_ `mv_card_prices`, which
   reads it. Get it wrong and `mv_card_prices` silently serves prices one cycle stale — no error either way.
   `CardPricesViewRepositoryAdapter::refresh()` is the single place doing both in that order; every flow that

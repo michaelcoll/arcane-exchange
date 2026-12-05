@@ -103,8 +103,7 @@ fn proposed_copy_number_from_db(total: i64) -> Result<u32, InfraError> {
 mod tests {
     use super::*;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        insert_card_without_cardmarket_id, insert_collection_entry, insert_price, insert_set,
-        insert_user,
+        insert_card_without_catalog, insert_collection_entry, insert_price, insert_set, insert_user,
     };
     use crate::infrastructure::adapter_out::repository::entities::CardMarketPriceEntity;
     use chrono::Utc;
@@ -149,8 +148,8 @@ mod tests {
         let adapter = StatsRepositoryAdapter::new(pool.clone());
 
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Test Card").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "2", "en", "Another Card").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Test Card").await;
+        insert_card_without_catalog(&pool, "TST", "2", "en", "Another Card").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry(&pool, "TST", "1", "en", false, "user-1", 1, 100, Utc::now()).await;
         insert_collection_entry(&pool, "TST", "2", "en", false, "user-1", 1, 100, Utc::now()).await;
@@ -167,7 +166,7 @@ mod tests {
         let adapter = StatsRepositoryAdapter::new(pool.clone());
 
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Test Card").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Test Card").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_user(&pool, "user-2", "User2").await;
         insert_collection_entry(&pool, "TST", "1", "en", false, "user-1", 1, 100, Utc::now()).await;
@@ -182,8 +181,8 @@ mod tests {
         let adapter = StatsRepositoryAdapter::new(pool.clone());
 
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Owned Card").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "2", "en", "Orphan Card").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Owned Card").await;
+        insert_card_without_catalog(&pool, "TST", "2", "en", "Orphan Card").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry(&pool, "TST", "1", "en", false, "user-1", 1, 100, Utc::now()).await;
 
