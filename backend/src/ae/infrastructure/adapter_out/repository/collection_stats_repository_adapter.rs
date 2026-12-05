@@ -92,7 +92,7 @@ impl CollectionStatsRepository for CollectionStatsRepositoryAdapter {
 mod tests {
     use super::*;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        insert_card, insert_card_without_cardmarket_id, insert_collection_entry,
+        insert_card, insert_card_without_catalog, insert_collection_entry,
         insert_collection_entry_with_binder, insert_price, insert_set, insert_user, refresh_view,
     };
     use crate::infrastructure::adapter_out::repository::entities::CardMarketPriceEntity;
@@ -117,8 +117,8 @@ mod tests {
     #[sqlx::test]
     async fn returns_correct_totals(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "2", "en", "Card B").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "2", "en", "Card B").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry(&pool, "TST", "1", "en", false, "user-1", 3, 100, Utc::now()).await;
         insert_collection_entry(&pool, "TST", "2", "en", false, "user-1", 2, 200, Utc::now()).await;
@@ -156,7 +156,7 @@ mod tests {
     #[sqlx::test]
     async fn does_not_return_other_users_cards(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
         insert_user(&pool, "user-other", "UserOther").await;
         insert_collection_entry(
             &pool,
@@ -182,7 +182,7 @@ mod tests {
     #[sqlx::test]
     async fn counts_card_split_across_binders_once(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry_with_binder(
             &pool,
@@ -224,8 +224,8 @@ mod tests {
     #[sqlx::test]
     async fn binders_are_ordered_by_card_count_descending(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "2", "en", "Card B").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "2", "en", "Card B").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry_with_binder(
             &pool,
@@ -270,7 +270,7 @@ mod tests {
     #[sqlx::test]
     async fn entries_without_binder_are_excluded_from_binders(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry_with_binder(
             &pool,
@@ -300,7 +300,7 @@ mod tests {
     #[sqlx::test]
     async fn binders_do_not_leak_between_users(pool: PgPool) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "en", "Card A").await;
+        insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;
         insert_user(&pool, "user-other", "UserOther").await;
         insert_collection_entry_with_binder(
             &pool,

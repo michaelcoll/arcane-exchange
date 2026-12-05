@@ -80,15 +80,15 @@ pub async fn insert_card(
 ) {
     ensure_catalog_cardmarket_id(pool, set_code, collector_number, name, cardmarket_id, "C").await;
     sqlx::query(
-        r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id, cardmarket_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)"#)
-        .bind(set_code)
-        .bind(collector_number)
-        .bind(language_code)
-        .bind(name)
-        .bind("C")
-        .bind(Uuid::new_v4())
-        .bind(cardmarket_id)
+        r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id)
+            VALUES ($1, $2, $3, $4, $5, $6)"#,
+    )
+    .bind(set_code)
+    .bind(collector_number)
+    .bind(language_code)
+    .bind(name)
+    .bind("C")
+    .bind(Uuid::new_v4())
     .execute(pool)
     .await
     .unwrap();
@@ -113,15 +113,15 @@ pub async fn insert_card_with_rarity(
     )
     .await;
     sqlx::query(
-        r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id, cardmarket_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)"#)
-        .bind(set_code)
-        .bind(collector_number)
-        .bind(language_code)
-        .bind(name)
-        .bind(rarity)
-        .bind(Uuid::new_v4())
-        .bind(cardmarket_id)
+        r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id)
+            VALUES ($1, $2, $3, $4, $5, $6)"#,
+    )
+    .bind(set_code)
+    .bind(collector_number)
+    .bind(language_code)
+    .bind(name)
+    .bind(rarity)
+    .bind(Uuid::new_v4())
     .execute(pool)
     .await
     .unwrap();
@@ -240,24 +240,23 @@ pub async fn insert_card_with_scryfall_id(
     language_code: &str,
     name: &str,
     scryfall_id: Uuid,
-    cardmarket_id: Option<i32>,
 ) {
     sqlx::query(
-        r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id, cardmarket_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)"#)
-        .bind(set_code)
-        .bind(collector_number)
-        .bind(language_code)
-        .bind(name)
-        .bind("C")
-        .bind(scryfall_id)
-        .bind(cardmarket_id)
+        r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id)
+            VALUES ($1, $2, $3, $4, $5, $6)"#,
+    )
+    .bind(set_code)
+    .bind(collector_number)
+    .bind(language_code)
+    .bind(name)
+    .bind("C")
+    .bind(scryfall_id)
     .execute(pool)
     .await
     .unwrap();
 }
 
-pub async fn insert_card_without_cardmarket_id(
+pub async fn insert_card_without_catalog(
     pool: &PgPool,
     set_code: &str,
     collector_number: &str,

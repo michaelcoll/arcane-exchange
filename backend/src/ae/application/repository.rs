@@ -49,7 +49,7 @@ pub trait CardRepository: Send + Sync {
     /// callers importing a large collection chunk it themselves.
     async fn save_all(&self, user: &User, cards: &[ImportedCard]) -> Result<(), AppError>;
     /// Creates the card `id` from its `catalog_card` (rarity, reference `scryfall_id`,
-    /// Cardmarket id, English name) unless it already exists, which is left untouched. Returns
+    /// English name) unless it already exists, which is left untouched. Returns
     /// whether it was created.
     async fn create_if_absent(
         &self,

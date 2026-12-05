@@ -6,9 +6,7 @@ use crate::domain::card_image::{CardImageSource, EnglishImage};
 use crate::domain::catalog::CatalogCard;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::user::User;
-use crate::infrastructure::adapter_out::repository::entities::{
-    CardImageLookupEntity, cardmarket_id_to_db,
-};
+use crate::infrastructure::adapter_out::repository::entities::CardImageLookupEntity;
 use async_trait::async_trait;
 use sqlx::{Pool, Postgres, QueryBuilder};
 use std::collections::{HashMap, HashSet};
@@ -167,13 +165,9 @@ impl CardRepository for CardRepositoryAdapter {
         id: &CardId,
         catalog_card: &CatalogCard,
     ) -> Result<bool, AppError> {
-        let cardmarket_id = catalog_card
-            .cardmarket_id
-            .map(cardmarket_id_to_db)
-            .transpose()?;
         let result = sqlx::query!(
-            r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id, cardmarket_id)
-               VALUES ($1, $2, $3, $4, $5, $6, $7)
+            r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id)
+               VALUES ($1, $2, $3, $4, $5, $6)
                ON CONFLICT (set_code, collector_number, language_code) DO NOTHING"#,
             id.impression.set_code.to_string(),
             id.impression.collector_number,
@@ -181,7 +175,6 @@ impl CardRepository for CardRepositoryAdapter {
             catalog_card.name,
             catalog_card.rarity.to_string(),
             catalog_card.scryfall_id,
-            cardmarket_id,
         )
         .execute(&self.pool)
         .await?;
@@ -294,7 +287,7 @@ mod tests {
     use crate::domain::rarity_code::RarityCode;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
         fetch_collection_entries, insert_card, insert_card_with_scryfall_id,
-        insert_card_without_cardmarket_id, insert_collection_entry, insert_set, insert_user,
+        insert_card_without_catalog, insert_collection_entry, insert_set, insert_user,
     };
     use chrono::Utc;
     use sqlx::PgPool;
@@ -485,8 +478,8 @@ mod tests {
 
     #[sqlx::test]
     async fn delete_all_removes_all_cards(pool: PgPool) {
-        insert_card_without_cardmarket_id(&pool, "FDN", "87", "FR", "Goblin Boarders").await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "12", "EN", "Goblin Boarders").await;
+        insert_card_without_catalog(&pool, "FDN", "87", "FR", "Goblin Boarders").await;
+        insert_card_without_catalog(&pool, "FDN", "12", "EN", "Goblin Boarders").await;
         insert_user(&pool, "test-user-id", "testuser").await;
         insert_collection_entry(
             &pool,
@@ -526,16 +519,8 @@ mod tests {
     #[sqlx::test]
     async fn get_all_without_image_source_returns_only_pending_cards(pool: PgPool) {
         let scryfall_id = Uuid::new_v4();
-        insert_card_with_scryfall_id(
-            &pool,
-            "FDN",
-            "87",
-            "FR",
-            "Goblin Boarders",
-            scryfall_id,
-            None,
-        )
-        .await;
+        insert_card_with_scryfall_id(&pool, "FDN", "87", "FR", "Goblin Boarders", scryfall_id)
+            .await;
         insert_card(&pool, "FDN", "12", "EN", "Goblin Boarders", 123).await;
 
         let repository = CardRepositoryAdapter::new(pool);
@@ -971,9 +956,9 @@ mod tests {
     async fn fetch_card(
         pool: &PgPool,
         language: &str,
-    ) -> Vec<(String, String, Uuid, Option<i32>, Option<String>)> {
+    ) -> Vec<(String, String, Uuid, Option<String>)> {
         sqlx::query_as(
-            "SELECT name, rarity, scryfall_id, cardmarket_id, image_source
+            "SELECT name, rarity, scryfall_id, image_source
              FROM card WHERE set_code = 'MKM' AND collector_number = '12' AND language_code = $1",
         )
         .bind(language)
@@ -1002,7 +987,6 @@ mod tests {
                 "English Name".to_string(),
                 "M".to_string(),
                 Uuid::from_u128(5),
-                Some(77),
                 None
             )],
             "English name, and the image still pending"
@@ -1025,24 +1009,6 @@ mod tests {
         let rows = fetch_card(&pool, &LanguageCode::FR.to_string()).await;
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].0, "Old");
-        assert_eq!(rows[0].3, Some(3));
-    }
-
-    #[sqlx::test]
-    async fn create_if_absent_without_cardmarket_id_leaves_it_empty(pool: PgPool) {
-        insert_set(&pool, "MKM").await;
-        let repository = CardRepositoryAdapter::new(pool.clone());
-
-        repository
-            .create_if_absent(
-                &CardId::new("MKM", "12", LanguageCode::EN),
-                &catalog_card(None),
-            )
-            .await
-            .unwrap();
-
-        let rows = fetch_card(&pool, &LanguageCode::EN.to_string()).await;
-        assert_eq!(rows[0].3, None);
     }
 
     #[sqlx::test]

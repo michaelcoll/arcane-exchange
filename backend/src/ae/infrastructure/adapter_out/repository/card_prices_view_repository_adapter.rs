@@ -309,8 +309,8 @@ mod tests {
     use crate::domain::collection::{CollectionSortField, SortDirection};
     use crate::domain::rarity_code::RarityCode;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        insert_card, insert_card_with_rarity, insert_card_without_cardmarket_id,
-        insert_catalog_card, insert_collection_entry, insert_collection_entry_with_binder,
+        insert_card, insert_card_with_rarity, insert_card_without_catalog, insert_catalog_card,
+        insert_collection_entry, insert_collection_entry_with_binder,
         insert_collection_entry_without_price, insert_price, insert_rarity_filter, insert_set,
         insert_trading_binder, insert_user, insert_user_with_visibility, refresh_view,
     };
@@ -472,7 +472,7 @@ mod tests {
         pool: PgPool,
     ) {
         insert_set(&pool, "TST").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "EN", "Test Card").await;
+        insert_card_without_catalog(&pool, "TST", "1", "EN", "Test Card").await;
         refresh_view(&pool).await;
 
         // The catalog does not carry a finish: both rows must exist, and both must have
@@ -524,49 +524,19 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn last_cardmarket_prices_takes_the_catalog_id_when_languages_disagree(pool: PgPool) {
+    async fn last_cardmarket_prices_takes_the_catalog_product_when_several_languages_share_it(
+        pool: PgPool,
+    ) {
         insert_set(&pool, "TST").await;
         insert_catalog_card(&pool, "TST", "1", "Test Card", None, Some(3), "C").await;
-        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
-        insert_card(&pool, "TST", "1", "FR", "Carte de test", 2).await;
-        insert_price(&pool, CardMarketPriceEntity::with_foil(1, 100, 110)).await;
-        insert_price(&pool, CardMarketPriceEntity::with_foil(2, 200, 220)).await;
+        insert_card_without_catalog(&pool, "TST", "1", "EN", "Test Card").await;
+        insert_card_without_catalog(&pool, "TST", "1", "FR", "Carte de test").await;
         insert_price(&pool, CardMarketPriceEntity::with_foil(3, 300, 330)).await;
 
         CardPricesViewRepositoryAdapter::new(pool.clone())
             .refresh()
             .await
-            .expect("diverging card.cardmarket_id must not break the refresh");
-
-        for (foil, expected) in [(false, 300), (true, 330)] {
-            assert_eq!(
-                count_last_cardmarket_prices(&pool, "TST", "1", foil).await,
-                1
-            );
-            let row = fetch_last_cardmarket_price(&pool, "TST", "1", foil)
-                .await
-                .unwrap();
-            assert_eq!(
-                row.avg,
-                Some(expected),
-                "the price is the catalog's product"
-            );
-        }
-    }
-
-    #[sqlx::test]
-    async fn last_cardmarket_prices_takes_the_catalog_id_when_a_language_has_none(pool: PgPool) {
-        insert_set(&pool, "TST").await;
-        insert_catalog_card(&pool, "TST", "1", "Test Card", None, Some(3), "C").await;
-        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "FR", "Carte de test").await;
-        insert_price(&pool, CardMarketPriceEntity::with_foil(1, 100, 110)).await;
-        insert_price(&pool, CardMarketPriceEntity::with_foil(3, 300, 330)).await;
-
-        CardPricesViewRepositoryAdapter::new(pool.clone())
-            .refresh()
-            .await
-            .expect("a language without card.cardmarket_id must not break the refresh");
+            .expect("cards of several languages must not break the refresh");
 
         for (foil, expected) in [(false, 300), (true, 330)] {
             assert_eq!(
@@ -601,10 +571,12 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn refresh_reflects_a_cardmarket_id_resolved_after_the_first_population(pool: PgPool) {
+    async fn refresh_reflects_a_cardmarket_id_set_in_the_catalog_after_the_first_population(
+        pool: PgPool,
+    ) {
         insert_set(&pool, "TST").await;
         insert_catalog_card(&pool, "TST", "1", "Test Card", None, None, "C").await;
-        insert_card_without_cardmarket_id(&pool, "TST", "1", "EN", "Test Card").await;
+        insert_card_without_catalog(&pool, "TST", "1", "EN", "Test Card").await;
         insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
         refresh_view(&pool).await;
 

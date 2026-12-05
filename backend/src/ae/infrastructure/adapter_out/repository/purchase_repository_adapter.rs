@@ -549,7 +549,7 @@ mod tests {
     use crate::infrastructure::adapter_out::repository::card_repository_adapter::CardRepositoryAdapter;
     use crate::infrastructure::adapter_out::repository::collection_entry_repository_adapter::CollectionEntryRepositoryAdapter;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        insert_binder, insert_card, insert_card_without_cardmarket_id, insert_collection_entry,
+        insert_binder, insert_card, insert_card_without_catalog, insert_collection_entry,
         insert_set, insert_trade, insert_trade_card, insert_user, mark_trade_party_confirmed,
         refresh_view,
     };
@@ -990,7 +990,7 @@ mod tests {
     #[sqlx::test]
     async fn delete_removes_the_purchase_and_its_content_but_no_collection_entry(pool: PgPool) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
         insert_collection_entry(&pool, "FDN", "1", "FR", false, "user-1", 2, 100, Utc::now()).await;
         let purchase = repository
             .create_sealed_product(&user("user-1"), booster(day(1), 499))
@@ -1031,7 +1031,7 @@ mod tests {
     }
 
     async fn seed_card(pool: &PgPool, number: &str, name: &str) {
-        insert_card_without_cardmarket_id(pool, "FDN", number, "FR", name).await;
+        insert_card_without_catalog(pool, "FDN", number, "FR", name).await;
     }
 
     async fn count(pool: &PgPool, table: &str) -> i64 {
@@ -1435,7 +1435,7 @@ mod tests {
     #[sqlx::test]
     async fn list_gives_a_single_card_purchase_no_summary(pool: PgPool) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
         let purchase = buy_single_card(&pool, &repository, "user-1", false, 2, 150).await;
 
         assert_eq!(list_summary(&repository, purchase.id).await, None);
@@ -1602,7 +1602,7 @@ mod tests {
     #[sqlx::test]
     async fn a_single_card_purchase_is_read_with_its_card_finish_and_quantity(pool: PgPool) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
         sqlx::query(
             "UPDATE card SET image_source = 'gatherer_localized', image_has_back = TRUE
              WHERE set_code = 'FDN'",
@@ -1643,7 +1643,7 @@ mod tests {
     #[sqlx::test]
     async fn a_single_card_purchase_keeps_its_amount_and_content_when_the_entry_goes(pool: PgPool) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
         let purchase = buy_single_card(&pool, &repository, "user-1", false, 2, 150).await;
 
         take_the_entry_away_every_way(&pool, false, 2).await;
@@ -1658,7 +1658,7 @@ mod tests {
     #[sqlx::test]
     async fn a_single_card_purchase_is_edited_in_amount_and_date_only(pool: PgPool) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
         let purchase = buy_single_card(&pool, &repository, "user-1", false, 2, 150).await;
 
         let updated = repository
@@ -1682,7 +1682,7 @@ mod tests {
     #[sqlx::test]
     async fn correcting_the_purchase_price_of_an_entry_touches_no_purchase(pool: PgPool) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
         let purchase = buy_single_card(&pool, &repository, "user-1", false, 2, 150).await;
         let entries = CollectionEntryRepositoryAdapter::new(pool.clone());
         let held = entries
@@ -1713,7 +1713,7 @@ mod tests {
     #[sqlx::test]
     async fn a_single_card_purchase_is_listed_among_the_sealed_products(pool: PgPool) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
         let sealed = repository
             .create_sealed_product(&user("user-1"), booster(day(5), 499))
             .await
@@ -1733,7 +1733,7 @@ mod tests {
     #[sqlx::test]
     async fn list_narrowed_to_a_kind_filters_the_page_and_the_total(pool: PgPool) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
         let old_sealed = repository
             .create_sealed_product(&user("user-1"), booster(day(1), 499))
             .await
@@ -1805,8 +1805,8 @@ mod tests {
         pool: PgPool,
     ) {
         let repository = setup(&pool).await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "1", "FR", "Card").await;
-        insert_card_without_cardmarket_id(&pool, "FDN", "2", "FR", "Other").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "2", "FR", "Other").await;
         let normal = repository
             .create_sealed_product(&user("user-1"), booster(day(1), 499))
             .await

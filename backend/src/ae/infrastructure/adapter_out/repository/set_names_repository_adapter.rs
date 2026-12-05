@@ -83,7 +83,7 @@ mod tests {
     use super::*;
     use crate::domain::user::UserId;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        insert_card_without_cardmarket_id, insert_collection_entry, insert_set, insert_user,
+        insert_card_without_catalog, insert_collection_entry, insert_set, insert_user,
     };
     use chrono::Utc;
     use sqlx::PgPool;
@@ -116,7 +116,7 @@ mod tests {
         let adapter = SetNameRepositoryAdapter::new(pool.clone());
         insert_set(&pool, "OWN").await;
         insert_set(&pool, "EMP").await;
-        insert_card_without_cardmarket_id(&pool, "OWN", "1", "en", "Owned Card").await;
+        insert_card_without_catalog(&pool, "OWN", "1", "en", "Owned Card").await;
         insert_user(&pool, "user-1", "User1").await;
         insert_collection_entry(&pool, "OWN", "1", "en", false, "user-1", 1, 100, Utc::now()).await;
 
@@ -131,7 +131,7 @@ mod tests {
         let adapter = SetNameRepositoryAdapter::new(pool.clone());
         for code in ["MIN", "OTH", "NON"] {
             insert_set(&pool, code).await;
-            insert_card_without_cardmarket_id(&pool, code, "1", "en", "Card").await;
+            insert_card_without_catalog(&pool, code, "1", "en", "Card").await;
         }
         insert_user(&pool, "user-1", "User1").await;
         insert_user(&pool, "user-2", "User2").await;
@@ -148,7 +148,7 @@ mod tests {
         let adapter = SetNameRepositoryAdapter::new(pool.clone());
         for code in ["OLD", "NEW", "UND"] {
             insert_set(&pool, code).await;
-            insert_card_without_cardmarket_id(&pool, code, "1", "en", "Card").await;
+            insert_card_without_catalog(&pool, code, "1", "en", "Card").await;
         }
         rename_and_date_set(&pool, "OLD", "Old", Some("2001-01-01")).await;
         rename_and_date_set(&pool, "NEW", "New", Some("2024-02-09")).await;
