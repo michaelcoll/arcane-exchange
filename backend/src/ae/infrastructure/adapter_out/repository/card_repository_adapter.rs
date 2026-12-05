@@ -7,7 +7,7 @@ use crate::domain::catalog::CatalogCard;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::user::User;
 use crate::infrastructure::adapter_out::repository::entities::{
-    CardIdEntity, CardImageLookupEntity, cardmarket_id_to_db,
+    CardImageLookupEntity, cardmarket_id_to_db,
 };
 use async_trait::async_trait;
 use sqlx::{Pool, Postgres, QueryBuilder};
@@ -26,30 +26,6 @@ impl CardRepositoryAdapter {
 
 #[async_trait]
 impl CardRepository for CardRepositoryAdapter {
-    #[tracing::instrument(name = "card_repo.get_all_without_cardmarket_id", skip_all, fields(sentry.op = "db"))]
-    async fn get_all_without_cardmarket_id(&self) -> Result<Vec<(CardId, uuid::Uuid)>, AppError> {
-        Ok(sqlx::query_as!(
-            CardIdEntity,
-            "SELECT
-                card.set_code,
-                set_name.name as set_name,
-                card.collector_number,
-                card.language_code,
-                card.scryfall_id
-            FROM card
-            JOIN set_name ON card.set_code = set_name.set_code
-            WHERE card.cardmarket_id IS NULL"
-        )
-        .fetch_all(&self.pool)
-        .await?
-        .into_iter()
-        .map(|e| {
-            let scryfall_id = e.scryfall_id;
-            CardId::try_from(e).map(|id| (id, scryfall_id))
-        })
-        .collect::<Result<Vec<_>, _>>()?)
-    }
-
     #[tracing::instrument(name = "card_repo.get_all_without_image_source", skip_all, fields(sentry.op = "db"))]
     async fn get_all_without_image_source(
         &self,
@@ -211,27 +187,6 @@ impl CardRepository for CardRepositoryAdapter {
         .await?;
 
         Ok(result.rows_affected() == 1)
-    }
-
-    #[tracing::instrument(name = "card_repo.update_cardmarket_id", skip_all, fields(sentry.op = "db"))]
-    async fn update_cardmarket_id(
-        &self,
-        id: CardId,
-        cardmarket_id: Option<u32>,
-    ) -> Result<(), AppError> {
-        sqlx::query!(
-            r#"UPDATE card
-                SET cardmarket_id = $1
-                WHERE set_code = $2 AND collector_number = $3 AND language_code = $4;"#,
-            cardmarket_id.map(|id| id as i32),
-            id.impression.set_code.to_string(),
-            id.impression.collector_number,
-            id.language_code.to_string()
-        )
-        .execute(&self.pool)
-        .await?;
-
-        Ok(())
     }
 
     #[tracing::instrument(name = "card_repo.update_image_source", skip_all, fields(sentry.op = "db"))]
@@ -566,45 +521,6 @@ mod tests {
             rows.is_empty(),
             "all cards should be deleted from the database"
         );
-    }
-
-    #[sqlx::test]
-    async fn get_all_without_cardmarket_id_returns_only_cards_without_cardmarket_id(pool: PgPool) {
-        insert_card_without_cardmarket_id(&pool, "FDN", "87", "FR", "Goblin Boarders").await;
-        insert_card(&pool, "FDN", "12", "EN", "Goblin Boarders", 123).await;
-        insert_user(&pool, "test-user-id", "testuser").await;
-        insert_collection_entry(
-            &pool,
-            "FDN",
-            "87",
-            "FR",
-            false,
-            "test-user-id",
-            3,
-            500,
-            Utc::now(),
-        )
-        .await;
-        insert_collection_entry(
-            &pool,
-            "FDN",
-            "12",
-            "EN",
-            true,
-            "test-user-id",
-            2,
-            1000,
-            Utc::now(),
-        )
-        .await;
-
-        let cards = CardRepositoryAdapter::new(pool)
-            .get_all_without_cardmarket_id()
-            .await
-            .unwrap();
-
-        assert_eq!(cards.len(), 1);
-        assert_eq!(cards[0].0, CardId::new("FDN", "87", LanguageCode::FR));
     }
 
     #[sqlx::test]

@@ -164,7 +164,6 @@ impl From<ScryfallBulkCardLine> for ScryfallBulkCard {
 
 #[derive(Debug, serde::Deserialize)]
 pub struct ScryfallCardInfo {
-    pub cardmarket_id: Option<i32>,
     /// Set on a single-image card, split/adventure/flip cards included.
     pub image_uris: Option<ScryfallImageUris>,
     /// Each face carries its own images only on a card with two physical faces.

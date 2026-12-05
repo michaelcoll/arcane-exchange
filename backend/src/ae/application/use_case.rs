@@ -269,12 +269,6 @@ pub trait SetRarityTradeFilterUseCase: Send + Sync {
 
 #[async_trait]
 #[cfg_attr(test, automock)]
-pub trait EnqueueCardMarketIdUpdateUseCase: Send + Sync {
-    async fn enqueue_pending_updates(&self) -> Result<usize, AppError>;
-}
-
-#[async_trait]
-#[cfg_attr(test, automock)]
 pub trait EnqueueCardImageUpdateUseCase: Send + Sync {
     /// Queues the cards whose images are still pending.
     async fn enqueue_pending_updates(&self) -> Result<usize, AppError>;
@@ -343,8 +337,8 @@ pub trait CreateCardUseCase: Send + Sync {
     /// Makes sure the card exists, without any import, and returns its id (the collector number
     /// without leading zeros). Idempotent: an existing card is returned untouched, even when the
     /// catalog lacks it. The language is taken as read, not checked against Scryfall. A newly
-    /// created card enters the enrichment queues (Cardmarket id when the catalog lacks it,
-    /// images). `FunctionalError::CardNotInCatalog` when the card does not exist and no catalog
+    /// created card enters the enrichment queues (images, inclusion
+    /// rate). `FunctionalError::CardNotInCatalog` when the card does not exist and no catalog
     /// card has this set and number.
     async fn create_card(&self, card_id: CardId) -> Result<CardId, AppError>;
 }

@@ -16,7 +16,7 @@ use tokio::sync::mpsc::error::SendError;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::JoinSet;
 
-/// One enrichment source (e.g. Cardmarket id via Scryfall, Gatherer id).
+/// One enrichment source (e.g. Gatherer id).
 #[async_trait]
 pub trait Enricher: Send + Sync + 'static {
     /// Identifies what is enriched (a [`CardId`](crate::domain::card::CardId), a reference id...).

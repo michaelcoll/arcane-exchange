@@ -1,8 +1,7 @@
 use crate::application::error::AppError;
 use crate::application::repository::{CardPricesViewRepository, CardRepository, CatalogRepository};
 use crate::application::use_case::{
-    CreateCardUseCase, EnqueueCardImageUpdateUseCase, EnqueueCardMarketIdUpdateUseCase,
-    EnqueueInclusionRateUpdateUseCase,
+    CreateCardUseCase, EnqueueCardImageUpdateUseCase, EnqueueInclusionRateUpdateUseCase,
 };
 use crate::domain::card::CardId;
 use crate::domain::error::FunctionalError;
@@ -14,7 +13,6 @@ pub struct CreateCardService {
     known_cards: Arc<dyn CardPricesViewRepository>,
     catalog_repository: Arc<dyn CatalogRepository>,
     card_repository: Arc<dyn CardRepository>,
-    enqueue_cardmarket_ids: Arc<dyn EnqueueCardMarketIdUpdateUseCase>,
     enqueue_card_images: Arc<dyn EnqueueCardImageUpdateUseCase>,
     enqueue_inclusion_rates: Arc<dyn EnqueueInclusionRateUpdateUseCase>,
 }
@@ -24,7 +22,6 @@ impl CreateCardService {
         known_cards: Arc<dyn CardPricesViewRepository>,
         catalog_repository: Arc<dyn CatalogRepository>,
         card_repository: Arc<dyn CardRepository>,
-        enqueue_cardmarket_ids: Arc<dyn EnqueueCardMarketIdUpdateUseCase>,
         enqueue_card_images: Arc<dyn EnqueueCardImageUpdateUseCase>,
         enqueue_inclusion_rates: Arc<dyn EnqueueInclusionRateUpdateUseCase>,
     ) -> Self {
@@ -32,7 +29,6 @@ impl CreateCardService {
             known_cards,
             catalog_repository,
             card_repository,
-            enqueue_cardmarket_ids,
             enqueue_card_images,
             enqueue_inclusion_rates,
         }
@@ -66,11 +62,6 @@ impl CreateCardUseCase for CreateCardService {
             .create_if_absent(&card_id, &catalog_card)
             .await?;
         if created {
-            if catalog_card.cardmarket_id.is_none() {
-                self.enqueue_cardmarket_ids
-                    .enqueue_pending_updates()
-                    .await?;
-            }
             self.enqueue_card_images.enqueue_pending_updates().await?;
             self.enqueue_inclusion_rates
                 .enqueue_pending_updates()
@@ -96,8 +87,7 @@ mod tests {
         MockCardPricesViewRepository, MockCardRepository, MockCatalogRepository,
     };
     use crate::application::use_case::{
-        MockEnqueueCardImageUpdateUseCase, MockEnqueueCardMarketIdUpdateUseCase,
-        MockEnqueueInclusionRateUpdateUseCase,
+        MockEnqueueCardImageUpdateUseCase, MockEnqueueInclusionRateUpdateUseCase,
     };
     use crate::domain::card::ImpressionId;
     use crate::domain::catalog::CatalogCard;
@@ -152,14 +142,6 @@ mod tests {
         images
     }
 
-    fn cardmarket_ids(times: usize) -> MockEnqueueCardMarketIdUpdateUseCase {
-        let mut ids = MockEnqueueCardMarketIdUpdateUseCase::new();
-        ids.expect_enqueue_pending_updates()
-            .times(times)
-            .returning(|| Box::pin(async { Ok(1) }));
-        ids
-    }
-
     /// Expects exactly `times` calls, or any number when `None`.
     fn inclusion_rates(times: Option<usize>) -> MockEnqueueInclusionRateUpdateUseCase {
         let mut rates = MockEnqueueInclusionRateUpdateUseCase::new();
@@ -176,7 +158,6 @@ mod tests {
             Arc::new(known_cards(None)),
             Arc::new(catalog_with(Some(catalog_card("12", Some(99))))),
             Arc::new(cards(created)),
-            Arc::new(cardmarket_ids(0)),
             Arc::new(images(usize::from(created))),
             Arc::new(inclusion_rates(Some(times))),
         )
@@ -185,24 +166,21 @@ mod tests {
     fn service(
         catalog: MockCatalogRepository,
         cards: MockCardRepository,
-        cardmarket_ids: MockEnqueueCardMarketIdUpdateUseCase,
         images: MockEnqueueCardImageUpdateUseCase,
     ) -> CreateCardService {
-        service_with_known(known_cards(None), catalog, cards, cardmarket_ids, images)
+        service_with_known(known_cards(None), catalog, cards, images)
     }
 
     fn service_with_known(
         known: MockCardPricesViewRepository,
         catalog: MockCatalogRepository,
         cards: MockCardRepository,
-        cardmarket_ids: MockEnqueueCardMarketIdUpdateUseCase,
         images: MockEnqueueCardImageUpdateUseCase,
     ) -> CreateCardService {
         CreateCardService::new(
             Arc::new(known),
             Arc::new(catalog),
             Arc::new(cards),
-            Arc::new(cardmarket_ids),
             Arc::new(images),
             Arc::new(inclusion_rates(None)),
         )
@@ -224,7 +202,6 @@ mod tests {
         let service = service(
             catalog_with(Some(catalog_card("12", Some(99)))),
             cards,
-            cardmarket_ids(0),
             images(1),
         );
 
@@ -263,7 +240,6 @@ mod tests {
         let service = service(
             catalog_with(Some(catalog_card("12", Some(99)))),
             cards(true),
-            cardmarket_ids(0),
             images(1),
         );
 
@@ -280,7 +256,6 @@ mod tests {
         let service = service(
             catalog_with(Some(catalog_card("12", Some(99)))),
             cards(true),
-            cardmarket_ids(0),
             images(1),
         );
 
@@ -305,7 +280,7 @@ mod tests {
                 let found = catalog_card(&impression.collector_number, None);
                 Box::pin(async move { Ok(Some(found)) })
             });
-        let service = service(catalog, cards(true), cardmarket_ids(2), images(2));
+        let service = service(catalog, cards(true), images(2));
 
         let zero = service
             .create_card(CardId::new("MKM", "000", LanguageCode::EN))
@@ -325,7 +300,6 @@ mod tests {
         let service = service(
             catalog_with(Some(catalog_card("12", None))),
             cards(false),
-            cardmarket_ids(0),
             images(0),
         );
 
@@ -348,7 +322,6 @@ mod tests {
             known_cards(Some(CardId::new("TMKM", "12", LanguageCode::EN))),
             catalog,
             cards,
-            cardmarket_ids(0),
             images(0),
         );
 
@@ -364,7 +337,7 @@ mod tests {
     async fn an_unknown_set_and_number_is_refused() {
         let mut cards = MockCardRepository::new();
         cards.expect_create_if_absent().never();
-        let service = service(catalog_with(None), cards, cardmarket_ids(0), images(0));
+        let service = service(catalog_with(None), cards, images(0));
 
         let error = service
             .create_card(CardId::new("MKM", "999", LanguageCode::EN))
@@ -382,7 +355,6 @@ mod tests {
         let service = service(
             catalog_with(Some(catalog_card("12", None))),
             cards,
-            cardmarket_ids(0),
             images(0),
         );
 
@@ -392,40 +364,5 @@ mod tests {
             .unwrap_err();
 
         assert_eq!(error.code(), "card_not_in_catalog");
-    }
-
-    #[tokio::test]
-    async fn the_cardmarket_id_of_the_catalog_is_not_looked_up_again() {
-        let mut cards = MockCardRepository::new();
-        cards
-            .expect_create_if_absent()
-            .withf(|_, catalog_card| catalog_card.cardmarket_id == Some(99))
-            .returning(|_, _| Box::pin(async { Ok(true) }));
-        let service = service(
-            catalog_with(Some(catalog_card("12", Some(99)))),
-            cards,
-            cardmarket_ids(0),
-            images(1),
-        );
-
-        service
-            .create_card(CardId::new("MKM", "12", LanguageCode::EN))
-            .await
-            .unwrap();
-    }
-
-    #[tokio::test]
-    async fn a_missing_cardmarket_id_is_queued() {
-        let service = service(
-            catalog_with(Some(catalog_card("12", None))),
-            cards(true),
-            cardmarket_ids(1),
-            images(1),
-        );
-
-        service
-            .create_card(CardId::new("MKM", "12", LanguageCode::EN))
-            .await
-            .unwrap();
     }
 }

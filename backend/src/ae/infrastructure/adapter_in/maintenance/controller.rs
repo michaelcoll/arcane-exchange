@@ -9,7 +9,6 @@ use axum::routing::post;
 pub fn create_maintenance_router() -> axum::Router<AppState> {
     axum::Router::new()
         .route("/trigger-price-update", post(trigger_price_update))
-        .route("/update-cardmarket-ids", post(update_cardmarket_ids))
         .route("/update-card-images", post(update_card_images))
         .route("/update-catalog", post(update_catalog))
         .route(
@@ -69,25 +68,6 @@ pub(crate) async fn trigger_price_update(
         .await?;
 
     Ok(StatusCode::NO_CONTENT)
-}
-
-#[utoipa::path(
-    post,
-    path = "/maintenance/update-cardmarket-ids",
-    responses(
-        (status = 202, description = "CardMarket IDs enqueued for update", body = EnqueueResponse),
-    ),
-    tag = "maintenance",
-)]
-pub(crate) async fn update_cardmarket_ids(
-    State(state): State<AppState>,
-) -> Result<(StatusCode, Json<EnqueueResponse>), AppError> {
-    let enqueued = state
-        .enqueue_cardmarket_id_use_case
-        .enqueue_pending_updates()
-        .await?;
-
-    Ok((StatusCode::ACCEPTED, Json(EnqueueResponse { enqueued })))
 }
 
 #[utoipa::path(

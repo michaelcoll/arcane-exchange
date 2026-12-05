@@ -102,9 +102,6 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /maintenance/trigger-price-update`.
     /// - Remark: Generated from `#/paths//maintenance/trigger-price-update/post(trigger_price_update)`.
     func trigger_price_update(_ input: Operations.trigger_price_update.Input) async throws -> Operations.trigger_price_update.Output
-    /// - Remark: HTTP `POST /maintenance/update-cardmarket-ids`.
-    /// - Remark: Generated from `#/paths//maintenance/update-cardmarket-ids/post(update_cardmarket_ids)`.
-    func update_cardmarket_ids(_ input: Operations.update_cardmarket_ids.Input) async throws -> Operations.update_cardmarket_ids.Output
     /// - Remark: HTTP `POST /maintenance/update-catalog`.
     /// - Remark: Generated from `#/paths//maintenance/update-catalog/post(update_catalog)`.
     func update_catalog(_ input: Operations.update_catalog.Input) async throws -> Operations.update_catalog.Output
@@ -481,11 +478,6 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//maintenance/trigger-price-update/post(trigger_price_update)`.
     public func trigger_price_update() async throws -> Operations.trigger_price_update.Output {
         try await trigger_price_update(Operations.trigger_price_update.Input())
-    }
-    /// - Remark: HTTP `POST /maintenance/update-cardmarket-ids`.
-    /// - Remark: Generated from `#/paths//maintenance/update-cardmarket-ids/post(update_cardmarket_ids)`.
-    public func update_cardmarket_ids(headers: Operations.update_cardmarket_ids.Input.Headers = .init()) async throws -> Operations.update_cardmarket_ids.Output {
-        try await update_cardmarket_ids(Operations.update_cardmarket_ids.Input(headers: headers))
     }
     /// - Remark: HTTP `POST /maintenance/update-catalog`.
     /// - Remark: Generated from `#/paths//maintenance/update-catalog/post(update_catalog)`.

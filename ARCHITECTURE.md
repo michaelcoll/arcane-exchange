@@ -124,7 +124,7 @@ Tout tourne dans le même processus que l'API, sans ordonnanceur externe :
   un worker via un canal Tokio et répond immédiatement. Le client suit l'avancement en interrogeant
   l'état de l'import. Au démarrage, les imports restés actifs d'un process précédent sont marqués en
   échec.
-- **Enrichissement des cartes** (identifiants Cardmarket via Scryfall, images de cartes, taux
+- **Enrichissement des cartes** (images de cartes, taux
   d'inclusion EDHREC) : une
   `EnrichmentQueue` générique par source (`application/enrichment_queue.rs`) possède le
   canal, l'ensemble des cartes en file (une carte n'y est jamais deux fois) et le rafraîchissement

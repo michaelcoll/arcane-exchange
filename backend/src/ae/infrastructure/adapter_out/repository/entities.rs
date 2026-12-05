@@ -670,7 +670,6 @@ impl TryFrom<CardWithPriceEntity> for Card {
             name: e.name,
             rarity_code: from_db_rarity(&e.rarity)?,
             scryfall_id: e.scryfall_id,
-            cardmarket_id: None,
             image: card_image_from_db(e.image_source.as_deref(), e.image_has_back)?,
             collection_entry,
             price_guide,

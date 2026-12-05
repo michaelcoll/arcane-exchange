@@ -83,7 +83,6 @@ use utoipa::OpenApi;
         super::stats::controller::get_stats,
         super::showcase::controller::get_showcase,
         super::maintenance::controller::trigger_price_update,
-        super::maintenance::controller::update_cardmarket_ids,
         super::maintenance::controller::update_catalog,
         super::maintenance::controller::update_product_references,
         super::maintenance::controller::update_inclusion_rates,

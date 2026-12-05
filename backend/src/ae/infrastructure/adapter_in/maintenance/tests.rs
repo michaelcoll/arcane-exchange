@@ -2,9 +2,8 @@
 
 use crate::application::error::{AppError, InfraError};
 use crate::application::use_case::{
-    MockEnqueueCardImageUpdateUseCase, MockEnqueueCardMarketIdUpdateUseCase,
-    MockEnqueueInclusionRateUpdateUseCase, MockImportPriceUseCase,
-    MockRefreshProductReferencesUseCase, MockUpdateCatalogUseCase,
+    MockEnqueueCardImageUpdateUseCase, MockEnqueueInclusionRateUpdateUseCase,
+    MockImportPriceUseCase, MockRefreshProductReferencesUseCase, MockUpdateCatalogUseCase,
 };
 use crate::domain::error::FunctionalError;
 use crate::infrastructure::testing::{anonymous, assert_error, json_of};
@@ -16,13 +15,6 @@ use std::sync::Arc;
 fn price_app(import_price_use_case: MockImportPriceUseCase) -> axum::Router {
     create_router(AppState {
         import_price_use_case: Arc::new(import_price_use_case),
-        ..AppState::for_testing()
-    })
-}
-
-fn cardmarket_ids_app(use_case: MockEnqueueCardMarketIdUpdateUseCase) -> axum::Router {
-    create_router(AppState {
-        enqueue_cardmarket_id_use_case: Arc::new(use_case),
         ..AppState::for_testing()
     })
 }
@@ -134,84 +126,6 @@ async fn trigger_price_update_returns_error_on_failure() {
     .await;
 
     assert_error(response, StatusCode::INTERNAL_SERVER_ERROR, "internal").await;
-}
-
-#[tokio::test]
-async fn update_cardmarket_ids_returns_accepted_with_enqueued_count() {
-    let mut mock_enqueue = MockEnqueueCardMarketIdUpdateUseCase::new();
-    mock_enqueue
-        .expect_enqueue_pending_updates()
-        .times(1)
-        .returning(|| Box::pin(async { Ok(5) }));
-
-    let response = anonymous(
-        cardmarket_ids_app(mock_enqueue),
-        Method::POST,
-        "/maintenance/update-cardmarket-ids",
-    )
-    .await;
-
-    assert_eq!(response.status(), StatusCode::ACCEPTED);
-    assert_eq!(json_of(response).await, json!({ "enqueued": 5 }));
-}
-
-#[tokio::test]
-async fn update_cardmarket_ids_returns_accepted_with_zero_when_all_deduplicated() {
-    let mut mock_enqueue = MockEnqueueCardMarketIdUpdateUseCase::new();
-    mock_enqueue
-        .expect_enqueue_pending_updates()
-        .times(1)
-        .returning(|| Box::pin(async { Ok(0) }));
-
-    let response = anonymous(
-        cardmarket_ids_app(mock_enqueue),
-        Method::POST,
-        "/maintenance/update-cardmarket-ids",
-    )
-    .await;
-
-    assert_eq!(response.status(), StatusCode::ACCEPTED);
-    assert_eq!(json_of(response).await, json!({ "enqueued": 0 }));
-}
-
-#[tokio::test]
-async fn update_cardmarket_ids_returns_error_on_repository_error() {
-    let mut mock_enqueue = MockEnqueueCardMarketIdUpdateUseCase::new();
-    mock_enqueue
-        .expect_enqueue_pending_updates()
-        .times(1)
-        .returning(|| Box::pin(async { Err(repository_error("DB error")) }));
-
-    let response = anonymous(
-        cardmarket_ids_app(mock_enqueue),
-        Method::POST,
-        "/maintenance/update-cardmarket-ids",
-    )
-    .await;
-
-    assert_error(response, StatusCode::INTERNAL_SERVER_ERROR, "internal").await;
-}
-
-#[tokio::test]
-async fn update_cardmarket_ids_can_be_called_multiple_times() {
-    let mut mock_enqueue = MockEnqueueCardMarketIdUpdateUseCase::new();
-    mock_enqueue
-        .expect_enqueue_pending_updates()
-        .times(2)
-        .returning(|| Box::pin(async { Ok(3) }));
-    let app = cardmarket_ids_app(mock_enqueue);
-
-    for _ in 0..2 {
-        let response = anonymous(
-            app.clone(),
-            Method::POST,
-            "/maintenance/update-cardmarket-ids",
-        )
-        .await;
-
-        assert_eq!(response.status(), StatusCode::ACCEPTED);
-        assert_eq!(json_of(response).await, json!({ "enqueued": 3 }));
-    }
 }
 
 #[tokio::test]
