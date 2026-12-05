@@ -35,7 +35,6 @@ use uuid::Uuid;
 #[async_trait]
 #[cfg_attr(test, automock)]
 pub trait CardRepository: Send + Sync {
-    async fn get_all_without_cardmarket_id(&self) -> Result<Vec<(CardId, uuid::Uuid)>, AppError>;
     /// Cards whose image source is still unknown (pending), with what finding their images needs.
     async fn get_all_without_image_source(
         &self,
@@ -57,11 +56,6 @@ pub trait CardRepository: Send + Sync {
         id: &CardId,
         catalog_card: &CatalogCard,
     ) -> Result<bool, AppError>;
-    async fn update_cardmarket_id(
-        &self,
-        id: CardId,
-        cardmarket_id: Option<u32>,
-    ) -> Result<(), AppError>;
     /// Records that the card uses its own image, in its language.
     async fn update_image_source(
         &self,

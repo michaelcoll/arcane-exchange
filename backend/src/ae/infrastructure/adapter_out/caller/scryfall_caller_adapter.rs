@@ -61,21 +61,6 @@ impl ScryfallCallerAdapter {
 
 #[async_trait]
 impl ScryfallCaller for ScryfallCallerAdapter {
-    #[tracing::instrument(name = "scryfall.get_card_market_id", skip_all, fields(sentry.op = "http.client"))]
-    async fn get_card_market_id(&self, id: Uuid) -> Result<Option<u32>, AppError> {
-        http::throttle(&self.ratelimiter, "Scryfall").await?;
-
-        let card_info: ScryfallCardInfo = self
-            .client
-            .get(self.card_url(id))
-            .send()
-            .await?
-            .json()
-            .await?;
-
-        Ok(card_info.cardmarket_id.map(|id| id as u32))
-    }
-
     #[tracing::instrument(name = "scryfall.get_card_images", skip_all, fields(sentry.op = "http.client"))]
     async fn get_card_images(&self, id: Uuid) -> Result<Option<CardImages>, AppError> {
         http::throttle(&self.ratelimiter, "Scryfall").await?;
@@ -189,66 +174,6 @@ mod tests {
     use uuid::Uuid;
     use wiremock::matchers::path;
     use wiremock::{Mock, MockServer, ResponseTemplate};
-
-    #[tokio::test]
-    async fn get_card_market_id_returns_cardmarket_id() {
-        let mock_server = MockServer::start().await;
-
-        let card_id = Uuid::default();
-        let cardmarket_id = 12345;
-        let response_body = format!(r#"{{ "cardmarket_id": {} }}"#, cardmarket_id);
-
-        Mock::given(path(format!("/cards/{}", card_id)))
-            .respond_with(ResponseTemplate::new(200).set_body_string(response_body))
-            .mount(&mock_server)
-            .await;
-
-        let adapter = ScryfallCallerAdapter::new(mock_server.uri(), 8);
-        let result = adapter.get_card_market_id(card_id).await;
-
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap(), Some(cardmarket_id));
-    }
-
-    #[tokio::test]
-    async fn get_card_market_id_returns_none_for_missing_cardmarket_id() {
-        let mock_server = MockServer::start().await;
-
-        let card_id = Uuid::default();
-        let response_body = r#"{ "cardmarket_id": null }"#;
-
-        Mock::given(path(format!("/cards/{}", card_id)))
-            .respond_with(ResponseTemplate::new(200).set_body_string(response_body))
-            .mount(&mock_server)
-            .await;
-
-        let adapter = ScryfallCallerAdapter::new(mock_server.uri(), 8);
-        let result = adapter.get_card_market_id(card_id).await;
-
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap(), None);
-    }
-
-    #[tokio::test]
-    async fn get_card_market_id_returns_none_for_invalid_response() {
-        let mock_server = MockServer::start().await;
-
-        let card_id = Uuid::default();
-        let response_body = r#"{ "invalid_field": "invalid_value" }"#;
-
-        Mock::given(path(format!("/cards/{}", card_id)))
-            .respond_with(ResponseTemplate::new(200).set_body_string(response_body))
-            .mount(&mock_server)
-            .await;
-
-        let adapter = ScryfallCallerAdapter::new(mock_server.uri(), 8);
-        let result = adapter.get_card_market_id(card_id).await;
-
-        assert!(result.is_ok());
-        if let Ok(id) = result {
-            assert!(id.is_none());
-        }
-    }
 
     fn jpeg(width: u32, height: u32) -> Vec<u8> {
         let mut bytes = Vec::new();

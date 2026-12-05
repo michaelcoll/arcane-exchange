@@ -6,8 +6,7 @@ use crate::application::repository::{
     TradingBinderRepository,
 };
 use crate::application::use_case::{
-    EnqueueCardImageUpdateUseCase, EnqueueCardMarketIdUpdateUseCase,
-    EnqueueInclusionRateUpdateUseCase, RunCardImportUseCase,
+    EnqueueCardImageUpdateUseCase, EnqueueInclusionRateUpdateUseCase, RunCardImportUseCase,
 };
 use crate::domain::card_import::{CardImportId, CardImportStatus};
 use crate::domain::error::FunctionalError;
@@ -26,7 +25,6 @@ pub struct RunCardImportService {
     card_repository: Arc<dyn CardRepository>,
     set_name_repository: Arc<dyn SetNameRepository>,
     card_import_repository: Arc<dyn CardImportRepository>,
-    enqueue_cardmarket_ids: Arc<dyn EnqueueCardMarketIdUpdateUseCase>,
     enqueue_card_images: Arc<dyn EnqueueCardImageUpdateUseCase>,
     enqueue_inclusion_rates: Arc<dyn EnqueueInclusionRateUpdateUseCase>,
     card_prices_view_repository: Arc<dyn CardPricesViewRepository>,
@@ -39,7 +37,6 @@ impl RunCardImportService {
         card_repository: Arc<dyn CardRepository>,
         set_name_repository: Arc<dyn SetNameRepository>,
         card_import_repository: Arc<dyn CardImportRepository>,
-        enqueue_cardmarket_ids: Arc<dyn EnqueueCardMarketIdUpdateUseCase>,
         enqueue_card_images: Arc<dyn EnqueueCardImageUpdateUseCase>,
         enqueue_inclusion_rates: Arc<dyn EnqueueInclusionRateUpdateUseCase>,
         card_prices_view_repository: Arc<dyn CardPricesViewRepository>,
@@ -49,7 +46,6 @@ impl RunCardImportService {
             card_repository,
             set_name_repository,
             card_import_repository,
-            enqueue_cardmarket_ids,
             enqueue_card_images,
             enqueue_inclusion_rates,
             card_prices_view_repository,
@@ -87,9 +83,6 @@ impl RunCardImportService {
             .purge_missing(&user.id)
             .await?;
 
-        self.enqueue_cardmarket_ids
-            .enqueue_pending_updates()
-            .await?;
         self.enqueue_card_images.enqueue_pending_updates().await?;
         self.enqueue_inclusion_rates
             .enqueue_pending_updates()
@@ -159,8 +152,7 @@ mod tests {
         MockSetNameRepository, MockTradingBinderRepository,
     };
     use crate::application::use_case::{
-        MockEnqueueCardImageUpdateUseCase, MockEnqueueCardMarketIdUpdateUseCase,
-        MockEnqueueInclusionRateUpdateUseCase,
+        MockEnqueueCardImageUpdateUseCase, MockEnqueueInclusionRateUpdateUseCase,
     };
     use crate::domain::card::{Card, CollectionEntry};
     use crate::domain::language_code::LanguageCode;
@@ -181,7 +173,6 @@ mod tests {
                 "Goblin Boarders",
                 RarityCode::C,
                 Uuid::parse_str("4409a063-bf2a-4a49-803e-3ce6bd474353").unwrap(),
-                None,
                 CollectionEntry::Mine {
                     quantity: 3,
                     purchase_price: Some(8),
@@ -201,7 +192,6 @@ mod tests {
         set_name_repository: MockSetNameRepository,
         card_import_repository: MockCardImportRepository,
         trading_binder_repository: MockTradingBinderRepository,
-        enqueue_cardmarket: MockEnqueueCardMarketIdUpdateUseCase,
         enqueue_card_images: MockEnqueueCardImageUpdateUseCase,
         enqueue_inclusion_rates: MockEnqueueInclusionRateUpdateUseCase,
         card_prices_view_repository: MockCardPricesViewRepository,
@@ -210,7 +200,6 @@ mod tests {
             Arc::new(card_repository),
             Arc::new(set_name_repository),
             Arc::new(card_import_repository),
-            Arc::new(enqueue_cardmarket),
             Arc::new(enqueue_card_images),
             Arc::new(enqueue_inclusion_rates),
             Arc::new(card_prices_view_repository),
@@ -267,11 +256,6 @@ mod tests {
             .times(1)
             .returning(|_| Box::pin(async { Ok(()) }));
 
-        let mut enqueue_cardmarket = MockEnqueueCardMarketIdUpdateUseCase::new();
-        enqueue_cardmarket
-            .expect_enqueue_pending_updates()
-            .times(1)
-            .returning(|| Box::pin(async { Ok(0) }));
         let mut enqueue_card_images = MockEnqueueCardImageUpdateUseCase::new();
         enqueue_card_images
             .expect_enqueue_pending_updates()
@@ -295,7 +279,6 @@ mod tests {
             set_name_repository,
             card_import_repository,
             trading_binder_repository,
-            enqueue_cardmarket,
             enqueue_card_images,
             enqueue_inclusion_rates,
             card_prices_view_repository,
@@ -340,7 +323,6 @@ mod tests {
             MockSetNameRepository::new(),
             card_import_repository,
             MockTradingBinderRepository::new(),
-            MockEnqueueCardMarketIdUpdateUseCase::new(),
             MockEnqueueCardImageUpdateUseCase::new(),
             MockEnqueueInclusionRateUpdateUseCase::new(),
             MockCardPricesViewRepository::new(),
@@ -398,7 +380,6 @@ mod tests {
             set_name_repository,
             card_import_repository,
             MockTradingBinderRepository::new(),
-            MockEnqueueCardMarketIdUpdateUseCase::new(),
             MockEnqueueCardImageUpdateUseCase::new(),
             MockEnqueueInclusionRateUpdateUseCase::new(),
             MockCardPricesViewRepository::new(),

@@ -1135,18 +1135,6 @@ paths:
       responses:
         '204':
           description: Price update triggered successfully
-  /maintenance/update-cardmarket-ids:
-    post:
-      tags:
-      - maintenance
-      operationId: update_cardmarket_ids
-      responses:
-        '202':
-          description: CardMarket IDs enqueued for update
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EnqueueResponse'
   /maintenance/update-catalog:
     post:
       tags:

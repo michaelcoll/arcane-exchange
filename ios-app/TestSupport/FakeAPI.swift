@@ -365,15 +365,6 @@ final class FakeAPI: APIProtocol, @unchecked Sendable {
         return try await onTriggerPriceUpdate(input)
     }
 
-    var onUpdateCardmarketIds: (Operations.update_cardmarket_ids.Input) async throws -> Operations.update_cardmarket_ids.Output = { _ in
-        throw NotStubbed(operation: "update_cardmarket_ids")
-    }
-
-    func update_cardmarket_ids(_ input: Operations.update_cardmarket_ids.Input) async throws -> Operations.update_cardmarket_ids.Output {
-        record("update_cardmarket_ids")
-        return try await onUpdateCardmarketIds(input)
-    }
-
     var onUpdateInclusionRates: (Operations.update_inclusion_rates.Input) async throws -> Operations.update_inclusion_rates.Output = { _ in
         throw NotStubbed(operation: "update_inclusion_rates")
     }

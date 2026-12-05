@@ -175,7 +175,6 @@ pub struct Card {
     pub rarity_code: RarityCode,
     pub collection_entry: CollectionEntry,
     pub scryfall_id: uuid::Uuid,
-    pub cardmarket_id: Option<u32>,
     /// `None` while the card's image is pending.
     pub image: Option<CardImage>,
     pub price_guide: Option<PriceGuide>,
@@ -209,7 +208,6 @@ impl Card {
                 reserved: false,
             },
             scryfall_id: uuid::Uuid::default(),
-            cardmarket_id: None,
             image: None,
             price_guide: None,
         }
@@ -225,7 +223,6 @@ impl Card {
         name: impl Into<String>,
         rarity_code: RarityCode,
         scryfall_id: uuid::Uuid,
-        cardmarket_id: Option<u32>,
         collection_entry: CollectionEntry,
     ) -> Self {
         let set_code: SetCode = set_code.into();
@@ -237,7 +234,6 @@ impl Card {
             rarity_code,
             collection_entry,
             scryfall_id,
-            cardmarket_id,
             image: None,
             price_guide: None,
         }

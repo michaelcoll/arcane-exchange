@@ -65,8 +65,6 @@ pub trait EdhRecCaller: Send + Sync {
 #[async_trait]
 #[cfg_attr(test, automock)]
 pub trait ScryfallCaller: Send + Sync {
-    async fn get_card_market_id(&self, id: Uuid) -> Result<Option<u32>, AppError>;
-
     /// The card's `normal` images (488 × 680), converted to WebP, or `None` when Scryfall does not know the
     /// card or has no image for it. A technical failure (timeout, 5xx, rate limit) is an error.
     async fn get_card_images(&self, id: Uuid) -> Result<Option<CardImages>, AppError>;

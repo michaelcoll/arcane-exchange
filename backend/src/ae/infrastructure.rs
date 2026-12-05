@@ -29,7 +29,6 @@ use crate::application::service::collection::update_entry::UpdateCollectionEntry
 use crate::application::service::collection::validate_scan_batch::ValidateScanBatchService;
 use crate::application::service::maintenance::card_collection_price_calculation::CardCollectionService;
 use crate::application::service::maintenance::enqueue_card_image::CardImageEnricher;
-use crate::application::service::maintenance::enqueue_cardmarket_id::CardMarketIdEnricher;
 use crate::application::service::maintenance::enqueue_inclusion_rate::InclusionRateEnricher;
 use crate::application::service::maintenance::enqueue_product_image::ProductImageEnricher;
 use crate::application::service::maintenance::import_price::ImportPriceService;
@@ -73,18 +72,18 @@ use crate::application::use_case::{
     AbandonTradeUseCase, AcceptTradeUseCase, AddCollectionEntryUseCase, AddTradeBinderUseCase,
     AddTradeCardUseCase, AutocompleteUsersUseCase, ConfirmTradeUseCase, CreateBinderUseCase,
     CreateCardUseCase, CreateTradeUseCase, DeleteBinderUseCase, EnqueueCardImageUpdateUseCase,
-    EnqueueCardMarketIdUpdateUseCase, EnqueueInclusionRateUpdateUseCase, GetCardImportUseCase,
-    GetCardOffersUseCase, GetCardPriceHistoryUseCase, GetCollectionEntriesUseCase,
-    GetCollectionPriceHistoryUseCase, GetCollectionStatsUseCase, GetCollectionUseCase,
-    GetCollectionVisibilityUseCase, GetRarityTradeFiltersUseCase, GetReceivingBinderUseCase,
-    GetSetUseCase, GetShowcaseUseCase, GetTradeBindersUseCase, GetTradeUseCase,
-    GetUserProfileUseCase, ImportCardUseCase, ImportPriceUseCase, ListBindersUseCase,
-    ListSetsUseCase, ListTradesUseCase, MoveCollectionEntryUseCase, RateTradeUseCase,
-    RegisterUserUseCase, RemoveCollectionEntryUseCase, RemoveTradeBinderUseCase,
-    RemoveTradeCardUseCase, RenameBinderUseCase, RunCardImportUseCase, ScanIndexUseCase,
-    SearchCardsUseCase, SearchSetsUseCase, SetCollectionVisibilityUseCase,
-    SetRarityTradeFilterUseCase, SetReceivingBinderUseCase, StatsUseCase, TrendPricesUseCase,
-    UpdateCatalogUseCase, UpdateCollectionEntryUseCase,
+    EnqueueInclusionRateUpdateUseCase, GetCardImportUseCase, GetCardOffersUseCase,
+    GetCardPriceHistoryUseCase, GetCollectionEntriesUseCase, GetCollectionPriceHistoryUseCase,
+    GetCollectionStatsUseCase, GetCollectionUseCase, GetCollectionVisibilityUseCase,
+    GetRarityTradeFiltersUseCase, GetReceivingBinderUseCase, GetSetUseCase, GetShowcaseUseCase,
+    GetTradeBindersUseCase, GetTradeUseCase, GetUserProfileUseCase, ImportCardUseCase,
+    ImportPriceUseCase, ListBindersUseCase, ListSetsUseCase, ListTradesUseCase,
+    MoveCollectionEntryUseCase, RateTradeUseCase, RegisterUserUseCase,
+    RemoveCollectionEntryUseCase, RemoveTradeBinderUseCase, RemoveTradeCardUseCase,
+    RenameBinderUseCase, RunCardImportUseCase, ScanIndexUseCase, SearchCardsUseCase,
+    SearchSetsUseCase, SetCollectionVisibilityUseCase, SetRarityTradeFilterUseCase,
+    SetReceivingBinderUseCase, StatsUseCase, TrendPricesUseCase, UpdateCatalogUseCase,
+    UpdateCollectionEntryUseCase,
 };
 use crate::application::use_case::{
     AttachCardToSealedProductUseCase, CreateSealedProductUseCase, DeletePurchaseUseCase,
@@ -163,7 +162,6 @@ pub struct AppState {
     pub search_cards_use_case: Arc<dyn SearchCardsUseCase>,
     pub search_sets_use_case: Arc<dyn SearchSetsUseCase>,
     pub import_price_use_case: Arc<dyn ImportPriceUseCase>,
-    pub enqueue_cardmarket_id_use_case: Arc<dyn EnqueueCardMarketIdUpdateUseCase>,
     pub enqueue_card_image_use_case: Arc<dyn EnqueueCardImageUpdateUseCase>,
     pub enqueue_inclusion_rate_use_case: Arc<dyn EnqueueInclusionRateUpdateUseCase>,
     pub get_collection_price_history_use_case: Arc<dyn GetCollectionPriceHistoryUseCase>,
@@ -320,7 +318,6 @@ async fn create_token_validator(config: &Config) -> Arc<dyn TokenValidator> {
 // (constraint enforced by the database), so no parallelism is needed here.
 fn spawn_card_import_worker(
     repos: &Repositories,
-    enqueue_cardmarket_id_use_case: Arc<dyn EnqueueCardMarketIdUpdateUseCase>,
     enqueue_card_image_use_case: Arc<dyn EnqueueCardImageUpdateUseCase>,
     enqueue_inclusion_rate_use_case: Arc<dyn EnqueueInclusionRateUpdateUseCase>,
 ) -> tokio::sync::mpsc::UnboundedSender<CardImportJob> {
@@ -330,7 +327,6 @@ fn spawn_card_import_worker(
         repos.card.clone(),
         repos.set_name.clone(),
         repos.card_import.clone(),
-        enqueue_cardmarket_id_use_case,
         enqueue_card_image_use_case,
         enqueue_inclusion_rate_use_case,
         repos.card_prices_view.clone(),
@@ -351,7 +347,6 @@ fn create_app_state(
     callers: Callers,
     token_validator: Arc<dyn TokenValidator>,
     card_collection_service: Arc<CardCollectionService>,
-    enqueue_cardmarket_id_use_case: Arc<dyn EnqueueCardMarketIdUpdateUseCase>,
     enqueue_card_image_use_case: Arc<dyn EnqueueCardImageUpdateUseCase>,
     enqueue_inclusion_rate_use_case: Arc<dyn EnqueueInclusionRateUpdateUseCase>,
     enqueue_product_image_use_case: Arc<dyn EnqueueProductImageUpdateUseCase>,
@@ -400,7 +395,6 @@ fn create_app_state(
         repos.card_prices_view.clone(),
         repos.catalog.clone(),
         repos.card.clone(),
-        enqueue_cardmarket_id_use_case.clone(),
         enqueue_card_image_use_case.clone(),
         enqueue_inclusion_rate_use_case.clone(),
     ));
@@ -534,7 +528,6 @@ fn create_app_state(
         search_cards_use_case: search_cards_service,
         search_sets_use_case: search_sets_service,
         import_price_use_case,
-        enqueue_cardmarket_id_use_case,
         enqueue_card_image_use_case,
         enqueue_inclusion_rate_use_case,
         get_collection_price_history_use_case: collection_price_history_service,
@@ -702,15 +695,6 @@ pub async fn create_infra(pool: Pool<Postgres>, config: &Config) -> Router {
         Err(e) => tracing::error!(error = %e, "failed to reset stale card imports on startup"),
     }
 
-    let enqueue_cardmarket_id_use_case: Arc<dyn EnqueueCardMarketIdUpdateUseCase> =
-        EnrichmentQueue::spawn(
-            CardMarketIdEnricher::new(
-                repos.card.clone(),
-                callers.scryfall.clone(),
-                card_collection_service.clone(),
-            ),
-            repos.card_prices_view.clone(),
-        );
     let image_files = Arc::new(ImageFileRepositoryAdapter::new(
         config.card_images_dir.clone(),
     ));
@@ -740,7 +724,6 @@ pub async fn create_infra(pool: Pool<Postgres>, config: &Config) -> Router {
         );
     let card_import_sender = spawn_card_import_worker(
         &repos,
-        enqueue_cardmarket_id_use_case.clone(),
         enqueue_card_image_use_case.clone(),
         enqueue_inclusion_rate_use_case.clone(),
     );
@@ -753,7 +736,6 @@ pub async fn create_infra(pool: Pool<Postgres>, config: &Config) -> Router {
         callers,
         token_validator,
         card_collection_service,
-        enqueue_cardmarket_id_use_case,
         enqueue_card_image_use_case,
         enqueue_inclusion_rate_use_case.clone(),
         enqueue_product_image_use_case,
