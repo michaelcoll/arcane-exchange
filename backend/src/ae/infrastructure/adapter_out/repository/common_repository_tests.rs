@@ -43,6 +43,33 @@ pub async fn insert_catalog_card(
     .unwrap();
 }
 
+/// Gives the impression the Cardmarket id `cardmarket_id` in the Catalogue, unless the Catalogue
+/// already has the impression, whatever its id: the price views read the id from there, not
+/// from `card`.
+async fn ensure_catalog_cardmarket_id(
+    pool: &PgPool,
+    set_code: &str,
+    collector_number: &str,
+    name: &str,
+    cardmarket_id: i32,
+    rarity: &str,
+) {
+    sqlx::query(
+        r#"INSERT INTO catalog_card (set_code, collector_number, rarity, name, scryfall_id, cardmarket_id)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            ON CONFLICT (set_code, collector_number) DO NOTHING"#,
+    )
+    .bind(set_code)
+    .bind(collector_number)
+    .bind(rarity)
+    .bind(name)
+    .bind(Uuid::new_v4())
+    .bind(cardmarket_id)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
 pub async fn insert_card(
     pool: &PgPool,
     set_code: &str,
@@ -51,6 +78,7 @@ pub async fn insert_card(
     name: &str,
     cardmarket_id: i32,
 ) {
+    ensure_catalog_cardmarket_id(pool, set_code, collector_number, name, cardmarket_id, "C").await;
     sqlx::query(
         r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id, cardmarket_id)
             VALUES ($1, $2, $3, $4, $5, $6, $7)"#)
@@ -75,6 +103,15 @@ pub async fn insert_card_with_rarity(
     cardmarket_id: i32,
     rarity: &str,
 ) {
+    ensure_catalog_cardmarket_id(
+        pool,
+        set_code,
+        collector_number,
+        name,
+        cardmarket_id,
+        rarity,
+    )
+    .await;
     sqlx::query(
         r#"INSERT INTO card (set_code, collector_number, language_code, name, rarity, scryfall_id, cardmarket_id)
             VALUES ($1, $2, $3, $4, $5, $6, $7)"#)
