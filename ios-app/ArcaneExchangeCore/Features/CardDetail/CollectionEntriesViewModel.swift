@@ -24,6 +24,8 @@ package final class CollectionEntriesViewModel {
     /// The player's binders, the targets of a move. Empty until `loadBinders()` answered.
     package private(set) var binders: [Binder] = []
     package private(set) var isWriting = false
+    /// Whether the last read of the entries succeeded: an empty list means "none" only then.
+    package private(set) var isLoaded = false
     /// Set when a write was refused: the list is intact. French message, ready to show.
     package var writeError: String?
 
@@ -35,9 +37,11 @@ package final class CollectionEntriesViewModel {
                 language_code: card.languageCode
             ))
             try apply(output.ok.body.json)
+            isLoaded = true
         } catch {
             // The entries are an addition to the card screen: a failed read leaves it without them.
             entries = []
+            isLoaded = false
         }
     }
 

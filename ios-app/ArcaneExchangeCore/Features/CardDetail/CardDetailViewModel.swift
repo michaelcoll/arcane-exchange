@@ -64,6 +64,18 @@ package final class CardDetailViewModel {
         !collection.entries.isEmpty
     }
 
+    /// The "+" of the navigation bar: the player has no copy of the displayed finish. False until
+    /// the entries are read, and when their read failed.
+    package var proposesAddition: Bool {
+        collection.isLoaded && !collection.entries.contains { $0.foil == card.foil }
+    }
+
+    /// "Pas encore dans ta collection" replaces "Dans ma collection" when the player has no copy
+    /// in either finish. False until the entries are read, and when their read failed.
+    package var showsNotInCollection: Bool {
+        collection.isLoaded && collection.entries.isEmpty
+    }
+
     /// The figures of the displayed finish, at the trend of the history; `nil` when the player
     /// only has the other finish.
     package var ownedFigures: OwnedCopiesFigures? {
@@ -145,8 +157,7 @@ package final class CardDetailViewModel {
             ).ok.body.json
             let points = PriceHistorySeries.points(from: entries)
             history = points.count >= 2 ? .ready(points) : .notEnoughData
-            // `YYYY-MM-DD` dates sort as text: the greatest is the latest.
-            priceGuide = entries.max { $0.date < $1.date }.map {
+            priceGuide = PriceHistorySeries.latest(in: entries).map {
                 PriceGuide(avg: Int32(clamping: $0.avg), low: Int32(clamping: $0.low), trend: Int32(clamping: $0.trend))
             }
         } catch {

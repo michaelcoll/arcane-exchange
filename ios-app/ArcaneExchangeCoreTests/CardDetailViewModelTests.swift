@@ -183,6 +183,69 @@ struct CardDetailViewModelTests {
         #expect(model.ownedFigures == nil)
     }
 
+    @Test func proposesTheAdditionWhenTheDisplayedFinishHasNoEntry() async {
+        let api = FakeAPI()
+        answer(api, [entry("f", foil: true)])
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+        #expect(!model.proposesAddition)
+
+        await model.loadCollection()
+
+        #expect(model.proposesAddition)
+        #expect(!model.showsNotInCollection)
+        #expect(model.showsCollection)
+    }
+
+    @Test func proposesNoAdditionWhenTheDisplayedFinishHasAnEntry() async {
+        let api = FakeAPI()
+        answer(api, [entry("n")])
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+
+        await model.loadCollection()
+
+        #expect(!model.proposesAddition)
+        #expect(!model.showsNotInCollection)
+    }
+
+    @Test func showsNotInCollectionOnlyWithoutAnyEntryOnceRead() async {
+        let api = FakeAPI()
+        answer(api, [])
+        let model = CardDetailViewModel(card: testCard(), api: api)
+        #expect(!model.showsNotInCollection)
+
+        await model.loadCollection()
+
+        #expect(model.showsNotInCollection)
+        #expect(model.proposesAddition)
+        #expect(!model.showsCollection)
+    }
+
+    @Test func proposesNothingWhenTheEntriesCouldNotBeRead() async {
+        let api = FakeAPI()
+        api.onGetCollectionEntries = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadCollection()
+
+        #expect(!model.proposesAddition)
+        #expect(!model.showsNotInCollection)
+    }
+
+    @Test func showsTheCollectionAfterAnAdditionAndAReload() async {
+        let api = FakeAPI()
+        answer(api, [])
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+        await model.loadCollection()
+        #expect(model.showsNotInCollection)
+
+        answer(api, [entry("n")])
+        await model.loadCollection()
+
+        #expect(model.showsCollection)
+        #expect(!model.proposesAddition)
+        #expect(!model.showsNotInCollection)
+    }
+
     @Test func showsTheCollectionForAnEntryOfTheOtherFinishOnly() async {
         let api = FakeAPI()
         answer(api, [entry("f", foil: true, quantity: 4, purchase: 900)])

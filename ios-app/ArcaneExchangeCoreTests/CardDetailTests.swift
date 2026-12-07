@@ -19,6 +19,16 @@ struct PriceHistorySeriesTests {
         #expect(points[1].trend == 9.0)
     }
 
+    @Test func latestIsTheEntryWithTheGreatestDate() {
+        let latest = PriceHistorySeries.latest(in: [
+            entry("2026-08-02", low: 1, avg: 2, trend: 3),
+            entry("2026-08-03", low: 4, avg: 5, trend: 6),
+            entry("2026-08-01", low: 7, avg: 8, trend: 9),
+        ])
+        #expect(latest?.date == "2026-08-03")
+        #expect(PriceHistorySeries.latest(in: []) == nil)
+    }
+
     @Test func dropsEntriesWithAnUnparseableDate() {
         let points = PriceHistorySeries.points(from: [entry("not-a-date", low: 1, avg: 1, trend: 1)])
         #expect(points.isEmpty)
