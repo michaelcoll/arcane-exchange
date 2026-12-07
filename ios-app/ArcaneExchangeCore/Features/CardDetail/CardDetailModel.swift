@@ -68,6 +68,11 @@ package enum PriceHistorySeries {
         return bottom ... top
     }
 
+    /// The most recent entry. `YYYY-MM-DD` dates sort as text: the greatest is the latest.
+    package static func latest(in entries: [PriceHistoryEntry]) -> PriceHistoryEntry? {
+        entries.max { $0.date < $1.date }
+    }
+
     package static func nearest(to date: Date, in points: [PricePoint]) -> PricePoint? {
         points.min {
             abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))

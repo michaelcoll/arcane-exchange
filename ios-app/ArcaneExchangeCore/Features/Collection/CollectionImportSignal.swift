@@ -1,9 +1,9 @@
 import Observation
 
-/// App-wide signal raised each time an import may have changed the collection: when it finishes
-/// successfully, or when its sheet closes while it is still tracked. The import sheet lives in
-/// Settings while the collection grid lives in its own tab: the grid watches `collectionChanges`
-/// to reload, whichever tab the Settings were opened from.
+/// App-wide signal raised each time the collection may have changed outside its own tab: when an
+/// import finishes successfully, when its sheet closes while it is still tracked, or when copies
+/// are added from a card screen. Those live in Settings or in any tab while the collection grid
+/// lives in its own: the grid watches `collectionChanges` to reload, wherever the change came from.
 @MainActor
 @Observable
 package final class CollectionImportSignal {

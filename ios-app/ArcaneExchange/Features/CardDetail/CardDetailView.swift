@@ -9,10 +9,14 @@ struct CardDetailView: View {
     let card: CardBaseInfo
 
     @State private var model: CardDetailViewModel
+    @State private var isAdding = false
     @Environment(\.tradeNavigator) private var openTrade
+    @Environment(CollectionImportSignal.self) private var importSignal
+    private let api: any APIProtocol
 
     init(card: CardBaseInfo, api: any APIProtocol) {
         self.card = card
+        self.api = api
         _model = State(initialValue: CardDetailViewModel(card: card, api: api))
     }
 
@@ -27,6 +31,9 @@ struct CardDetailView: View {
                 CardPriceGuide(guide: model.priceGuide, history: model.history)
                 ownersSection
                 openedInSection
+                if model.showsNotInCollection {
+                    notInCollection
+                }
                 if model.showsCollection {
                     CardOwnedCopies(
                         figures: model.ownedFigures,
@@ -40,6 +47,20 @@ struct CardDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if model.proposesAddition {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Ajouter à ma collection", systemImage: "plus") { isAdding = true }
+                }
+            }
+        }
+        .sheet(isPresented: $isAdding) {
+            AddCardSheet(card: card, trend: model.priceGuide?.trend, api: api) {
+                isAdding = false
+                Task { await model.loadCollection() }
+                importSignal.collectionChanged()
+            }
+        }
         .task { await model.loadHistory() }
         .task { await model.loadSetName() }
         .task { await model.loadOffers() }
@@ -65,6 +86,26 @@ struct CardDetailView: View {
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
             CardSetLine(card: card, setName: model.setName, isSetKnown: model.isSetKnown)
+        }
+    }
+
+    // MARK: Collection
+
+    /// Replaces "Dans ma collection" while the player has no copy of the card, in any finish.
+    private var notInCollection: some View {
+        CardDetailGroup(header: "Dans ma collection") {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Pas encore dans ta collection")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Tu l'as déjà ? Ajoute-la sans passer par un import.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                Button("Ajouter") { isAdding = true }
+            }
+            .padding(.vertical, 12)
         }
     }
 
@@ -175,4 +216,5 @@ struct CardDetailView: View {
             api: APIClientFactory.preview
         )
     }
+    .environment(CollectionImportSignal())
 }
