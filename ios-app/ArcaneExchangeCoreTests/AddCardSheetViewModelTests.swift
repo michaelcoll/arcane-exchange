@@ -152,6 +152,36 @@ struct AddCardSheetViewModelTests {
         #expect(sheet.priceText.isEmpty)
     }
 
+    @Test func thePriceStaysEmptyWhenReadingTheOtherTrendFails() async {
+        let api = FakeAPI()
+        api.onGetCardPriceHistory = { _ in throw URLError(.notConnectedToInternet) }
+        let sheet = model(foil: false, trend: 880, api: api)
+
+        await sheet.loadOtherFinishTrend()
+        sheet.foil = true
+
+        #expect(sheet.priceText.isEmpty)
+    }
+
+    @Test func sendsThePrefilledPriceOfTheChosenFinish() async {
+        let api = FakeAPI()
+        stubHistory(api, foil: true, trend: 2500)
+        nonisolated(unsafe) var sent: Components.Schemas.AddCollectionEntryRequest?
+        api.onAddCollectionEntry = { input in
+            if case let .json(body) = input.body { sent = body }
+            return added
+        }
+        let sheet = model(foil: false, trend: 880, api: api)
+        await sheet.loadOtherFinishTrend()
+        sheet.foil = true
+
+        let accepted = await sheet.add()
+
+        #expect(accepted)
+        #expect(sent?.foil == true)
+        #expect(sent?.purchase_price == 2500)
+    }
+
     @Test func aTypedPriceIsNeverOverwrittenEvenWhenCleared() async {
         let api = FakeAPI()
         stubHistory(api, foil: true, trend: 2500)
