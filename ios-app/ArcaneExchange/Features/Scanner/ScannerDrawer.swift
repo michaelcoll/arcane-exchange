@@ -22,8 +22,6 @@ struct ScannerDrawer: View {
     let validation: ScanValidationViewModel
     @Binding var detent: PresentationDetent
     let onClose: () -> Void
-    @Environment(\.api) private var api
-    @State private var correction: ScanCorrectionTarget?
     @State private var isConfirmingClear = false
     @State private var isValidating = false
 
@@ -52,9 +50,6 @@ struct ScannerDrawer: View {
         // Nothing is added while the list, the validation or the confirmation is open.
         .onChange(of: isOpen || isValidating || isConfirmingClear, initial: true) { _, paused in
             scanner.isPaused = paused
-        }
-        .sheet(item: $correction) { target in
-            ScanCorrectionSheet(target: target, scanner: scanner, api: api)
         }
         .sheet(isPresented: $isValidating) {
             ScanValidationSheet(
@@ -96,16 +91,6 @@ struct ScannerDrawer: View {
                     .foregroundStyle(.red)
                     .modifier(NeutralCapsuleButtonStyle())
             }
-            if isOpen {
-                // A card the camera does not read, picked in the catalog.
-                Button("Ajouter") { correction = .add }
-                    .font(.body.weight(.medium))
-                    // Neutral, like the toolbar buttons of the sheets: the accent colour stays for
-                    // the validation.
-                    .foregroundStyle(.primary)
-                    .modifier(NeutralCapsuleButtonStyle())
-                    .accessibilityLabel("Ajouter une carte")
-            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 20)
@@ -143,7 +128,7 @@ struct ScannerDrawer: View {
                 ContentUnavailableView(
                     "Aucune carte scannée",
                     systemImage: "viewfinder",
-                    description: Text("Place une carte dans le cadre, ou ajoute-la depuis le catalogue.")
+                    description: Text("Place une carte dans le cadre.")
                 )
             } else {
                 List(scanner.batch.lines) { line in
@@ -156,9 +141,7 @@ struct ScannerDrawer: View {
                             get: { line.quantity },
                             set: { scanner.setQuantity($0, ofLine: line.id) }
                         )
-                    ) {
-                        correction = .replace(lineID: line.id)
-                    }
+                    )
                     .listRowBackground(Color.clear)
                 }
                 .listStyle(.plain)
@@ -176,7 +159,7 @@ private struct NeutralCapsuleButtonStyle: ViewModifier {
 }
 
 /// The Foil switch, a capsule like the other buttons of the header, filled with the foil colour when
-/// on: the cards read or added from the catalog next are recorded in foil.
+/// on: the cards read next are recorded in foil.
 private struct FoilButton: View {
     @Binding var isOn: Bool
 
@@ -233,12 +216,10 @@ private struct ScanBatchRow: View {
     /// The trend price of the line, quantity included; nil when hidden or unknown.
     let cents: Int?
     @Binding var quantity: Int
-    /// Opens the catalog search that replaces the card.
-    let onReplace: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            ScanLineMenu(line: line, scanner: scanner, onReplace: onReplace) {
+            ScanLineMenu(line: line, scanner: scanner) {
                 card
             }
             Stepper(value: $quantity, in: 0 ... ScanBatch.maxQuantity) {

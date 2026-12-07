@@ -101,51 +101,6 @@ struct ScanBatchCorrectionTests {
         #expect(batch == before)
     }
 
-    @Test func replacesTheCardOfALineKeepingQuantityLanguageAndFinish() {
-        var batch = batch((card("1", language: .german), true))
-        batch.setQuantity(3, ofLine: batch.lines[0].id)
-
-        batch.replaceCard(ofLine: batch.lines[0].id, with: card("99", set: "ONE", language: .french))
-
-        #expect(batch.lines.count == 1)
-        let line = batch.lines[0]
-        #expect(line.impression == ImpressionId(set: "ONE", number: "99"))
-        #expect(line.displayName == "Card 99")
-        #expect(line.quantity == 3)
-        #expect(line.language == .german)
-        #expect(line.foil)
-    }
-
-    @Test func mergesAReplacedLineWithTheLineOfTheChosenCard() {
-        var batch = batch((card("99"), false), (card("1"), false))
-        batch.setQuantity(2, ofLine: batch.lines[1].id)
-
-        batch.replaceCard(ofLine: batch.lines[0].id, with: card("99"))
-
-        #expect(batch.lines.count == 1)
-        #expect(batch.lines[0].quantity == 3)
-    }
-
-    @Test func addsACatalogCardWithQuantityOneAtTheTop() {
-        var batch = batch((card("1"), false))
-
-        batch.addFromCatalog(card("2"), language: .japanese, foil: true)
-
-        #expect(batch.lines.map(\.impression.number) == ["2", "1"])
-        #expect(batch.lines[0].quantity == 1)
-        #expect(batch.lines[0].language == .japanese)
-        #expect(batch.lines[0].foil)
-    }
-
-    @Test func addingACatalogCardAlreadyInTheBatchRaisesItsQuantity() {
-        var batch = batch((card("1"), false), (card("2"), false))
-
-        batch.addFromCatalog(card("1"), language: .french, foil: false)
-
-        #expect(batch.lines.map(\.impression.number) == ["1", "2"])
-        #expect(batch.lines[0].quantity == 2)
-    }
-
     @Test func aCorrectionWithdrawsTheUndoOfTheLastCameraAdd() {
         var batch = batch((card("1"), false))
 
@@ -156,20 +111,10 @@ struct ScanBatchCorrectionTests {
         #expect(batch.cardCount == 1)
     }
 
-    @Test func aCatalogAdditionWithdrawsTheUndoOfTheLastCameraAdd() {
-        var batch = batch((card("1"), false))
-
-        batch.addFromCatalog(card("2"), language: .french, foil: false)
-        let undone = batch.undoLastCameraAdd()
-
-        #expect(!undone)
-        #expect(batch.cardCount == 2)
-    }
-
     @Test func correctionsSurviveAnEncodingRoundTrip() throws {
         var batch = batch((card("1"), false))
         batch.setLanguage(.english, ofLine: batch.lines[0].id)
-        batch.addFromCatalog(card("2"), language: .french, foil: true)
+        batch.setFoil(true, ofLine: batch.lines[0].id)
 
         let decoded = try JSONDecoder().decode(ScanBatch.self, from: JSONEncoder().encode(batch))
 

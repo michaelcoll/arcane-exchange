@@ -157,7 +157,7 @@ package struct ScanBatch: Codable, Equatable, Sendable {
     @discardableResult
     package mutating func addFromCamera(_ card: RecognisedCard, foil: Bool) -> Bool {
         guard lastCameraAdd?.isSameCard(as: card) != true,
-              let line = addOneCopy(of: card, language: card.language, foil: foil)
+              let line = addOneCopy(of: card, foil: foil)
         else { return false }
         lastCameraAdd = CameraAdd(impression: card.impression, language: card.language, lineID: line.id)
         return true
@@ -204,26 +204,10 @@ package struct ScanBatch: Codable, Equatable, Sendable {
         correct(lineAt: index, to: lines[index].with(foil: foil))
     }
 
-    /// Replaces the card of a line, a wrong reading, by another one. Quantity, language and finish stay.
-    package mutating func replaceCard(ofLine id: ScanBatchLine.Key, with card: RecognisedCard) {
-        guard let index = lines.firstIndex(where: { $0.id == id }) else { return }
-        let line = lines[index]
-        correct(lineAt: index, to: ScanBatchLine(card: card, language: line.language, foil: line.foil,
-                                                 quantity: line.quantity))
-    }
-
-    /// Adds a card picked in the catalog by hand: one copy, at the top. A card the camera cannot read
-    /// goes this way. A line already at the maximum quantity stays as it is.
-    package mutating func addFromCatalog(_ card: RecognisedCard, language: CardLanguage, foil: Bool) {
-        if addOneCopy(of: card, language: language, foil: foil) != nil {
-            lastCameraAdd?.canUndo = false
-        }
-    }
-
-    /// Puts one more copy of the card, in this language and finish, at the top of the list, merged
+    /// Puts one more copy of the card, in its language and this finish, at the top of the list, merged
     /// with its line when there is one. Nil, and nothing changed, when that line is at the maximum.
-    private mutating func addOneCopy(of card: RecognisedCard, language: CardLanguage, foil: Bool) -> ScanBatchLine? {
-        var line = ScanBatchLine(card: card, language: language, foil: foil, quantity: 1)
+    private mutating func addOneCopy(of card: RecognisedCard, foil: Bool) -> ScanBatchLine? {
+        var line = ScanBatchLine(card: card, language: card.language, foil: foil, quantity: 1)
         let existing = lines.firstIndex { $0.id == line.id }
         line.quantity += existing.map { lines[$0].quantity } ?? 0
         guard line.quantity <= Self.maxQuantity else { return nil }
