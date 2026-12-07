@@ -2,38 +2,19 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
-/// The addition of a card by hand: search the catalog by English or French name, pick the
-/// impression by its image, then fill the form (language, finish, quantity, binder).
+/// The catalog search of the scan batch corrections: search by English or French name, pick the
+/// impression by its image.
 struct CatalogSearchView: View {
     @State private var model: CatalogSearchViewModel
-    /// How a result is used: the form of the manual addition, or a pick handed to the caller (the scan
-    /// batch corrections).
-    private enum Use {
-        case addForm(api: any APIProtocol, onAdded: () -> Void)
-        case pick(title: String, onPick: (SearchCard) -> Void)
-    }
-
-    private let use: Use
+    private let title: String
+    private let onPick: (SearchCard) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    /// `onAdded` is called once a card was added, before the sheet closes.
-    init(api: any APIProtocol, onAdded: @escaping () -> Void) {
-        use = .addForm(api: api, onAdded: onAdded)
-        _model = State(initialValue: CatalogSearchViewModel(api: api))
-    }
-
-    /// Hands the impression picked to `onPick` and closes, with no form.
+    /// Hands the impression picked to `onPick` and closes.
     init(search: CatalogSearchViewModel, title: String, onPick: @escaping (SearchCard) -> Void) {
-        use = .pick(title: title, onPick: onPick)
+        self.title = title
+        self.onPick = onPick
         _model = State(initialValue: search)
-    }
-
-    private var title: String {
-        if case let .pick(title, _) = use {
-            title
-        } else {
-            "Ajouter une carte"
-        }
     }
 
     var body: some View {
@@ -50,14 +31,6 @@ struct CatalogSearchView: View {
                 prompt: "Nom en français ou en anglais"
             )
             .task(id: model.searchKey) { await model.search() }
-            .navigationDestination(for: SearchCard.self) { card in
-                if case let .addForm(api, onAdded) = use {
-                    AddCollectionEntryForm(card: card, api: api) {
-                        onAdded()
-                        dismiss()
-                    }
-                }
-            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fermer") { dismiss() }
@@ -107,8 +80,14 @@ struct CatalogSearchView: View {
     private var results: some View {
         List {
             ForEach(model.paginator.items, id: \.self) { card in
-                row(for: card)
-                    .task { await model.paginator.loadMore(after: card) }
+                Button {
+                    onPick(card)
+                    dismiss()
+                } label: {
+                    CatalogCardRow(card: card)
+                }
+                .buttonStyle(.plain)
+                .task { await model.paginator.loadMore(after: card) }
             }
             if model.paginator.state == .loadingMore {
                 ProgressView().frame(maxWidth: .infinity)
@@ -116,25 +95,11 @@ struct CatalogSearchView: View {
         }
         .listStyle(.plain)
     }
-
-    @ViewBuilder private func row(for card: SearchCard) -> some View {
-        switch use {
-        case .addForm:
-            NavigationLink(value: card) {
-                CatalogCardRow(card: card)
-            }
-        case let .pick(_, onPick):
-            Button {
-                onPick(card)
-                dismiss()
-            } label: {
-                CatalogCardRow(card: card)
-            }
-            .buttonStyle(.plain)
-        }
-    }
 }
 
 #Preview {
-    CatalogSearchView(api: APIClientFactory.preview, onAdded: {})
+    CatalogSearchView(
+        search: CatalogSearchViewModel(api: APIClientFactory.preview),
+        title: "Remplacer la carte"
+    ) { _ in }
 }

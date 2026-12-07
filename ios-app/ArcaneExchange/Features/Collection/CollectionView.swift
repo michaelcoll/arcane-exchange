@@ -11,7 +11,6 @@ struct CollectionView: View {
     private let api: any APIProtocol
     @State private var isShowingFilters = false
     @Environment(CollectionImportSignal.self) private var importSignal
-    @State private var isShowingAddCard = false
     @State private var path = NavigationPath()
     @Namespace private var cardTransition
 
@@ -27,11 +26,6 @@ struct CollectionView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .accountToolbar()
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: { isShowingAddCard = true }, label: {
-                            Label("Ajouter une carte", systemImage: "plus")
-                        })
-                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink {
                             PurchasesView(api: api)
@@ -63,13 +57,6 @@ struct CollectionView: View {
                 .tradeDestinations()
                 .sheet(isPresented: $isShowingFilters) {
                     CollectionFiltersSheet(filters: $model.filters, sets: model.sets)
-                }
-                .sheet(isPresented: $isShowingAddCard) {
-                    // The grid reads the prices view, which the server refreshes a few seconds
-                    // later: the added copy shows at once only through the card's own screen.
-                    CatalogSearchView(api: api) {
-                        Task { await model.reloadAfterImport() }
-                    }
                 }
         }
         .tradeNavigation(path: $path)

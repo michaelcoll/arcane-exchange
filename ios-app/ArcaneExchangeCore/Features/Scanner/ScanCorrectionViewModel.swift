@@ -36,8 +36,8 @@ package final class ScanCorrectionViewModel {
         memory = DeviceMemory(defaults: defaults)
     }
 
-    /// Applies the impression the player picked. An addition is in the language the manual addition
-    /// used last (French at first) and in the finish of the Foil switch.
+    /// Applies the impression the player picked. An addition is in the language remembered under
+    /// `PlayerKey.addCardLanguage` (French at first) and in the finish of the Foil switch.
     package func choose(_ catalogCard: SearchCard) {
         let card = RecognisedCard(
             impression: ImpressionId(set: catalogCard.set_code, number: catalogCard.collector_number),
