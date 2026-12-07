@@ -8,7 +8,6 @@ package enum PlayerKey: String, CaseIterable {
     case searchSortPlayerCollection = "search.sort.player"
     case searchRecentCardQueries = "search.recentCardQueries"
     case searchRecentPlayers = "search.recentPlayers"
-    case addCardLanguage = "collection.addCard.language"
     /// The binder the last card was added to; absent for "Sans binder".
     case addCardBinder = "collection.addCard.binder"
     /// The scan batch: a player's work in progress, forgotten at sign-out.

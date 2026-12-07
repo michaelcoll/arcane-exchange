@@ -110,7 +110,7 @@ package final class ScannerViewModel {
         undoOffer = nil
     }
 
-    /// Corrections of a line (`ScanCorrectionViewModel` and the list): each one withdraws the undo offer.
+    /// Corrections of a line (the list): each one withdraws the undo offer.
     package func setLanguage(_ language: CardLanguage, ofLine id: ScanBatchLine.Key) {
         batch.setLanguage(language, ofLine: id)
         undoOffer = nil
@@ -118,17 +118,6 @@ package final class ScannerViewModel {
 
     package func setFoil(_ foil: Bool, ofLine id: ScanBatchLine.Key) {
         batch.setFoil(foil, ofLine: id)
-        undoOffer = nil
-    }
-
-    package func replaceCard(ofLine id: ScanBatchLine.Key, with card: RecognisedCard) {
-        batch.replaceCard(ofLine: id, with: card)
-        undoOffer = nil
-    }
-
-    /// Adds a card picked in the catalog: one copy, in the finish of the Foil switch.
-    package func addFromCatalog(_ card: RecognisedCard, language: CardLanguage) {
-        batch.addFromCatalog(card, language: language, foil: foil)
         undoOffer = nil
     }
 
