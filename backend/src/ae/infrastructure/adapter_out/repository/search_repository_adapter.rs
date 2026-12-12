@@ -12,6 +12,7 @@ use crate::infrastructure::adapter_out::repository::{add, repository_error};
 use async_trait::async_trait;
 use sqlx::postgres::PgArguments;
 use sqlx::{AssertSqlSafe, Pool, Postgres, query_as_with, query_scalar_with};
+use std::fmt::Display;
 
 /// The latest Cardmarket prices of the impression (`cc`), normal and foil. The latest price of
 /// the Catalogue's Cardmarket id, not `mv_last_cardmarket_prices`: that view is built from `card`,
@@ -26,11 +27,12 @@ const PRICE_JOIN: &str = r#"LEFT JOIN LATERAL (SELECT low, avg, trend, low_foil,
 /// none. The sort and the price filters use this same price.
 const REFERENCE_PRICE: &str = "COALESCE(p.trend, p.trend_foil)";
 
-/// One image of the Cards of the impression (`cc`): the French one first, then the English one.
-/// Read from `card` rather than from a view: an image shows up as soon as it is downloaded.
+/// One image of the Cards of the impression of a row of the page (`page`): the French one first,
+/// then the English one. Read from `card` rather than from a view: an image shows up as soon as
+/// it is downloaded. Joined to the page only, not to the whole Catalogue.
 const IMAGE_JOIN: &str = r#"LEFT JOIN LATERAL (SELECT c.language_code, c.image_source, c.image_has_back
                                   FROM card c
-                                  WHERE (c.set_code, c.collector_number) = (cc.set_code, cc.collector_number)
+                                  WHERE (c.set_code, c.collector_number) = (page.set_code, page.collector_number)
                                     AND c.language_code IN ('FR', 'EN')
                                     AND c.image_source IS NOT NULL
                                   ORDER BY c.language_code = 'FR' DESC
@@ -99,8 +101,26 @@ struct Clauses {
     joins: String,
     /// The `AND ...` conditions, empty without a filter.
     conditions: String,
-    /// The `ORDER BY` prefix: the best name match first, with a text.
-    order_prefix: String,
+    /// The placeholder of the text, when there is one: the best name match comes first.
+    text_idx: Option<usize>,
+}
+
+/// The `ORDER BY` of the page, over the impression `row` (its name, set and collector number)
+/// and its reference price `price`. Written once for the page and for the final query, which
+/// must repeat it: a join after a `LIMIT` does not keep the order.
+fn order_by(text_idx: Option<usize>, row: &str, price: &str, sort_dir: impl Display) -> String {
+    let text_rank = text_idx.map_or_else(String::new, |idx| {
+        format!(
+            "GREATEST(COALESCE(word_similarity(${idx}, {row}.name), 0), \
+                      COALESCE(word_similarity(${idx}, {row}.french_name), 0)) DESC,"
+        )
+    });
+    format!(
+        r#"ORDER BY {text_rank} {price} {sort_dir} NULLS LAST,
+                   {row}.name, {row}.set_code,
+                   SUBSTRING({row}.collector_number FROM '^[0-9]+')::BIGINT NULLS LAST,
+                   {row}.collector_number"#
+    )
 }
 
 impl<'a> Filters<'a> {
@@ -140,7 +160,7 @@ impl<'a> Filters<'a> {
     fn bind(&self, args: &mut PgArguments, with_result: bool) -> Result<Clauses, AppError> {
         let mut conditions = Vec::new();
         let mut joins = Vec::new();
-        let mut order_prefix = String::new();
+        let mut text_idx = None;
 
         if let Some(q) = self.search_query {
             let idx = add(args, q)?;
@@ -149,10 +169,7 @@ impl<'a> Filters<'a> {
                 "(cc.name ILIKE '%' || ${idx} || '%' OR ${idx} <% cc.name \
                   OR cc.french_name ILIKE '%' || ${idx} || '%' OR ${idx} <% cc.french_name)"
             ));
-            order_prefix = format!(
-                "GREATEST(COALESCE(word_similarity(${idx}, cc.name), 0), \
-                          COALESCE(word_similarity(${idx}, cc.french_name), 0)) DESC,"
-            );
+            text_idx = Some(idx);
         }
 
         if with_result || self.possession != Possession::Any {
@@ -218,7 +235,7 @@ impl<'a> Filters<'a> {
                 .map(|c| format!("AND {c}"))
                 .collect::<Vec<_>>()
                 .join(" "),
-            order_prefix,
+            text_idx,
         })
     }
 }
@@ -264,10 +281,18 @@ impl SearchRepository for SearchRepositoryAdapter {
         let Clauses {
             joins,
             conditions,
-            order_prefix,
+            text_idx,
         } = rows;
+        let page_order = order_by(text_idx, "cc", REFERENCE_PRICE, &query.sort_dir);
+        let final_order = order_by(
+            text_idx,
+            "page",
+            "COALESCE(page.trend, page.trend_foil)",
+            &query.sort_dir,
+        );
         let sql = format!(
-            r#"SELECT
+            r#"WITH page AS (
+               SELECT
                  cc.set_code,
                  sn.name AS set_name,
                  cc.collector_number,
@@ -276,9 +301,6 @@ impl SearchRepository for SearchRepositoryAdapter {
                  cc.rarity,
                  cc.scryfall_id,
                  cc.image_url,
-                 img.language_code AS image_language,
-                 img.image_source,
-                 img.image_has_back,
                  COALESCE(o.owner_count, 0) AS owner_count,
                  COALESCE(own.owned_quantity, 0) AS owned_quantity,
                  {reserved_column} AS reserved,
@@ -287,15 +309,17 @@ impl SearchRepository for SearchRepositoryAdapter {
                FROM catalog_card cc
                JOIN set_name sn ON sn.set_code = cc.set_code
                {joins}
-               {IMAGE_JOIN}
                WHERE 1 = 1
                {conditions}
-               ORDER BY {order_prefix} {REFERENCE_PRICE} {} NULLS LAST,
-                        cc.name, cc.set_code,
-                        SUBSTRING(cc.collector_number FROM '^[0-9]+')::BIGINT NULLS LAST,
-                        cc.collector_number
-               LIMIT ${limit_idx} OFFSET ${offset_idx}"#,
-            query.sort_dir,
+               {page_order}
+               LIMIT ${limit_idx} OFFSET ${offset_idx})
+               SELECT page.*,
+                      img.language_code AS image_language,
+                      img.image_source,
+                      img.image_has_back
+               FROM page
+               {IMAGE_JOIN}
+               {final_order}"#,
         );
 
         let entities = query_as_with::<_, SearchCardEntity, _>(AssertSqlSafe(sql.as_str()), args)
@@ -1282,6 +1306,60 @@ mod tests {
             card_id: CardId::new("TST", "1", language),
             image: CardImage { source, has_back },
         })
+    }
+
+    /// Four priced impressions of "Bolt", each with a French Card; those of the numbers in
+    /// `with_image` have a downloaded image.
+    async fn bolts_with_images(pool: &PgPool, with_image: &[&str]) {
+        for (number, product, trend) in [("1", 1, 400), ("2", 2, 300), ("3", 3, 200), ("4", 4, 100)]
+        {
+            priced(pool, number, "Bolt", product, trend).await;
+            insert_card(pool, "TST", number, "FR", "Bolt", 1).await;
+        }
+        for number in with_image {
+            sqlx::query(
+                "UPDATE card SET image_source = 'gatherer_localized' WHERE collector_number = $1",
+            )
+            .bind(number)
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_page_mixing_impressions_with_and_without_image_keeps_the_price_order(pool: PgPool) {
+        bolts_with_images(&pool, &["1", "3"]).await;
+
+        let dear_first = search(&pool, SearchQuery::default()).await;
+        let cheap_first = search(
+            &pool,
+            SearchQuery {
+                sort_dir: SortDirection::Asc,
+                ..SearchQuery::default()
+            },
+        )
+        .await;
+
+        assert_eq!(numbers(&dear_first), vec!["1", "2", "3", "4"]);
+        assert_eq!(numbers(&cheap_first), vec!["4", "3", "2", "1"]);
+        let has_image: Vec<bool> = dear_first
+            .items
+            .iter()
+            .map(|c| matches!(c.image, Some(SearchImage::Local { .. })))
+            .collect();
+        assert_eq!(has_image, vec![true, false, true, false]);
+    }
+
+    #[sqlx::test]
+    async fn a_page_mixing_impressions_with_and_without_image_keeps_the_text_order(pool: PgPool) {
+        bolts_with_images(&pool, &["2", "4"]).await;
+        priced(&pool, "5", "Lightning Bolt", 5, 900).await;
+
+        let result = search(&pool, text("Bolt")).await;
+
+        // Every name matches the word equally: the price orders them.
+        assert_eq!(numbers(&result), vec!["5", "1", "2", "3", "4"]);
     }
 
     #[sqlx::test]
