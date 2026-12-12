@@ -192,16 +192,18 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
     /// Refreshes `mv_last_cardmarket_prices` before `mv_card_prices`, which reads it: the
     /// reverse order would populate `mv_card_prices` from a cycle-old price with no visible
     /// error. Both refreshes are attempted even if the first fails — a chained `?` would let a
-    /// `mv_last_cardmarket_prices` failure freeze `mv_card_prices`, and with it the collection,
-    /// search and stats, which can still refresh on their own.
+    /// `mv_last_cardmarket_prices` failure freeze `mv_card_prices`, and with it the collection
+    /// and stats, which can still refresh on their own. It does not touch
+    /// `mv_latest_cardmarket_price`, which `mv_last_cardmarket_prices` reads: it is only
+    /// recomputed after a price import.
     #[tracing::instrument(name = "card_prices_view_repo.refresh", skip_all, fields(sentry.op = "db"))]
     async fn refresh(&self) -> Result<(), AppError> {
         self.refresh_views(&["mv_last_cardmarket_prices", "mv_card_prices"])
             .await
     }
 
-    /// `mv_latest_cardmarket_price` comes first: it is the freshest price source, and the views
-    /// after it are refreshed in the order of `refresh()`.
+    /// Each view reads the previous one: `mv_latest_cardmarket_price`, then
+    /// `mv_last_cardmarket_prices`, then `mv_card_prices`.
     #[tracing::instrument(name = "card_prices_view_repo.refresh_after_price_import", skip_all, fields(sentry.op = "db"))]
     async fn refresh_after_price_import(&self) -> Result<(), AppError> {
         self.refresh_views(&[
@@ -318,7 +320,8 @@ mod tests {
         insert_card, insert_card_with_rarity, insert_card_without_catalog, insert_catalog_card,
         insert_collection_entry, insert_collection_entry_with_binder,
         insert_collection_entry_without_price, insert_price, insert_rarity_filter, insert_set,
-        insert_trading_binder, insert_user, insert_user_with_visibility, refresh_view,
+        insert_trading_binder, insert_user, insert_user_with_visibility,
+        refresh_latest_cardmarket_price, refresh_view,
     };
     use crate::infrastructure::adapter_out::repository::entities::{
         CardMarketPriceEntity, PriceGuideEntity,
@@ -387,30 +390,70 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn refresh_after_price_import_refreshes_the_latest_price_of_each_product(pool: PgPool) {
-        insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
+    async fn refresh_after_price_import_makes_a_new_price_visible_in_the_three_views(pool: PgPool) {
+        // Each view reads the previous one, so a wrong order leaves the next views on the old
+        // price: start from an old price already visible everywhere. `mv_card_prices` only
+        // exposes owned cards, hence the `collection_entry`.
+        insert_set(&pool, "TST").await;
+        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_user(&pool, "user1", "User1").await;
+        insert_collection_entry(&pool, "TST", "1", "EN", false, "user1", 1, 100, Utc::now()).await;
+        insert_price(
+            &pool,
+            CardMarketPriceEntity::simple_at(1, NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(), 100),
+        )
+        .await;
+        refresh_view(&pool).await;
+        insert_price(&pool, CardMarketPriceEntity::simple(1, 250)).await;
         let adapter = CardPricesViewRepositoryAdapter::new(pool.clone());
 
         adapter.refresh_after_price_import().await.unwrap();
 
-        assert_eq!(latest_trend(&pool, 1).await, Some(100));
+        assert_eq!(latest_trend(&pool, 1).await, Some(250));
+        let last = fetch_last_cardmarket_price(&pool, "TST", "1", false)
+            .await
+            .unwrap();
+        assert_eq!(last.avg, Some(250));
+        let collection = adapter
+            .get_paginated(&UserId::new("user1"), CollectionQuery::default())
+            .await
+            .unwrap();
+        assert_eq!(
+            collection.items[0]
+                .price_guide
+                .as_ref()
+                .and_then(|p| p.avg.value),
+            Some(250)
+        );
     }
 
     #[sqlx::test]
-    async fn refresh_after_price_import_reflects_the_new_price_in_the_collection_view(
-        pool: PgPool,
-    ) {
+    async fn refresh_takes_into_account_a_card_added_since_the_last_price_import(pool: PgPool) {
+        insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
+        refresh_view(&pool).await;
         insert_set(&pool, "TST").await;
         insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
-        insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
+        insert_user(&pool, "user1", "User1").await;
+        insert_collection_entry(&pool, "TST", "1", "EN", false, "user1", 1, 100, Utc::now()).await;
         let adapter = CardPricesViewRepositoryAdapter::new(pool.clone());
 
-        adapter.refresh_after_price_import().await.unwrap();
+        adapter.refresh().await.unwrap();
 
         let row = fetch_last_cardmarket_price(&pool, "TST", "1", false)
             .await
             .unwrap();
-        assert_eq!(row.trend, Some(100));
+        assert_eq!(row.avg, Some(100));
+        let collection = adapter
+            .get_paginated(&UserId::new("user1"), CollectionQuery::default())
+            .await
+            .unwrap();
+        assert_eq!(
+            collection.items[0]
+                .price_guide
+                .as_ref()
+                .and_then(|p| p.avg.value),
+            Some(100)
+        );
     }
 
     #[sqlx::test]
@@ -586,6 +629,7 @@ mod tests {
         insert_card_without_catalog(&pool, "TST", "1", "EN", "Test Card").await;
         insert_card_without_catalog(&pool, "TST", "1", "FR", "Carte de test").await;
         insert_price(&pool, CardMarketPriceEntity::with_foil(3, 300, 330)).await;
+        refresh_latest_cardmarket_price(&pool).await;
 
         CardPricesViewRepositoryAdapter::new(pool.clone())
             .refresh()
@@ -654,42 +698,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(row_after.avg, Some(100));
-    }
-
-    #[sqlx::test]
-    async fn refresh_populates_mv_card_prices_from_a_newly_inserted_price_in_a_single_call(
-        pool: PgPool,
-    ) {
-        // Regression test for the refresh order: `mv_card_prices` reads
-        // `mv_last_cardmarket_prices`, so a single `refresh()` call must reflect a newly
-        // inserted price in `mv_card_prices` right away — the opposite order would silently
-        // serve a cycle-old price. `mv_card_prices` only exposes cards someone owns, so a
-        // `collection_entry` is required or the test would pass vacuously.
-        insert_set(&pool, "TST").await;
-        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
-        insert_user(&pool, "user1", "User1").await;
-        insert_collection_entry(&pool, "TST", "1", "EN", false, "user1", 1, 100, Utc::now()).await;
-        refresh_view(&pool).await;
-
-        insert_price(&pool, CardMarketPriceEntity::simple(1, 250)).await;
-
-        let adapter = CardPricesViewRepositoryAdapter::new(pool.clone());
-        adapter.refresh().await.unwrap();
-
-        let result = adapter
-            .get_paginated(&UserId::new("user1"), CollectionQuery::default())
-            .await
-            .unwrap();
-
-        assert_eq!(result.items.len(), 1);
-        assert_eq!(
-            result.items[0]
-                .price_guide
-                .as_ref()
-                .and_then(|p| p.avg.value),
-            Some(250),
-            "a single refresh() call must reflect the new price in mv_card_prices"
-        );
     }
 
     #[sqlx::test]
