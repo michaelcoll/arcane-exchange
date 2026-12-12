@@ -14,12 +14,17 @@ indexes, constraints). Read it for column names and relations; this file only do
   owned copy); `mv_last_cardmarket_prices` is keyed `(set_code, collector_number, foil)` without `language_code`,
   because a Cardmarket price doesn't depend on the language. The Cardmarket id lives only on `catalog_card` (one
   per impression).
+- **`mv_latest_cardmarket_price` is the latest price of each Cardmarket product**: one row per `id_produit`, the one of
+  its most recent date, so a product absent from the last import keeps its last known price. The Search reads it
+  (joined on `catalog_card.cardmarket_id`); it is only recomputed by a price import.
 - **Refresh order is load-bearing**: `mv_last_cardmarket_prices` must be refreshed _before_ `mv_card_prices`, which
   reads it. Get it wrong and `mv_card_prices` silently serves prices one cycle stale — no error either way.
   `CardPricesViewRepositoryAdapter::refresh()` is the single place doing both in that order; every flow that
-  imports prices or cards must go through it.
-- `REFRESH MATERIALIZED VIEW CONCURRENTLY` requires a unique index — keep `mv_card_prices_unique` if the view
-  changes.
+  imports cards or changes a collection must go through it. The price import calls
+  `refresh_after_price_import()` instead, which refreshes `mv_latest_cardmarket_price` first, then the same two views.
+  A view that fails is logged and does not stop the next ones; the first failure is returned.
+- `REFRESH MATERIALIZED VIEW CONCURRENTLY` requires a unique index — keep `mv_card_prices_unique` (and
+  `mv_latest_cardmarket_price_unique`) if the view changes.
 - **A trade reads `mv_last_cardmarket_prices` directly** (joined on `trade_card`, whose own `foil` supplies the
   finish) rather than the collection-gated `mv_card_prices`, so a trade still shows a card's price after its owner
   removes the card from their collection.

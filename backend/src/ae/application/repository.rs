@@ -220,6 +220,10 @@ pub trait CardPricesViewRepository: Send + Sync {
     /// order is load-bearing, see the adapter implementation. Both refreshes are attempted even
     /// if the first one fails.
     async fn refresh(&self) -> Result<(), AppError>;
+    /// Refreshes `mv_latest_cardmarket_price` first, then what `refresh()` refreshes: the latest
+    /// price of each product only changes with a price import, so only the price import calls
+    /// it. Every view is attempted even if one fails.
+    async fn refresh_after_price_import(&self) -> Result<(), AppError>;
     /// The authenticated user's private collection. Always filtered by `user_id`.
     async fn get_paginated(
         &self,

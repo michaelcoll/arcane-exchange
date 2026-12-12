@@ -14,18 +14,18 @@ use sqlx::postgres::PgArguments;
 use sqlx::{AssertSqlSafe, Pool, Postgres, query_as_with, query_scalar_with};
 use std::fmt::Display;
 
-/// The latest Cardmarket prices of the impression (`cc`), normal and foil. The latest price of
-/// the Catalogue's Cardmarket id, not `mv_last_cardmarket_prices`: that view is built from `card`,
-/// which an impression nobody owns is not in.
-const PRICE_JOIN: &str = r#"LEFT JOIN LATERAL (SELECT low, avg, trend, low_foil, avg_foil, trend_foil
-                                  FROM cardmarket_price
-                                  WHERE id_produit = cc.cardmarket_id
-                                  ORDER BY date DESC
-                                  LIMIT 1) p ON TRUE"#;
+/// The latest Cardmarket prices of the impression (`cc`), normal and foil. Read from
+/// `mv_latest_cardmarket_price` by the Catalogue's Cardmarket id, not from
+/// `mv_last_cardmarket_prices`: that view is built from `card`, which an impression nobody owns
+/// is not in.
+const PRICE_JOIN: &str =
+    "LEFT JOIN mv_latest_cardmarket_price p ON p.id_produit = cc.cardmarket_id";
 
 /// The reference price of an impression: its normal trend price, or its foil one when it has
-/// none. The sort and the price filters use this same price.
-const REFERENCE_PRICE: &str = "COALESCE(p.trend, p.trend_foil)";
+/// none, read from the prices aliased `alias`. The sort and the price filters use this same price.
+fn reference_price(alias: &str) -> String {
+    format!("COALESCE({alias}.trend, {alias}.trend_foil)")
+}
 
 /// One image of the Cards of the impression of a row of the page (`page`): the French one first,
 /// then the English one. Read from `card` rather than from a view: an image shows up as soon as
@@ -218,11 +218,11 @@ impl<'a> Filters<'a> {
         }
         if let Some(v) = self.price_min {
             let idx = add(args, i64::from(v))?;
-            conditions.push(format!("{REFERENCE_PRICE} >= ${idx}"));
+            conditions.push(format!("{} >= ${idx}", reference_price("p")));
         }
         if let Some(v) = self.price_max {
             let idx = add(args, i64::from(v))?;
-            conditions.push(format!("{REFERENCE_PRICE} <= ${idx}"));
+            conditions.push(format!("{} <= ${idx}", reference_price("p")));
         }
         if with_result || self.price_min.is_some() || self.price_max.is_some() {
             joins.push(PRICE_JOIN.to_string());
@@ -283,13 +283,8 @@ impl SearchRepository for SearchRepositoryAdapter {
             conditions,
             text_idx,
         } = rows;
-        let page_order = order_by(text_idx, "cc", REFERENCE_PRICE, &query.sort_dir);
-        let final_order = order_by(
-            text_idx,
-            "page",
-            "COALESCE(page.trend, page.trend_foil)",
-            &query.sort_dir,
-        );
+        let page_order = order_by(text_idx, "cc", &reference_price("p"), &query.sort_dir);
+        let final_order = order_by(text_idx, "page", &reference_price("page"), &query.sort_dir);
         let sql = format!(
             r#"WITH page AS (
                SELECT
@@ -398,6 +393,7 @@ mod tests {
         insert_card, insert_catalog_card, insert_collection_entry,
         insert_collection_entry_with_binder, insert_price, insert_rarity_filter, insert_set,
         insert_trade, insert_trade_card, insert_trading_binder, insert_user_with_visibility,
+        refresh_latest_cardmarket_price,
     };
     use crate::infrastructure::adapter_out::repository::entities::{
         CardMarketPriceEntity, PriceGuideEntity,
@@ -505,6 +501,7 @@ mod tests {
         insert_set_once(pool, "TST").await;
         insert_catalog_card(pool, "TST", number, name, None, Some(product), "C").await;
         insert_price(pool, CardMarketPriceEntity::simple(product, trend)).await;
+        refresh_latest_cardmarket_price(pool).await;
     }
 
     async fn public_user(pool: &PgPool, id: &str, username: &str) {
@@ -1001,6 +998,7 @@ mod tests {
             },
         )
         .await;
+        refresh_latest_cardmarket_price(pool).await;
     }
 
     #[sqlx::test]
@@ -1076,6 +1074,7 @@ mod tests {
         insert_set(&pool, "TST").await;
         insert_catalog_card(&pool, "TST", "1", "Both", None, Some(1), "C").await;
         insert_price(&pool, CardMarketPriceEntity::with_foil(1, 100, 9_000)).await;
+        refresh_latest_cardmarket_price(&pool).await;
 
         let normal_range = search(
             &pool,
@@ -1102,12 +1101,40 @@ mod tests {
         let yesterday = chrono::Local::now().date_naive().pred_opt().unwrap();
         insert_price(&pool, CardMarketPriceEntity::simple_at(1, yesterday, 100)).await;
         insert_price(&pool, CardMarketPriceEntity::simple(1, 300)).await;
+        refresh_latest_cardmarket_price(&pool).await;
 
         let result = search(&pool, SearchQuery::default()).await;
 
         assert_eq!(
             result.items[0].price_guide.as_ref().unwrap().trend.value,
             Some(300)
+        );
+    }
+
+    #[sqlx::test]
+    async fn a_product_missing_from_the_latest_import_keeps_its_last_known_price(pool: PgPool) {
+        insert_set(&pool, "TST").await;
+        insert_catalog_card(&pool, "TST", "1", "Absent", None, Some(1), "C").await;
+        insert_catalog_card(&pool, "TST", "2", "Present", None, Some(2), "C").await;
+        let yesterday = chrono::Local::now().date_naive().pred_opt().unwrap();
+        insert_price(&pool, CardMarketPriceEntity::simple_at(1, yesterday, 100)).await;
+        insert_price(&pool, CardMarketPriceEntity::simple_at(2, yesterday, 400)).await;
+        insert_price(&pool, CardMarketPriceEntity::simple(2, 500)).await;
+        refresh_latest_cardmarket_price(&pool).await;
+
+        let result = search(
+            &pool,
+            SearchQuery {
+                price_max: Some(200),
+                ..SearchQuery::default()
+            },
+        )
+        .await;
+
+        assert_eq!(names(&result), vec!["Absent"]);
+        assert_eq!(
+            result.items[0].price_guide.as_ref().unwrap().trend.value,
+            Some(100)
         );
     }
 
@@ -1354,12 +1381,12 @@ mod tests {
     #[sqlx::test]
     async fn a_page_mixing_impressions_with_and_without_image_keeps_the_text_order(pool: PgPool) {
         bolts_with_images(&pool, &["2", "4"]).await;
-        priced(&pool, "5", "Lightning Bolt", 5, 900).await;
+        // A worse match of the name, and the dearest: only the text rank keeps it last.
+        priced(&pool, "5", "Bolter", 5, 900).await;
 
         let result = search(&pool, text("Bolt")).await;
 
-        // Every name matches the word equally: the price orders them.
-        assert_eq!(numbers(&result), vec!["5", "1", "2", "3", "4"]);
+        assert_eq!(numbers(&result), vec!["1", "2", "3", "4", "5"]);
     }
 
     #[sqlx::test]
