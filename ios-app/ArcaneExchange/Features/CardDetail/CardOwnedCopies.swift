@@ -8,8 +8,9 @@ struct CardOwnedCopies: View {
     let figures: OwnedCopiesFigures?
     let trendCents: Int?
     let entries: CollectionEntriesViewModel
-
-    @State private var editing: CollectionEntryDetail?
+    /// Called with the entry the player taps: the card screen presents the sheet, because this
+    /// block disappears with the last copy.
+    let onEdit: (CollectionEntryDetail) -> Void
 
     var body: some View {
         CardDetailGroup(header: "Dans ma collection") {
@@ -31,7 +32,7 @@ struct CardOwnedCopies: View {
                 if figures != nil || index > 0 {
                     Divider()
                 }
-                Button { editing = detail } label: {
+                Button { onEdit(detail) } label: {
                     CardDetailRow(OwnedEntryLabel.text(for: detail)) {
                         HStack(spacing: 6) {
                             if let price = OwnedEntryLabel.price(for: detail) {
@@ -44,9 +45,6 @@ struct CardOwnedCopies: View {
                 }
                 .buttonStyle(.plain)
             }
-        }
-        .sheet(item: $editing) { detail in
-            CollectionEntryEditSheet(entry: detail, model: entries)
         }
     }
 
@@ -63,7 +61,8 @@ extension CollectionEntryDetail: @retroactive Identifiable {}
     CardOwnedCopies(
         figures: OwnedCopiesFigures(entries: [.preview], foil: false, trendCents: 1240),
         trendCents: 1240,
-        entries: CollectionEntriesViewModel(card: .preview, api: APIClientFactory.preview)
+        entries: CollectionEntriesViewModel(card: .preview, api: APIClientFactory.preview),
+        onEdit: { _ in }
     )
     .padding()
 }

@@ -246,6 +246,21 @@ struct CardDetailViewModelTests {
         #expect(!model.showsNotInCollection)
     }
 
+    @Test func showsNotInCollectionAfterTheLastEntryIsRemovedAndAReload() async {
+        let api = FakeAPI()
+        answer(api, [entry("n")])
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+        await model.loadCollection()
+        #expect(model.showsCollection)
+
+        answer(api, [])
+        await model.loadCollection()
+
+        #expect(!model.showsCollection)
+        #expect(model.showsNotInCollection)
+        #expect(model.proposesAddition)
+    }
+
     @Test func showsTheCollectionForAnEntryOfTheOtherFinishOnly() async {
         let api = FakeAPI()
         answer(api, [entry("f", foil: true, quantity: 4, purchase: 900)])

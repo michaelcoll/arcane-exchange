@@ -186,10 +186,12 @@ package enum EuroInput {
         return NSDecimalNumber(decimal: cents).intValue
     }
 
-    /// 4999 as "49,99", 5000 as "50": what the field shows when a purchase is edited.
-    package static func text(cents: Int) -> String {
+    /// 4999 as "49,99", 5000 as "50": what the field shows when a purchase is edited. With
+    /// `fixedDecimals`, 5000 is "50,00".
+    package static func text(cents: Int, fixedDecimals: Bool = false) -> String {
         (Decimal(cents) / 100).formatted(
-            .number.precision(.fractionLength(0 ... 2)).grouping(.never).locale(Locale(identifier: "fr_FR"))
+            .number.precision(.fractionLength(fixedDecimals ? 2 ... 2 : 0 ... 2))
+                .grouping(.never).locale(Locale(identifier: "fr_FR"))
         )
     }
 }

@@ -93,7 +93,7 @@ Token names and values: [design-system.instructions.md](.claude/instructions/des
 - **Native first**: use the system component (`sheet` with `presentationDetents`, `toolbar`, `List`, `Menu`,
   `confirmationDialog`) rather than a custom one, and leave a button in the neutral system style, with no added style
   or color, unless it is a destructive action (`role: .destructive`) — as the confirm button of
-  `PurchaseCreationView.swift`: players know iOS components (« UI: native first » in
+  `CollectionEntrySheet.swift`: players know iOS components (« UI: native first » in
   [ios.instructions.md](.claude/instructions/ios.instructions.md)).
 - **Colors**: name a color by role, as on the web — `Palette.primary` / `.primaryInk` / `.onPrimary` and their
   `secondary` counterparts (`ArcaneExchangeCore/Support/Palette.swift`), `Palette.down` for a value drop,
