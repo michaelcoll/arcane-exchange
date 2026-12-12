@@ -131,6 +131,12 @@ struct PurchaseCopyTests {
         #expect(EuroInput.text(cents: 120_000) == "1200")
     }
 
+    @Test func canAlwaysWriteTwoDecimals() {
+        #expect(EuroInput.text(cents: 880, fixedDecimals: true) == "8,80")
+        #expect(EuroInput.text(cents: 5000, fixedDecimals: true) == "50,00")
+        #expect(EuroInput.text(cents: 120_000, fixedDecimals: true) == "1200,00")
+    }
+
     @Test func aDayRoundTripsThroughItsWireForm() {
         let date = PurchaseDate.date(from: "2026-11-13")
 

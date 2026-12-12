@@ -37,7 +37,7 @@ package final class CardDetailViewModel {
     package private(set) var priceGuide: PriceGuide?
     /// Opens a trade from an offer row; the view reads its spinner and error from here.
     package let tradeOpener: CardOfferTrade
-    /// The player's copies of the card, both finishes: the edit sheet writes through it.
+    /// The player's copies of the card, both finishes, read again after each write of the entry sheet.
     package let collection: CollectionEntriesViewModel
 
     /// The sealed products the card came out of, most recent first; empty while they load, when

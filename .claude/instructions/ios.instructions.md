@@ -51,7 +51,7 @@ Players know iOS components: reach for the system one before building a custom o
   (`ToolbarItem` with a semantic placement: `.confirmationAction`, `.cancellationAction`); list with `List`, choose
   with `Menu`, confirm with `confirmationDialog`.
 - Leave buttons in the neutral system style: no added `buttonStyle`, tint or color. Reference: the confirm button
-  of `Features/Purchases/PurchaseCreationView.swift` (`ToolbarItem(placement: .confirmationAction)`, nothing else).
+  of `Features/CardDetail/CollectionEntrySheet.swift` (`ToolbarItem(placement: .confirmationAction)`, nothing else).
 - Red is for destructive actions only, through `role: .destructive`, shown as an icon.
 - No button that duplicates a native gesture: dragging a sheet, swiping a row, tapping a row.
 - The close button sits at the top right.

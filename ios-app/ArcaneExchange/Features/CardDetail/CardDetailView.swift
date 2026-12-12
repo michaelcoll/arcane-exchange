@@ -9,7 +9,7 @@ struct CardDetailView: View {
     let card: CardBaseInfo
 
     @State private var model: CardDetailViewModel
-    @State private var isAdding = false
+    @State private var entrySheet: EntrySheet?
     @Environment(\.tradeNavigator) private var openTrade
     @Environment(CollectionImportSignal.self) private var importSignal
     private let api: any APIProtocol
@@ -38,7 +38,8 @@ struct CardDetailView: View {
                     CardOwnedCopies(
                         figures: model.ownedFigures,
                         trendCents: model.priceGuide?.trend.map(Int.init),
-                        entries: model.collection
+                        entries: model.collection,
+                        onEdit: { entrySheet = .edit($0) }
                     )
                 }
             }
@@ -50,13 +51,13 @@ struct CardDetailView: View {
         .toolbar {
             if model.proposesAddition {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Ajouter à ma collection", systemImage: "plus") { isAdding = true }
+                    Button("Ajouter à ma collection", systemImage: "plus") { entrySheet = .add }
                 }
             }
         }
-        .sheet(isPresented: $isAdding) {
-            AddCardSheet(card: card, trend: model.priceGuide?.trend, api: api) {
-                isAdding = false
+        .sheet(item: $entrySheet) { entrySheet in
+            CollectionEntrySheet(model: sheetModel(for: entrySheet)) {
+                self.entrySheet = nil
                 Task { await model.loadCollection() }
                 importSignal.collectionChanged()
             }
@@ -103,9 +104,18 @@ struct CardDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 12)
-                Button("Ajouter") { isAdding = true }
+                Button("Ajouter") { entrySheet = .add }
             }
             .padding(.vertical, 12)
+        }
+    }
+
+    private func sheetModel(for entrySheet: EntrySheet) -> CollectionEntrySheetViewModel {
+        switch entrySheet {
+        case .add:
+            CollectionEntrySheetViewModel(card: card, trend: model.priceGuide?.trend, api: api)
+        case let .edit(entry):
+            CollectionEntrySheetViewModel(entry: entry, api: api)
         }
     }
 
@@ -198,6 +208,19 @@ struct CardDetailView: View {
             if let route = await model.tradeOpener.start(with: offer) {
                 openTrade(route)
             }
+        }
+    }
+}
+
+/// What the sheet of the card screen opens on: a new addition, or one entry of the card.
+private enum EntrySheet: Identifiable {
+    case add
+    case edit(CollectionEntryDetail)
+
+    var id: String {
+        switch self {
+        case .add: "add"
+        case let .edit(entry): entry.id
         }
     }
 }
