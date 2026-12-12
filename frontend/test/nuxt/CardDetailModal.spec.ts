@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import CardDetailModal from '~/components/Card/DetailModal.vue';
+import type { CardOffer } from '~/bindings/CardOffer';
 import type { CollectionCard } from '~/bindings/CollectionCard';
 import type { RarityCode } from '~/bindings/RarityCode';
 import formatPrice from '~/utils/format-price';
@@ -68,6 +69,16 @@ const baseCard: CollectionCard = {
   reserved: false,
   price_guide: null,
 };
+
+const offer = (overrides: Partial<CardOffer> = {}): CardOffer => ({
+  owner_username: 'alice',
+  language_code: 'EN',
+  foil: false,
+  quantity: 1,
+  selling_price: 100,
+  reserved: false,
+  ...overrides,
+});
 
 const RARITY_COLOR_CLASS: Record<RarityCode, string> = {
   C: 'text-rarity-common',
@@ -316,6 +327,96 @@ describe('CardDetailModal', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="purchase-price"]').text()).toBe(formatPrice(100));
     expect(wrapper.text()).toContain("Écart depuis l'achat");
+  });
+
+  it('asks for the offers of every language and finish, whatever the language and finish of the card', async () => {
+    wrapper = mount(CardDetailModal, {
+      props: { card: { ...baseCard, language_code: 'FR', foil: true } },
+      global: { stubs },
+    });
+    await flushPromises();
+    expect(getCardOffersMock).toHaveBeenCalledTimes(1);
+    expect(getCardOffersMock).toHaveBeenCalledWith({
+      set_code: 'neo',
+      collector_number: '123',
+      sort_by: 'selling_price',
+      page: 0,
+      page_size: 6,
+    });
+  });
+
+  it('shows the language of each offer and the Foil badge on foil offers only', async () => {
+    getCardOffersMock.mockResolvedValue({
+      items: [offer({ language_code: 'JA', foil: true }), offer({ owner_username: 'bob' })],
+      total: 2,
+    });
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    const rows = wrapper.findAll('[data-testid="card-offer"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.text()).toContain('JA');
+    expect(rows[0]!.text()).toContain('✦ Foil');
+    expect(rows[1]!.text()).toContain('EN');
+    expect(rows[1]!.text()).not.toContain('✦ Foil');
+  });
+
+  it('lists offers without highlighting a best one', async () => {
+    getCardOffersMock.mockResolvedValue({ items: [offer()], total: 1 });
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Meilleure offre');
+  });
+
+  it.each([
+    [0, "Personne d'autre ne propose cette carte pour l'instant."],
+    [1, '1 offre pour cette carte'],
+    [3, '3 offres pour cette carte'],
+  ])('counts offers, not players (%s offers)', async (total, text) => {
+    getCardOffersMock.mockResolvedValue({
+      items: Array.from({ length: total }, (_, i) => offer({ owner_username: `p${i}` })),
+      total,
+    });
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).toContain(text);
+  });
+
+  it('adds to the trade the language and finish of the offer, not those of the card', async () => {
+    createTradeMock.mockResolvedValue({ id: 'trade-1' });
+    addCardMock.mockResolvedValue(undefined);
+    getCardOffersMock.mockResolvedValue({
+      items: [offer({ language_code: 'JA', foil: true })],
+      total: 1,
+    });
+    wrapper = mount(CardDetailModal, {
+      props: { card: { ...baseCard, language_code: 'FR', foil: false } },
+      global: { stubs },
+    });
+    await flushPromises();
+    await wrapper.find('[data-testid="card-offer"] button').trigger('click');
+    await flushPromises();
+    expect(createTradeMock).toHaveBeenCalledWith('alice');
+    expect(addCardMock).toHaveBeenCalledWith('trade-1', {
+      set_code: 'neo',
+      collector_number: '123',
+      language_code: 'JA',
+      foil: true,
+      owner_username: 'alice',
+    });
+  });
+
+  it('shows the loader only on the touched offer when a player has several offers', async () => {
+    createTradeMock.mockReturnValue(new Promise(() => {}));
+    getCardOffersMock.mockResolvedValue({
+      items: [offer({ foil: false }), offer({ foil: true })],
+      total: 2,
+    });
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    const rows = wrapper.findAll('[data-testid="card-offer"]');
+    await rows[1]!.find('button').trigger('click');
+    expect(rows[0]!.find('button').text()).toBe('Échanger');
+    expect(rows[1]!.find('button').text()).not.toBe('Échanger');
   });
 
   it('says the prices and the offers failed to load for the card on screen', async () => {
