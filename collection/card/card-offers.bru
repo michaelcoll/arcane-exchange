@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/card/offers?set_code=ECL&collector_number=166&language_code=FR&foil=false&sort_by=selling_price
+  url: {{baseUrl}}/card/offers?set_code=ECL&collector_number=166&sort_by=selling_price
   body: none
   auth: inherit
 }
@@ -13,7 +13,7 @@ get {
 params:query {
   set_code: ECL
   collector_number: 166
-  language_code: FR
-  foil: false
   sort_by: selling_price
+  ~language_code: FR
+  ~foil: false
 }

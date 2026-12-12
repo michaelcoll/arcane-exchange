@@ -408,6 +408,15 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/CardOfferResponse`.
         public struct CardOfferResponse: Codable, Hashable, Sendable {
+            /// Finish of this offer. May differ from the card being viewed (see `language_code`).
+            ///
+            /// - Remark: Generated from `#/components/schemas/CardOfferResponse/foil`.
+            public var foil: Swift.Bool
+            /// Language of this offer. May differ from the card being viewed: one player can have
+            /// several offers of the same impression, one per language and finish.
+            ///
+            /// - Remark: Generated from `#/components/schemas/CardOfferResponse/language_code`.
+            public var language_code: Swift.String
             /// - Remark: Generated from `#/components/schemas/CardOfferResponse/owner_username`.
             public var owner_username: Swift.String
             /// Quantity this owner actually offers to trade — after applying their collection
@@ -426,22 +435,30 @@ extension Components {
             /// Creates a new `CardOfferResponse`.
             ///
             /// - Parameters:
+            ///   - foil: Finish of this offer. May differ from the card being viewed (see `language_code`).
+            ///   - language_code: Language of this offer. May differ from the card being viewed: one player can have
             ///   - owner_username:
             ///   - quantity: Quantity this owner actually offers to trade — after applying their collection
             ///   - reserved: `true` if this exact copy is engaged in one of the owner's trades in `ONE_ACCEPTED` or
             ///   - selling_price:
             public init(
+                foil: Swift.Bool,
+                language_code: Swift.String,
                 owner_username: Swift.String,
                 quantity: Swift.Int32,
                 reserved: Swift.Bool,
                 selling_price: Swift.Int32? = nil
             ) {
+                self.foil = foil
+                self.language_code = language_code
                 self.owner_username = owner_username
                 self.quantity = quantity
                 self.reserved = reserved
                 self.selling_price = selling_price
             }
             public enum CodingKeys: String, CodingKey {
+                case foil
+                case language_code
                 case owner_username
                 case quantity
                 case reserved

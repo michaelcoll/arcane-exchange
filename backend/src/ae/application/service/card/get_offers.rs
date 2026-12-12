@@ -1,9 +1,8 @@
 use crate::application::error::AppError;
 use crate::application::repository::CardPricesViewRepository;
 use crate::application::use_case::GetCardOffersUseCase;
-use crate::domain::card::{CollectionEntry, CopyId};
-use crate::domain::card_offer::CardOfferSortField;
-use crate::domain::error::FunctionalError;
+use crate::domain::card::CollectionEntry;
+use crate::domain::card_offer::{CardOfferSortField, CardOffersQuery};
 use crate::domain::pagination::{PageRequest, Paginated};
 use crate::domain::user::UserId;
 use async_trait::async_trait;
@@ -28,18 +27,14 @@ impl GetCardOffersUseCase for CardOfferService {
     async fn get_card_offers(
         &self,
         user_id: &UserId,
-        copy_id: CopyId,
+        query: CardOffersQuery,
         sort_by: CardOfferSortField,
         page_request: PageRequest,
     ) -> Result<Paginated<CollectionEntry>, AppError> {
         let pagination = page_request.paginate(CARD_OFFERS_MAX_OFFSET)?;
 
-        if !self.repository.exists(&copy_id.card_id).await? {
-            return Err(FunctionalError::CardNotFound.into());
-        }
-
         self.repository
-            .get_offers(user_id, &copy_id, sort_by, pagination)
+            .get_offers(user_id, &query, sort_by, pagination)
             .await
     }
 }
@@ -47,20 +42,20 @@ impl GetCardOffersUseCase for CardOfferService {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::error::InfraError;
+    use crate::application::error::{AppError, InfraError};
     use crate::application::repository::MockCardPricesViewRepository;
-    use crate::domain::language_code::LanguageCode;
+    use crate::domain::card::ImpressionId;
+    use crate::domain::error::FunctionalError;
 
-    fn card_id() -> CopyId {
-        CopyId::new("FDN", "1", LanguageCode::EN, false)
+    fn query() -> CardOffersQuery {
+        CardOffersQuery {
+            impression: ImpressionId::new("FDN", "1"),
+            language_code: None,
+            foil: None,
+        }
     }
 
-    #[tokio::test]
-    async fn returns_offers_when_card_exists() {
-        let mut mock_repo = MockCardPricesViewRepository::new();
-        mock_repo
-            .expect_exists()
-            .returning(|_| Box::pin(async { Ok(true) }));
+    fn empty_page(mock_repo: &mut MockCardPricesViewRepository) {
         mock_repo
             .expect_get_offers()
             .returning(|_, _, _, pagination| {
@@ -72,44 +67,40 @@ mod tests {
                     })
                 })
             });
+    }
+
+    #[tokio::test]
+    async fn returns_an_empty_page_without_looking_the_card_up() {
+        // No `exists` expectation: mockall panics if the service asks whether the card exists.
+        let mut mock_repo = MockCardPricesViewRepository::new();
+        empty_page(&mut mock_repo);
 
         let service = CardOfferService::new(Arc::new(mock_repo));
         let result = service
             .get_card_offers(
                 &UserId::new("user-1"),
-                card_id(),
+                query(),
                 CardOfferSortField::SellingPrice,
                 PageRequest::default(),
             )
-            .await;
+            .await
+            .unwrap();
 
-        assert!(result.is_ok());
+        assert!(result.items.is_empty());
+        assert_eq!(result.total, 0);
     }
 
     #[tokio::test]
     async fn accepts_an_offset_at_the_card_offers_limit() {
         let mut mock_repo = MockCardPricesViewRepository::new();
-        mock_repo
-            .expect_exists()
-            .returning(|_| Box::pin(async { Ok(true) }));
-        mock_repo
-            .expect_get_offers()
-            .returning(|_, _, _, pagination| {
-                Box::pin(async move {
-                    Ok(Paginated {
-                        items: vec![],
-                        total: 0,
-                        pagination,
-                    })
-                })
-            });
+        empty_page(&mut mock_repo);
 
         let service = CardOfferService::new(Arc::new(mock_repo));
         // 3 * 20 = 60, exactly CARD_OFFERS_MAX_OFFSET.
         let result = service
             .get_card_offers(
                 &UserId::new("user-1"),
-                card_id(),
+                query(),
                 CardOfferSortField::SellingPrice,
                 PageRequest {
                     page: 3,
@@ -123,14 +114,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_an_offset_beyond_the_card_offers_limit_before_looking_the_card_up() {
+    async fn rejects_an_offset_beyond_the_card_offers_limit() {
         // No expectation set: mockall panics if the repository is called at all.
         let service = CardOfferService::new(Arc::new(MockCardPricesViewRepository::new()));
 
         let result = service
             .get_card_offers(
                 &UserId::new("user-1"),
-                card_id(),
+                query(),
                 CardOfferSortField::SellingPrice,
                 PageRequest {
                     page: 4,
@@ -155,7 +146,7 @@ mod tests {
         let result = service
             .get_card_offers(
                 &UserId::new("user-1"),
-                card_id(),
+                query(),
                 CardOfferSortField::SellingPrice,
                 PageRequest {
                     page: 0,
@@ -173,60 +164,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_card_not_found_when_card_does_not_exist() {
-        let mut mock_repo = MockCardPricesViewRepository::new();
-        mock_repo
-            .expect_exists()
-            .returning(|_| Box::pin(async { Ok(false) }));
-        // get_offers must never be called: no expectation set, mockall panics if it is.
-
-        let service = CardOfferService::new(Arc::new(mock_repo));
-        let result = service
-            .get_card_offers(
-                &UserId::new("user-1"),
-                card_id(),
-                CardOfferSortField::SellingPrice,
-                PageRequest::default(),
-            )
-            .await;
-
-        assert!(result.is_err());
-        match result.unwrap_err() {
-            AppError::Functional(FunctionalError::CardNotFound) => {}
-            other => panic!("Expected CardNotFound, got {:?}", other),
-        }
-    }
-
-    #[tokio::test]
-    async fn propagates_exists_error() {
-        let mut mock_repo = MockCardPricesViewRepository::new();
-        mock_repo.expect_exists().returning(|_| {
-            Box::pin(async {
-                Err(AppError::Infra(InfraError::RepositoryError(
-                    "db error".to_string(),
-                )))
-            })
-        });
-
-        let service = CardOfferService::new(Arc::new(mock_repo));
-        let result = service
-            .get_card_offers(
-                &UserId::new("user-1"),
-                card_id(),
-                CardOfferSortField::SellingPrice,
-                PageRequest::default(),
-            )
-            .await;
-
-        assert!(result.is_err());
-    }
-
-    #[tokio::test]
     async fn propagates_get_offers_error() {
         let mut mock_repo = MockCardPricesViewRepository::new();
-        mock_repo
-            .expect_exists()
-            .returning(|_| Box::pin(async { Ok(true) }));
         mock_repo.expect_get_offers().returning(|_, _, _, _| {
             Box::pin(async {
                 Err(AppError::Infra(InfraError::RepositoryError(
@@ -239,7 +178,7 @@ mod tests {
         let result = service
             .get_card_offers(
                 &UserId::new("user-1"),
-                card_id(),
+                query(),
                 CardOfferSortField::SellingPrice,
                 PageRequest::default(),
             )

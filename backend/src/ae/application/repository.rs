@@ -4,7 +4,7 @@ use crate::domain::binder::{Binder, BinderId, BinderName, ReceivingBinder};
 use crate::domain::card::{Card, CardId, CollectionEntry, CopyId, ImpressionId};
 use crate::domain::card_image::{CardImageSource, CardImages, EnglishImage};
 use crate::domain::card_import::{CardImport, CardImportId, CardImportStatus};
-use crate::domain::card_offer::CardOfferSortField;
+use crate::domain::card_offer::{CardOfferSortField, CardOffersQuery};
 use crate::domain::catalog::{CatalogCard, CatalogSet, ScanIndexEntry, TrendPrices};
 use crate::domain::collection::CollectionQuery;
 use crate::domain::collection_entry::{CardEntries, CollectionEntryId, EntryUpdate};
@@ -235,11 +235,12 @@ pub trait CardPricesViewRepository: Send + Sync {
     /// Whether `card_id` exists in the catalog (table `card`), regardless of who owns it, or
     /// whether anyone owns it at all.
     async fn exists(&self, card_id: &CardId) -> Result<bool, AppError>;
-    /// Other users' offers for `copy_id` (the caller's own entry, if any, is excluded).
+    /// Other users' offers for the impression of `query`, one per player, language and finish
+    /// (the caller's own entries are excluded). Empty when the impression is unknown.
     async fn get_offers(
         &self,
         user_id: &UserId,
-        copy_id: &CopyId,
+        query: &CardOffersQuery,
         sort_by: CardOfferSortField,
         pagination: Pagination,
     ) -> Result<Paginated<CollectionEntry>, AppError>;

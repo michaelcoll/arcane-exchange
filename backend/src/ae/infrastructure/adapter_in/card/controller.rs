@@ -4,10 +4,11 @@ use super::dto::{
 };
 use crate::application::error::AppError;
 use crate::domain::card::ImpressionId;
+use crate::domain::card_offer::CardOffersQuery;
+use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::PageRequest;
 use crate::infrastructure::AppState;
 use crate::infrastructure::adapter_in::auth_extractor::AuthenticatedUser;
-use crate::infrastructure::adapter_in::parse_copy_id;
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
 
@@ -70,17 +71,16 @@ pub(crate) async fn get_card_price_history(
     params(
         ("set_code" = String, Query, description = "Card's set code"),
         ("collector_number" = String, Query, description = "Card's collector number"),
-        ("language_code" = String, Query, description = "Card's language code"),
-        ("foil" = bool, Query, description = "Whether the card is foil"),
+        ("language_code" = Option<String>, Query, description = "Only offers in this language; every language when absent"),
+        ("foil" = Option<bool>, Query, description = "Only foil (true) or normal (false) offers; both finishes when absent"),
         ("sort_by" = Option<super::dto::CardOffersSortByParam>, Query, description = "Sort field (only selling_price supported for now)"),
         ("page" = Option<u32>, Query, description = "Page number, 0-based (default 0). `page * page_size` must not exceed 60"),
         ("page_size" = Option<u32>, Query, description = "Items per page, 1 to 100 (default 20)"),
     ),
     responses(
-        (status = 200, description = "Paginated list of sale offers for this card", body = PaginatedCardOffersResponse),
-        (status = 400, description = "Invalid or missing query params, or pagination out of bounds"),
+        (status = 200, description = "Paginated list of the offers for this impression, one per player, language and finish; empty when there is none", body = PaginatedCardOffersResponse),
+        (status = 400, description = "Invalid or missing query params, invalid language code, or pagination out of bounds"),
         (status = 401, description = "Missing or invalid token"),
-        (status = 404, description = "No card found for this CardId"),
     ),
     security(("bearer_auth" = [])),
     tag = "card",
@@ -90,12 +90,15 @@ pub(crate) async fn get_card_offers(
     State(state): State<AppState>,
     Query(params): Query<CardOffersParams>,
 ) -> Result<axum::Json<PaginatedCardOffersResponse>, AppError> {
-    let copy_id = parse_copy_id(
-        &params.set_code,
-        &params.collector_number,
-        &params.language_code,
-        params.foil,
-    )?;
+    let query = CardOffersQuery {
+        impression: ImpressionId::try_new(params.set_code.as_str(), params.collector_number)?,
+        language_code: params
+            .language_code
+            .as_deref()
+            .map(LanguageCode::try_new)
+            .transpose()?,
+        foil: params.foil,
+    };
     let page_request = PageRequest {
         page: params.page,
         page_size: params.page_size,
@@ -103,7 +106,7 @@ pub(crate) async fn get_card_offers(
 
     let result = state
         .get_card_offers_use_case
-        .get_card_offers(&user.id, copy_id, params.sort_by.into(), page_request)
+        .get_card_offers(&user.id, query, params.sort_by.into(), page_request)
         .await?;
 
     Ok(axum::Json(PaginatedCardOffersResponse {

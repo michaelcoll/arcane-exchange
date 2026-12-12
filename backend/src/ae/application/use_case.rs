@@ -5,7 +5,7 @@ use crate::application::card_import_job::CardImportJob;
 use crate::domain::binder::{Binder, BinderId, ReceivingBinder};
 use crate::domain::card::{Card, CardId, CollectionEntry, CopyId, ImpressionId};
 use crate::domain::card_import::{CardImport, CardImportId};
-use crate::domain::card_offer::CardOfferSortField;
+use crate::domain::card_offer::{CardOfferSortField, CardOffersQuery};
 use crate::domain::catalog::{ScanIndex, TrendPrices};
 use crate::domain::collection::CollectionQuery;
 use crate::domain::collection_entry::{CardEntries, CollectionEntryId};
@@ -451,11 +451,11 @@ pub trait GetCollectionStatsUseCase: Send + Sync {
 #[cfg_attr(test, automock)]
 pub trait GetCardOffersUseCase: Send + Sync {
     /// Rejects the requested page with `InvalidPageSize` or `PaginationTooDeep` (`400`) when it
-    /// is out of the offers' bounds, before looking the card up.
+    /// is out of the offers' bounds. A card nobody offers, known or not, gives an empty page.
     async fn get_card_offers(
         &self,
         user_id: &UserId,
-        copy_id: CopyId,
+        query: CardOffersQuery,
         sort_by: CardOfferSortField,
         page_request: PageRequest,
     ) -> Result<Paginated<CollectionEntry>, AppError>;

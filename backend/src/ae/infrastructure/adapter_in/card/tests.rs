@@ -2,8 +2,9 @@ use super::dto::*;
 use crate::application::error::AppError;
 use crate::application::use_case::{MockGetCardOffersUseCase, MockGetCardPriceHistoryUseCase};
 use crate::domain::card::{CollectionEntry, ImpressionId};
-use crate::domain::card_offer::CardOfferSortField;
+use crate::domain::card_offer::{CardOfferSortField, CardOffersQuery};
 use crate::domain::error::FunctionalError;
+use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::{PageRequest, Paginated, Pagination};
 use crate::domain::price::{Price, PriceGuide, PriceHistoryEntry};
 use crate::domain::user::User;
@@ -161,6 +162,8 @@ async fn get_card_offers_returns_paginated_offers() {
                 Ok(Paginated {
                     items: vec![CollectionEntry::Owned {
                         owner_username: "Bob".to_string(),
+                        language_code: LanguageCode::FR,
+                        foil: true,
                         quantity: 3,
                         selling_price: Some(1500),
                         reserved: false,
@@ -180,6 +183,8 @@ async fn get_card_offers_returns_paginated_offers() {
         body["items"],
         json!([{
             "owner_username": "Bob",
+            "language_code": "FR",
+            "foil": true,
             "quantity": 3,
             "selling_price": 1500,
             "reserved": false,
@@ -188,17 +193,59 @@ async fn get_card_offers_returns_paginated_offers() {
 }
 
 #[tokio::test]
-async fn get_card_offers_returns_404_when_card_not_found() {
+async fn get_card_offers_without_language_nor_finish_does_not_filter() {
     let mut mock = MockGetCardOffersUseCase::new();
     mock.expect_get_card_offers()
         .times(1)
+        .withf(|_, query, _, _| {
+            *query
+                == CardOffersQuery {
+                    impression: ImpressionId::new("FDN", "87"),
+                    language_code: None,
+                    foil: None,
+                }
+        })
         .returning(|_, _, _, _| {
-            Box::pin(async { Err(AppError::Functional(FunctionalError::CardNotFound)) })
+            Box::pin(async {
+                Ok(Paginated {
+                    items: vec![],
+                    total: 0,
+                    pagination: Pagination::default(),
+                })
+            })
         });
 
-    let response = authed(offers_app(mock), Method::GET, OFFERS_URI).await;
+    let uri = "/card/offers?set_code=FDN&collector_number=87";
+    let response = authed(offers_app(mock), Method::GET, uri).await;
 
-    assert_error(response, StatusCode::NOT_FOUND, "card_not_found").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = json_of(response).await;
+    assert_eq!(body["items"], json!([]));
+    assert_eq!(body["total"], 0);
+}
+
+#[tokio::test]
+async fn get_card_offers_filters_on_the_language_and_the_finish_it_is_given() {
+    let mut mock = MockGetCardOffersUseCase::new();
+    mock.expect_get_card_offers()
+        .times(1)
+        .withf(|_, query, _, _| {
+            query.language_code == Some(LanguageCode::FR) && query.foil == Some(true)
+        })
+        .returning(|_, _, _, _| {
+            Box::pin(async {
+                Ok(Paginated {
+                    items: vec![],
+                    total: 0,
+                    pagination: Pagination::default(),
+                })
+            })
+        });
+
+    let uri = "/card/offers?set_code=FDN&collector_number=87&language_code=FR&foil=true";
+    let response = authed(offers_app(mock), Method::GET, uri).await;
+
+    assert_eq!(response.status(), StatusCode::OK);
 }
 
 #[tokio::test]
@@ -343,8 +390,8 @@ fn card_offers_params_deserializes_with_all_fields() {
     let params: CardOffersParams = serde_json::from_value(json).unwrap();
     assert_eq!(params.set_code, "FDN");
     assert_eq!(params.collector_number, "87");
-    assert_eq!(params.language_code, "FR");
-    assert!(params.foil);
+    assert_eq!(params.language_code.as_deref(), Some("FR"));
+    assert_eq!(params.foil, Some(true));
     let sorted: CardOfferSortField = params.sort_by.into();
     assert!(matches!(sorted, CardOfferSortField::SellingPrice));
     assert_eq!(params.page, 2);
@@ -404,12 +451,15 @@ fn card_offers_params_deserializes_with_default_page() {
 
     let params: CardOffersParams = serde_json::from_value(json).unwrap();
     assert_eq!(params.page, 0);
+    assert_eq!(params.foil, Some(false));
 }
 
 #[test]
 fn from_collection_entry_owned_converts_correctly() {
     let entry = CollectionEntry::Owned {
         owner_username: "alice".to_string(),
+        language_code: LanguageCode::EN,
+        foil: false,
         quantity: 5,
         selling_price: Some(2500),
         reserved: false,
@@ -426,6 +476,8 @@ fn from_collection_entry_owned_converts_correctly() {
 fn from_collection_entry_owned_with_none_selling_price() {
     let entry = CollectionEntry::Owned {
         owner_username: "bob".to_string(),
+        language_code: LanguageCode::EN,
+        foil: false,
         quantity: 1,
         selling_price: None,
         reserved: false,
@@ -441,6 +493,8 @@ fn from_collection_entry_owned_with_none_selling_price() {
 fn from_collection_entry_owned_propagates_reserved() {
     let entry = CollectionEntry::Owned {
         owner_username: "carol".to_string(),
+        language_code: LanguageCode::EN,
+        foil: false,
         quantity: 1,
         selling_price: Some(100),
         reserved: true,
@@ -522,6 +576,8 @@ fn paginated_card_offers_response_serializes_correctly() {
     let response = PaginatedCardOffersResponse {
         items: vec![CardOfferResponse {
             owner_username: "alice".to_string(),
+            language_code: "EN".to_string(),
+            foil: false,
             quantity: 3,
             selling_price: Some(1500),
             reserved: false,

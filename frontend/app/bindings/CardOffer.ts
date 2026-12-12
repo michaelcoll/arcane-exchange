@@ -3,6 +3,15 @@
 export type CardOffer = {
   owner_username: string;
   /**
+   * Language of this offer. May differ from the card being viewed: one player can have
+   * several offers of the same impression, one per language and finish.
+   */
+  language_code: string;
+  /**
+   * Finish of this offer. May differ from the card being viewed (see `language_code`).
+   */
+  foil: boolean;
+  /**
    * Quantity this owner actually offers to trade — after applying their collection
    * visibility, trade binder selection and rarity filters. Never the raw quantity they own:
    * an owner offering `0` never appears in the list.

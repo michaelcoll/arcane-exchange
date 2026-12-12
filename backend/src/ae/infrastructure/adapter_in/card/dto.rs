@@ -66,8 +66,12 @@ impl From<CardOffersSortByParam> for CardOfferSortField {
 pub(crate) struct CardOffersParams {
     pub(crate) set_code: String,
     pub(crate) collector_number: String,
-    pub(crate) language_code: String,
-    pub(crate) foil: bool,
+    /// Absent: every language.
+    #[ts(optional)]
+    pub(crate) language_code: Option<String>,
+    /// Absent: both finishes.
+    #[ts(optional)]
+    pub(crate) foil: Option<bool>,
     #[serde(default)]
     pub(crate) sort_by: CardOffersSortByParam,
     #[serde(default)]
@@ -81,6 +85,11 @@ pub(crate) struct CardOffersParams {
 #[ts(export)]
 pub struct CardOfferResponse {
     pub owner_username: String,
+    /// Language of this offer. May differ from the card being viewed: one player can have
+    /// several offers of the same impression, one per language and finish.
+    pub language_code: String,
+    /// Finish of this offer. May differ from the card being viewed (see `language_code`).
+    pub foil: bool,
     /// Quantity this owner actually offers to trade — after applying their collection
     /// visibility, trade binder selection and rarity filters. Never the raw quantity they own:
     /// an owner offering `0` never appears in the list.
@@ -96,11 +105,15 @@ impl From<CollectionEntry> for CardOfferResponse {
         match entry {
             CollectionEntry::Owned {
                 owner_username,
+                language_code,
+                foil,
                 quantity,
                 selling_price,
                 reserved,
             } => Self {
                 owner_username,
+                language_code: language_code.to_string(),
+                foil,
                 quantity,
                 selling_price,
                 reserved,

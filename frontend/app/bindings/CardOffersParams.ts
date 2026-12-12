@@ -4,8 +4,14 @@ import type { CardOffersSortBy } from './CardOffersSortBy';
 export type CardOffersParams = {
   set_code: string;
   collector_number: string;
-  language_code: string;
-  foil: boolean;
+  /**
+   * Absent: every language.
+   */
+  language_code?: string;
+  /**
+   * Absent: both finishes.
+   */
+  foil?: boolean;
   sort_by: CardOffersSortBy;
   page: number;
   page_size: number;

@@ -246,8 +246,9 @@ carte.
 _Avoid_ : quantité disponible, quantité échangeable
 
 **Offre** :
-La proposition implicite d'un joueur pour une carte précise : sa quantité proposée et un prix de
-vente. Il n'existe pas d'acte de « mise en vente » — une offre se déduit de la collection et des
+La proposition implicite d'un joueur pour une Card dans une finition donnée : sa quantité proposée
+et un prix de vente. Un joueur qui propose une impression en plusieurs langues ou finitions fait
+autant d'offres. Il n'existe pas d'acte de « mise en vente » — une offre se déduit de la collection et des
 réglages.
 _Avoid_ : annonce, listing, mise en vente
 
