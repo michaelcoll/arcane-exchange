@@ -2,9 +2,10 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
-/// "Possesseurs" (`ScrOffers` in the mockup): the other players offering this card to trade,
-/// cheapest first, reserved copies last. Tapping a row — the whole row, see `CardOfferRow` —
-/// opens the trade with that player, this card already on the table. A reserved row is inert.
+/// "Offres" (`ScrOffers` in the mockup): every offer of the other players for this card, in any
+/// language and finish, cheapest first, reserved offers last. Tapping a row — the whole row, see
+/// `CardOfferRow` — opens the trade with that player, the card of that offer already on the
+/// table. A reserved row is inert.
 struct CardOffersView: View {
     let card: CardBaseInfo
 
@@ -18,7 +19,7 @@ struct CardOffersView: View {
 
     var body: some View {
         content
-            .navigationTitle("Possesseurs")
+            .navigationTitle("Offres")
             .navigationBarTitleDisplayMode(.inline)
             .task { await model.load() }
             .task { await model.loadSetName() }
@@ -44,15 +45,15 @@ struct CardOffersView: View {
         case .failed:
             ContentUnavailableView(
                 label: { Label("Offres indisponibles", systemImage: "person.2.slash") },
-                description: { Text("Impossible de charger les possesseurs pour l'instant.") },
+                description: { Text("Impossible de charger les offres pour l'instant.") },
                 actions: { Button("Réessayer") { Task { await model.load() } } }
             )
 
         case let .loaded(offers) where offers.isEmpty:
             ContentUnavailableView(
-                "Personne pour l'instant",
+                "Aucune offre pour l'instant",
                 systemImage: "person.2",
-                description: Text("Personne d'autre ne possède cette carte pour l'instant.")
+                description: Text(CollectionCopy.noOffers)
             )
 
         case let .loaded(offers):
@@ -63,10 +64,10 @@ struct CardOffersView: View {
                 Section { cardRow }
 
                 Section {
-                    ForEach(available + reserved, id: \.owner_username) { offer in
+                    ForEach(available + reserved, id: \.id) { offer in
                         CardOfferRow(
                             offer: offer,
-                            isStarting: model.tradeOpener.startingWith == offer.owner_username,
+                            isStarting: model.tradeOpener.startingWith == offer.id,
                             // A reserved copy is locked into someone else's accepted trade.
                             action: offer.reserved ? nil : { start(offer) }
                         )

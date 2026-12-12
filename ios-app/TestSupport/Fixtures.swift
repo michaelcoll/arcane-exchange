@@ -47,8 +47,10 @@ func testCard(foil: Bool = false) -> CardBaseInfo {
     )
 }
 
-func offer(_ owner: String, reserved: Bool = false) -> Components.Schemas.CardOfferResponse {
-    Components.Schemas.CardOfferResponse(foil: false, language_code: "EN", owner_username: owner, quantity: 1, reserved: reserved, selling_price: 500)
+func offer(
+    _ owner: String, reserved: Bool = false, foil: Bool = false, language: String = "EN"
+) -> Components.Schemas.CardOfferResponse {
+    Components.Schemas.CardOfferResponse(foil: foil, language_code: language, owner_username: owner, quantity: 1, reserved: reserved, selling_price: 500)
 }
 
 func offersPage(_ items: [Components.Schemas.CardOfferResponse], total: Int64, pageSize: Int32 = 20) -> Operations.get_card_offers.Output {

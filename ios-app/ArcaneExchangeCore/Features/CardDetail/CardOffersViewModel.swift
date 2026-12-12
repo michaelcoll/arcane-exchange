@@ -45,17 +45,14 @@ package final class CardOffersViewModel {
                 query: .init(
                     set_code: card.setCode,
                     collector_number: card.collectorNumber,
-                    language_code: card.languageCode,
-                    foil: card.foil,
                     sort_by: .selling_price,
                     page: 0,
-                    page_size: 20
+                    page_size: 100
                 )
             ).ok.body.json
             state = .loaded(page.items)
         } catch {
-            // An unknown card has nobody offering it, which is not an error.
-            state = APIError.read(error).code == "card_not_found" ? .loaded([]) : .failed
+            state = .failed
         }
     }
 }

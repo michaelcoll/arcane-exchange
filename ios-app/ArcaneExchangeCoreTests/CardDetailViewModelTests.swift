@@ -19,6 +19,8 @@ struct CardDetailViewModelTests {
         #expect(model.offers == .loaded(preview: [offer("a"), offer("b"), offer("c")], total: 12))
         #expect(query?.page == 0)
         #expect(query?.page_size == 3)
+        #expect(query?.language_code == nil)
+        #expect(query?.foil == nil)
     }
 
     @Test func failsTheOffersWhenTheServerIsUnreachable() async {
@@ -29,16 +31,6 @@ struct CardDetailViewModelTests {
         await model.loadOffers()
 
         #expect(model.offers == .failed)
-    }
-
-    @Test func showsNoOffersWhenTheCardIsUnknown() async {
-        let api = FakeAPI()
-        api.onGetCardOffers = { _ in throw APIError(code: "card_not_found", status: 404) }
-        let model = CardDetailViewModel(card: testCard(), api: api)
-
-        await model.loadOffers()
-
-        #expect(model.offers == .loaded(preview: [], total: 0))
     }
 
     @Test func saysThereIsNotEnoughDataWhenTheCardIsUnknown() async {

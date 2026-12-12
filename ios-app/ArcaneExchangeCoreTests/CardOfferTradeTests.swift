@@ -15,7 +15,7 @@ struct CardOfferTradeTests {
         }
         let trade = CardOfferTrade(card: testCard(), api: api)
 
-        let route = await trade.start(with: offer("mizzix_42"))
+        let route = await trade.start(with: offer("mizzix_42", foil: true, language: "JA"))
 
         #expect(route == TradeDetailRoute(id: "t1", partnerUsername: "mizzix_42"))
         #expect(trade.startError == nil)
@@ -24,11 +24,30 @@ struct CardOfferTradeTests {
         #expect(added?.path.trade_id == "t1")
         #expect(added?.body == .json(.init(
             collector_number: testCard().collectorNumber,
-            foil: testCard().foil,
-            language_code: testCard().languageCode,
+            foil: true,
+            language_code: "JA",
             owner_username: "mizzix_42",
             set_code: testCard().setCode
         )))
+    }
+
+    @Test func onlyTheTouchedOfferOfAPlayerIsStarting() async {
+        let api = FakeAPI()
+        let gate = CreateTradeGate()
+        api.onCreateTrade = { _ in await gate.next() }
+        api.onAddTradeCard = { _ in .noContent(.init()) }
+        let trade = CardOfferTrade(card: testCard(), api: api)
+        let normal = offer("mizzix_42")
+        let foil = offer("mizzix_42", foil: true)
+        let first = Task { await trade.start(with: normal) }
+        await gate.waitForRequest()
+
+        #expect(trade.startingWith == normal.id)
+        #expect(trade.startingWith != foil.id)
+        #expect(offer("mizzix_42", language: "FR").id != normal.id)
+
+        gate.respond(with: .created(.init(body: .json(.init(id: "t1")))))
+        _ = await first.value
     }
 
     @Test func asksTheServerAgainOnEverySubsequentOpening() async {

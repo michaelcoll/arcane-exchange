@@ -19,15 +19,15 @@ package final class CardDetailViewModel {
         case failed
     }
 
-    /// The inline owners list. `total` is the whole count behind the section header, not the
-    /// handful of rows shown.
+    /// The inline offers list. `total` is the whole count of offers behind the section header,
+    /// not the handful of rows shown.
     package enum OffersState: Equatable {
         case loading
         case loaded(preview: [CardOffer], total: Int)
         case failed
     }
 
-    /// How many offers the card screen shows before "Voir tous les possesseurs".
+    /// How many offers the card screen shows before "Voir toutes les offres".
     package static let previewCount = 3
 
     package let card: CardBaseInfo
@@ -133,8 +133,6 @@ package final class CardDetailViewModel {
                 query: .init(
                     set_code: card.setCode,
                     collector_number: card.collectorNumber,
-                    language_code: card.languageCode,
-                    foil: card.foil,
                     sort_by: .selling_price,
                     page: 0,
                     page_size: Int32(Self.previewCount)
@@ -142,8 +140,7 @@ package final class CardDetailViewModel {
             ).ok.body.json
             offers = .loaded(preview: page.items, total: Int(page.total))
         } catch {
-            // An unknown card has nobody offering it, which is not an error.
-            offers = APIError.read(error).code == "card_not_found" ? .loaded(preview: [], total: 0) : .failed
+            offers = .failed
         }
     }
 
