@@ -86,6 +86,20 @@ impl CardPricesViewRepositoryAdapter {
         Self { pool }
     }
 
+    /// Refreshes `views` in order. Each one is attempted even if an earlier one fails, and each
+    /// failure is logged; the first failure is returned.
+    async fn refresh_views(&self, views: &[&str]) -> Result<(), AppError> {
+        let mut first_error = None;
+        for view in views {
+            let sql = format!("REFRESH MATERIALIZED VIEW CONCURRENTLY {view}");
+            if let Err(e) = sqlx::query(AssertSqlSafe(sql)).execute(&self.pool).await {
+                tracing::error!("failed to refresh {view}: {e}");
+                first_error.get_or_insert(AppError::from(e));
+            }
+        }
+        first_error.map_or(Ok(()), Err)
+    }
+
     /// The private "my collection" view: filtered to `user_id`, with the real
     /// `purchase_price` and `added_at`, and never restricted by visibility, binders or rarity
     /// filters.
@@ -182,28 +196,20 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
     /// search and stats, which can still refresh on their own.
     #[tracing::instrument(name = "card_prices_view_repo.refresh", skip_all, fields(sentry.op = "db"))]
     async fn refresh(&self) -> Result<(), AppError> {
-        let last_prices_result =
-            sqlx::query("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_last_cardmarket_prices")
-                .execute(&self.pool)
-                .await
-                .map_err(AppError::from);
-        if let Err(e) = &last_prices_result {
-            tracing::error!("failed to refresh mv_last_cardmarket_prices: {e}");
-        }
+        self.refresh_views(&["mv_last_cardmarket_prices", "mv_card_prices"])
+            .await
+    }
 
-        let card_prices_result =
-            sqlx::query("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_card_prices")
-                .execute(&self.pool)
-                .await
-                .map_err(AppError::from);
-        if let Err(e) = &card_prices_result {
-            tracing::error!("failed to refresh mv_card_prices: {e}");
-        }
-
-        last_prices_result?;
-        card_prices_result?;
-
-        Ok(())
+    /// `mv_latest_cardmarket_price` comes first: it is the freshest price source, and the views
+    /// after it are refreshed in the order of `refresh()`.
+    #[tracing::instrument(name = "card_prices_view_repo.refresh_after_price_import", skip_all, fields(sentry.op = "db"))]
+    async fn refresh_after_price_import(&self) -> Result<(), AppError> {
+        self.refresh_views(&[
+            "mv_latest_cardmarket_price",
+            "mv_last_cardmarket_prices",
+            "mv_card_prices",
+        ])
+        .await
     }
 
     #[tracing::instrument(name = "card_prices_view_repo.get_paginated", skip_all, fields(sentry.op = "db"))]
@@ -367,6 +373,54 @@ mod tests {
         let result = adapter.refresh().await;
 
         assert!(result.is_ok());
+    }
+
+    async fn latest_trend(pool: &PgPool, id_produit: i32) -> Option<i32> {
+        sqlx::query_scalar::<_, Option<i32>>(
+            "SELECT trend FROM mv_latest_cardmarket_price WHERE id_produit = $1",
+        )
+        .bind(id_produit)
+        .fetch_optional(pool)
+        .await
+        .unwrap()
+        .flatten()
+    }
+
+    #[sqlx::test]
+    async fn refresh_after_price_import_refreshes_the_latest_price_of_each_product(pool: PgPool) {
+        insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
+        let adapter = CardPricesViewRepositoryAdapter::new(pool.clone());
+
+        adapter.refresh_after_price_import().await.unwrap();
+
+        assert_eq!(latest_trend(&pool, 1).await, Some(100));
+    }
+
+    #[sqlx::test]
+    async fn refresh_after_price_import_reflects_the_new_price_in_the_collection_view(
+        pool: PgPool,
+    ) {
+        insert_set(&pool, "TST").await;
+        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
+        let adapter = CardPricesViewRepositoryAdapter::new(pool.clone());
+
+        adapter.refresh_after_price_import().await.unwrap();
+
+        let row = fetch_last_cardmarket_price(&pool, "TST", "1", false)
+            .await
+            .unwrap();
+        assert_eq!(row.trend, Some(100));
+    }
+
+    #[sqlx::test]
+    async fn refresh_leaves_the_latest_price_of_each_product_alone(pool: PgPool) {
+        insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
+        let adapter = CardPricesViewRepositoryAdapter::new(pool.clone());
+
+        adapter.refresh().await.unwrap();
+
+        assert_eq!(latest_trend(&pool, 1).await, None);
     }
 
     #[derive(sqlx::FromRow, Debug)]

@@ -106,6 +106,15 @@ erDiagram
         integer trend
         integer avg
     }
+    mv_latest_cardmarket_price {
+        integer id_produit UK
+        integer low
+        integer avg
+        integer trend
+        integer low_foil
+        integer avg_foil
+        integer trend_foil
+    }
     product_reference {
         uuid id PK
         character_varying(6) set_code FK "not null"
@@ -220,6 +229,7 @@ erDiagram
 
 - `mv_card_prices` (materialized view)
 - `mv_last_cardmarket_prices` (materialized view)
+- `mv_latest_cardmarket_price` (materialized view)
 - `v_tradable_entry` (view)
 
 ## Indexes and constraints
@@ -264,6 +274,10 @@ erDiagram
 ### mv_last_cardmarket_prices
 
 - unique index `mv_last_cardmarket_prices_unique` (`set_code`, `collector_number`, `foil`)
+
+### mv_latest_cardmarket_price
+
+- unique index `mv_latest_cardmarket_price_unique` (`id_produit`)
 
 ### product_reference
 

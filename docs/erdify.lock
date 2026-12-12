@@ -1,5 +1,5 @@
 version = 1
-hash = "sha256:fea5481c1183f79d5508bdf3cd89296a88ad6d8a817b60c303cde2f14b22fc9d"
+hash = "sha256:22c8a930e67f776f071b8f4085aededbbc0ab037eed83924d5ab16f6ad28af25"
 schemas = []
 tables = []
 ignore_tables = ["databases", "_sqlx_migrations"]

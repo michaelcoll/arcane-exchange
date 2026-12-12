@@ -35,7 +35,9 @@ impl ImportPriceUseCase for ImportPriceService {
         let (date, price_guides) = self.cardmarket_caller.get_price_guides().await?;
         let price_count = price_guides.len();
         self.cardmarket_repository.save(date, price_guides).await?;
-        self.card_prices_view_repository.refresh().await?;
+        self.card_prices_view_repository
+            .refresh_after_price_import()
+            .await?;
         self.price_calculation.calculate_total_price().await?;
 
         tracing::info!(price_count, %date, "Prices imported successfully");
@@ -111,7 +113,7 @@ mod tests {
             .returning(|_, _| Box::pin(async { Ok(()) }));
         let mut view_repository = MockCardPricesViewRepository::new();
         view_repository
-            .expect_refresh()
+            .expect_refresh_after_price_import()
             .times(1)
             .in_sequence(&mut sequence)
             .returning(|| Box::pin(async { Ok(()) }));
@@ -143,7 +145,7 @@ mod tests {
         let mut price_repository = MockCardMarketPriceRepository::new();
         price_repository.expect_save().times(0);
         let mut view_repository = MockCardPricesViewRepository::new();
-        view_repository.expect_refresh().times(0);
+        view_repository.expect_refresh_after_price_import().times(0);
         let mut price_calculation = MockCardCollectionPriceCalculationUseCase::new();
         price_calculation.expect_calculate_total_price().times(0);
         let service = service(caller, price_repository, view_repository, price_calculation);
@@ -161,7 +163,7 @@ mod tests {
             .times(1)
             .returning(|_, _| Box::pin(async { Err(failure("save")) }));
         let mut view_repository = MockCardPricesViewRepository::new();
-        view_repository.expect_refresh().times(0);
+        view_repository.expect_refresh_after_price_import().times(0);
         let mut price_calculation = MockCardCollectionPriceCalculationUseCase::new();
         price_calculation.expect_calculate_total_price().times(0);
         let service = service(
@@ -185,7 +187,7 @@ mod tests {
             .returning(|_, _| Box::pin(async { Ok(()) }));
         let mut view_repository = MockCardPricesViewRepository::new();
         view_repository
-            .expect_refresh()
+            .expect_refresh_after_price_import()
             .times(1)
             .returning(|| Box::pin(async { Err(failure("refresh")) }));
         let mut price_calculation = MockCardCollectionPriceCalculationUseCase::new();
@@ -211,7 +213,7 @@ mod tests {
             .returning(|_, _| Box::pin(async { Ok(()) }));
         let mut view_repository = MockCardPricesViewRepository::new();
         view_repository
-            .expect_refresh()
+            .expect_refresh_after_price_import()
             .times(1)
             .returning(|| Box::pin(async { Ok(()) }));
         let mut price_calculation = MockCardCollectionPriceCalculationUseCase::new();
