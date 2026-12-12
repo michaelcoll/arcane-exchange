@@ -1,7 +1,7 @@
 use crate::application::error::{AppError, InfraError};
 use crate::application::repository::CardPricesViewRepository;
-use crate::domain::card::{Card, CardId, CollectionEntry, CopyId};
-use crate::domain::card_offer::CardOfferSortField;
+use crate::domain::card::{Card, CardId, CollectionEntry};
+use crate::domain::card_offer::{CardOfferSortField, CardOffersQuery};
 use crate::domain::collection::CollectionQuery;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::rarity_code::RarityCode;
@@ -243,17 +243,18 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
     async fn get_offers(
         &self,
         user_id: &UserId,
-        copy_id: &CopyId,
+        query: &CardOffersQuery,
         sort_by: CardOfferSortField,
         pagination: Pagination,
     ) -> Result<Paginated<CollectionEntry>, AppError> {
+        let language_code = query.language_code.as_ref().map(ToString::to_string);
         let offset = i64::from(pagination.offset());
         let limit = i64::from(pagination.limit());
 
         let entities = match sort_by {
             CardOfferSortField::SellingPrice => sqlx::query_as!(
                 CardOfferEntity,
-                r#"SELECT u.username AS owner_username, t.proposed_quantity AS "quantity!", cp.trend AS selling_price,
+                r#"SELECT u.username AS owner_username, cp.language_code AS "language_code!", cp.foil AS "foil!", t.proposed_quantity AS "quantity!", cp.trend AS selling_price,
                      EXISTS (
                          SELECT 1 FROM trade_card tc
                          JOIN trade tr ON tr.id = tc.trade_id
@@ -266,14 +267,15 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
                      JOIN users u ON u.id = cp.user_id
                      JOIN v_tradable_entry t ON (t.user_id, t.set_code, t.collector_number, t.language_code, t.foil) =
                                                  (cp.user_id, cp.set_code, cp.collector_number, cp.language_code, cp.foil)
-                     WHERE cp.set_code = $1 AND cp.collector_number = $2 AND cp.language_code = $3
-                       AND cp.foil = $4 AND cp.user_id != $5
-                     ORDER BY cp.trend ASC NULLS LAST, u.username
+                     WHERE cp.set_code = $1 AND cp.collector_number = $2
+                       AND ($3::text IS NULL OR cp.language_code = $3)
+                       AND ($4::bool IS NULL OR cp.foil = $4) AND cp.user_id != $5
+                     ORDER BY cp.trend ASC NULLS LAST, u.username, cp.language_code, cp.foil
                      LIMIT $6 OFFSET $7"#,
-                copy_id.card_id.impression.set_code.to_string(),
-                copy_id.card_id.impression.collector_number,
-                copy_id.card_id.language_code.to_string(),
-                copy_id.foil,
+                query.impression.set_code.to_string(),
+                query.impression.collector_number,
+                language_code,
+                query.foil,
                 user_id.as_str(),
                 limit,
                 offset
@@ -287,12 +289,13 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
             r#"SELECT COUNT(*) FROM mv_card_prices cp
                  JOIN v_tradable_entry t ON (t.user_id, t.set_code, t.collector_number, t.language_code, t.foil) =
                                              (cp.user_id, cp.set_code, cp.collector_number, cp.language_code, cp.foil)
-                 WHERE cp.set_code = $1 AND cp.collector_number = $2 AND cp.language_code = $3
-                   AND cp.foil = $4 AND cp.user_id != $5"#,
-            copy_id.card_id.impression.set_code.to_string(),
-            copy_id.card_id.impression.collector_number,
-            copy_id.card_id.language_code.to_string(),
-            copy_id.foil,
+                 WHERE cp.set_code = $1 AND cp.collector_number = $2
+                   AND ($3::text IS NULL OR cp.language_code = $3)
+                   AND ($4::bool IS NULL OR cp.foil = $4) AND cp.user_id != $5"#,
+            query.impression.set_code.to_string(),
+            query.impression.collector_number,
+            language_code,
+            query.foil,
             user_id.as_str()
         )
         .fetch_one(&self.pool)
@@ -301,7 +304,10 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
         .unwrap_or(0);
 
         Ok(Paginated {
-            items: entities.into_iter().map(CollectionEntry::from).collect(),
+            items: entities
+                .into_iter()
+                .map(CollectionEntry::try_from)
+                .collect::<Result<_, _>>()?,
             total: total as u64,
             pagination,
         })
@@ -313,6 +319,7 @@ mod tests {
     use super::*;
     use crate::application::service::card::get_offers::CARD_OFFERS_MAX_OFFSET;
     use crate::application::service::collection::get::COLLECTION_MAX_OFFSET;
+    use crate::domain::card::{CopyId, ImpressionId};
     use crate::domain::card_image::{CardImage, CardImageSource};
     use crate::domain::collection::{CollectionSortField, SortDirection};
     use crate::domain::rarity_code::RarityCode;
@@ -1701,6 +1708,20 @@ mod tests {
         )
     }
 
+    fn offers_of(
+        set_code: &str,
+        collector_number: &str,
+        language_code: Option<&str>,
+        foil: Option<bool>,
+    ) -> CardOffersQuery {
+        use crate::domain::language_code::LanguageCode;
+        CardOffersQuery {
+            impression: ImpressionId::new(set_code, collector_number),
+            language_code: language_code.map(LanguageCode::new),
+            foil,
+        }
+    }
+
     #[sqlx::test]
     async fn exists_returns_true_when_card_is_in_the_catalog(pool: PgPool) {
         insert_set(&pool, "TST").await;
@@ -1747,7 +1768,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -1803,7 +1824,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -1846,7 +1867,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -1881,7 +1902,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -1907,7 +1928,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 2, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -1961,7 +1982,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2003,7 +2024,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2044,7 +2065,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2082,7 +2103,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2120,7 +2141,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2158,7 +2179,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2197,7 +2218,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2230,7 +2251,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userA"),
-                &copy_id("TST", "1", "EN", false),
+                &offers_of("TST", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2258,6 +2279,253 @@ mod tests {
         refresh_view(pool).await;
     }
 
+    /// Bob offers the impression in EN normal, EN foil and FR foil (inserted first, so that the
+    /// language tie-break is not the insertion order); Carol in EN foil; Alice (the caller) in
+    /// EN normal. Normal trend is 300, foil trend is 100: the finish prices differ, and the
+    /// cheapest offers are not the first by player.
+    async fn insert_offers_in_several_languages_and_finishes(pool: &PgPool) {
+        insert_set(pool, "TST").await;
+        insert_card(pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_card(pool, "TST", "1", "FR", "Carte test", 1).await;
+        insert_user(pool, "userA", "Alice").await;
+        insert_user_with_visibility(pool, "userB", "Bob", "public").await;
+        insert_user_with_visibility(pool, "userC", "Carol", "public").await;
+        insert_collection_entry(pool, "TST", "1", "EN", false, "userA", 1, 100, Utc::now()).await;
+        insert_collection_entry(pool, "TST", "1", "EN", true, "userC", 4, 100, Utc::now()).await;
+        insert_collection_entry(pool, "TST", "1", "FR", true, "userB", 1, 100, Utc::now()).await;
+        insert_collection_entry(pool, "TST", "1", "EN", true, "userB", 3, 100, Utc::now()).await;
+        insert_collection_entry(pool, "TST", "1", "EN", false, "userB", 2, 100, Utc::now()).await;
+        insert_price(pool, CardMarketPriceEntity::with_foil(1, 300, 100)).await;
+        refresh_view(pool).await;
+    }
+
+    /// An offer as returned, in the order returned.
+    #[derive(Debug)]
+    struct ListedOffer {
+        owner: String,
+        language: String,
+        foil: bool,
+        quantity: u8,
+        selling_price: Option<u32>,
+        reserved: bool,
+    }
+
+    impl ListedOffer {
+        fn summary(&self) -> (&str, &str, bool, u8) {
+            (&self.owner, &self.language, self.foil, self.quantity)
+        }
+    }
+
+    fn summaries(offers: &[ListedOffer]) -> Vec<(&str, &str, bool, u8)> {
+        offers.iter().map(ListedOffer::summary).collect()
+    }
+
+    async fn offers_listed(pool: PgPool, query: CardOffersQuery) -> (Vec<ListedOffer>, u64) {
+        let result = CardPricesViewRepositoryAdapter::new(pool)
+            .get_offers(
+                &UserId::new("userA"),
+                &query,
+                CardOfferSortField::SellingPrice,
+                Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
+            )
+            .await
+            .unwrap();
+        let offers = result
+            .items
+            .into_iter()
+            .map(|entry| match entry {
+                CollectionEntry::Owned {
+                    owner_username,
+                    language_code,
+                    foil,
+                    quantity,
+                    selling_price,
+                    reserved,
+                } => ListedOffer {
+                    owner: owner_username,
+                    language: language_code.to_string(),
+                    foil,
+                    quantity,
+                    selling_price,
+                    reserved,
+                },
+                CollectionEntry::Mine { .. } => panic!("expected CollectionEntry::Owned"),
+            })
+            .collect();
+        (offers, result.total)
+    }
+
+    fn offer(
+        owner: &'static str,
+        language: &'static str,
+        foil: bool,
+        quantity: u8,
+    ) -> (&'static str, &'static str, bool, u8) {
+        (owner, language, foil, quantity)
+    }
+
+    #[sqlx::test]
+    async fn get_offers_without_filter_lists_every_language_and_finish_cheapest_first(
+        pool: PgPool,
+    ) {
+        insert_offers_in_several_languages_and_finishes(&pool).await;
+
+        let (offers, total) = offers_listed(pool, offers_of("TST", "1", None, None)).await;
+
+        assert_eq!(total, 4);
+        assert_eq!(
+            summaries(&offers),
+            vec![
+                // Foil (100) before normal (300), whatever the player.
+                // Same price: player, then language.
+                offer("Bob", "EN", true, 3),
+                offer("Bob", "FR", true, 1),
+                offer("Carol", "EN", true, 4),
+                offer("Bob", "EN", false, 2),
+            ]
+        );
+    }
+
+    #[sqlx::test]
+    async fn get_offers_prices_each_finish_of_the_same_player_and_language(pool: PgPool) {
+        insert_offers_in_several_languages_and_finishes(&pool).await;
+
+        let (offers, _) = offers_listed(pool, offers_of("TST", "1", Some("EN"), None)).await;
+
+        let bob_en: Vec<(bool, Option<u32>)> = offers
+            .iter()
+            .filter(|o| o.owner == "Bob")
+            .map(|o| (o.foil, o.selling_price))
+            .collect();
+        assert_eq!(bob_en, vec![(true, Some(100)), (false, Some(300))]);
+    }
+
+    #[sqlx::test]
+    async fn get_offers_breaks_price_ties_by_player_then_language_then_finish(pool: PgPool) {
+        insert_set(&pool, "TST").await;
+        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_card(&pool, "TST", "1", "FR", "Carte test", 1).await;
+        insert_user(&pool, "userA", "Alice").await;
+        insert_user_with_visibility(&pool, "userB", "Bob", "public").await;
+        insert_user_with_visibility(&pool, "userC", "Carol", "public").await;
+        // Both finishes at the same price, entries inserted against the expected order.
+        insert_collection_entry(&pool, "TST", "1", "EN", false, "userC", 5, 100, Utc::now()).await;
+        insert_collection_entry(&pool, "TST", "1", "FR", false, "userB", 4, 100, Utc::now()).await;
+        insert_collection_entry(&pool, "TST", "1", "EN", true, "userB", 3, 100, Utc::now()).await;
+        insert_collection_entry(&pool, "TST", "1", "EN", false, "userB", 2, 100, Utc::now()).await;
+        insert_price(&pool, CardMarketPriceEntity::with_foil(1, 200, 200)).await;
+        refresh_view(&pool).await;
+
+        let (offers, _) = offers_listed(pool, offers_of("TST", "1", None, None)).await;
+
+        assert_eq!(
+            summaries(&offers),
+            vec![
+                offer("Bob", "EN", false, 2),
+                offer("Bob", "EN", true, 3),
+                offer("Bob", "FR", false, 4),
+                offer("Carol", "EN", false, 5),
+            ]
+        );
+    }
+
+    #[sqlx::test]
+    async fn get_offers_lists_offers_without_a_price_last(pool: PgPool) {
+        insert_set(&pool, "TST").await;
+        insert_card(&pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_user(&pool, "userA", "Alice").await;
+        insert_user_with_visibility(&pool, "userB", "Bob", "public").await;
+        insert_user_with_visibility(&pool, "userC", "Carol", "public").await;
+        insert_collection_entry(&pool, "TST", "1", "EN", true, "userB", 1, 100, Utc::now()).await;
+        insert_collection_entry(&pool, "TST", "1", "EN", false, "userC", 2, 100, Utc::now()).await;
+        // No foil price: Bob's offer has none.
+        insert_price(&pool, CardMarketPriceEntity::simple(1, 300)).await;
+        refresh_view(&pool).await;
+
+        let (offers, _) = offers_listed(pool, offers_of("TST", "1", None, None)).await;
+
+        assert_eq!(
+            offers
+                .iter()
+                .map(|o| (o.owner.as_str(), o.selling_price))
+                .collect::<Vec<_>>(),
+            vec![("Carol", Some(300)), ("Bob", None)]
+        );
+    }
+
+    #[sqlx::test]
+    async fn get_offers_filters_on_the_finish_alone(pool: PgPool) {
+        insert_offers_in_several_languages_and_finishes(&pool).await;
+
+        let (offers, total) = offers_listed(pool, offers_of("TST", "1", None, Some(true))).await;
+
+        assert_eq!(total, 3);
+        assert_eq!(
+            summaries(&offers),
+            vec![
+                offer("Bob", "EN", true, 3),
+                offer("Bob", "FR", true, 1),
+                offer("Carol", "EN", true, 4),
+            ]
+        );
+    }
+
+    #[sqlx::test]
+    async fn get_offers_filters_on_the_language_alone(pool: PgPool) {
+        insert_offers_in_several_languages_and_finishes(&pool).await;
+
+        let (offers, total) = offers_listed(pool, offers_of("TST", "1", Some("EN"), None)).await;
+
+        assert_eq!(total, 3);
+        assert_eq!(
+            summaries(&offers),
+            vec![
+                offer("Bob", "EN", true, 3),
+                offer("Carol", "EN", true, 4),
+                offer("Bob", "EN", false, 2),
+            ]
+        );
+    }
+
+    #[sqlx::test]
+    async fn get_offers_filters_on_both_language_and_finish(pool: PgPool) {
+        insert_offers_in_several_languages_and_finishes(&pool).await;
+
+        let (offers, total) =
+            offers_listed(pool, offers_of("TST", "1", Some("FR"), Some(true))).await;
+
+        assert_eq!(total, 1);
+        assert_eq!(summaries(&offers), vec![offer("Bob", "FR", true, 1)]);
+    }
+
+    #[sqlx::test]
+    async fn get_offers_marks_only_the_committed_finish_of_a_player_reserved(pool: PgPool) {
+        use crate::infrastructure::adapter_out::repository::common_repository_tests::{
+            insert_trade, insert_trade_card,
+        };
+
+        insert_offers_in_several_languages_and_finishes(&pool).await;
+        let trade_id = uuid::Uuid::new_v4();
+        insert_trade(&pool, trade_id, "userB", "userA", "FULLY_ACCEPTED").await;
+        // Bob's EN foil only: his EN normal copy shares player and language.
+        insert_trade_card(&pool, trade_id, "TST", "1", "EN", true, "userB", 1).await;
+
+        let (offers, _) = offers_listed(pool, offers_of("TST", "1", None, None)).await;
+
+        assert_eq!(
+            offers
+                .iter()
+                .map(|o| (o.owner.as_str(), o.language.as_str(), o.foil, o.reserved))
+                .collect::<Vec<_>>(),
+            vec![
+                ("Bob", "EN", true, true),
+                ("Bob", "FR", true, false),
+                ("Carol", "EN", true, false),
+                ("Bob", "EN", false, false),
+            ]
+        );
+    }
+
     #[sqlx::test]
     async fn a_card_nobody_owns_has_no_offers(pool: PgPool) {
         insert_owned_and_orphan_cards(&pool).await;
@@ -2266,7 +2534,7 @@ mod tests {
         let result = adapter
             .get_offers(
                 &UserId::new("userB"),
-                &copy_id("ORP", "1", "EN", false),
+                &offers_of("ORP", "1", Some("EN"), Some(false)),
                 CardOfferSortField::SellingPrice,
                 Pagination::try_new(0, 20, CARD_OFFERS_MAX_OFFSET).unwrap(),
             )
@@ -2275,5 +2543,13 @@ mod tests {
 
         assert_eq!(result.total, 0);
         assert!(result.items.is_empty());
+    }
+
+    #[sqlx::test]
+    async fn an_unknown_card_has_no_offers(pool: PgPool) {
+        let (offers, total) = offers_listed(pool, offers_of("NOP", "9", None, None)).await;
+
+        assert_eq!(total, 0);
+        assert!(offers.is_empty());
     }
 }

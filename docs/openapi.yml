@@ -48,14 +48,14 @@ paths:
           type: string
       - name: language_code
         in: query
-        description: Card's language code
-        required: true
+        description: Only offers in this language; every language when absent
+        required: false
         schema:
           type: string
       - name: foil
         in: query
-        description: Whether the card is foil
-        required: true
+        description: Only foil (true) or normal (false) offers; both finishes when absent
+        required: false
         schema:
           type: boolean
       - name: sort_by
@@ -82,25 +82,19 @@ paths:
           minimum: 0
       responses:
         '200':
-          description: Paginated list of sale offers for this card
+          description: Paginated list of the offers for this impression, one per player, language and finish; empty when there is none
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedCardOffersResponse'
         '400':
-          description: Invalid or missing query params, or pagination out of bounds
+          description: Invalid or missing query params, invalid language code, or pagination out of bounds
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Missing or invalid token
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: No card found for this CardId
           content:
             application/json:
               schema:
@@ -2384,9 +2378,19 @@ components:
       type: object
       required:
       - owner_username
+      - language_code
+      - foil
       - quantity
       - reserved
       properties:
+        foil:
+          type: boolean
+          description: Finish of this offer. May differ from the card being viewed (see `language_code`).
+        language_code:
+          type: string
+          description: |-
+            Language of this offer. May differ from the card being viewed: one player can have
+            several offers of the same impression, one per language and finish.
         owner_username:
           type: string
         quantity:

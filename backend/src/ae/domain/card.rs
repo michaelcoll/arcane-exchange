@@ -143,8 +143,9 @@ impl Display for CopyId {
     }
 }
 
-/// A card's presence in a collection: fully visible to its owner (`Mine`), or reduced to just
-/// the seller's name for an individual sale listing (`Owned`, used by `/card/offers`).
+/// A card's presence in a collection: fully visible to its owner (`Mine`), or reduced to what an
+/// Offre shows another player (`Owned`, used by `/card/offers`): the seller, the language and
+/// finish offered, the quantity and the selling price.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CollectionEntry {
     Mine {
@@ -158,6 +159,8 @@ pub enum CollectionEntry {
     },
     Owned {
         owner_username: String,
+        language_code: LanguageCode,
+        foil: bool,
         quantity: u8,
         /// Price in cents, derived from the card's `trend` price guide.
         selling_price: Option<u32>,

@@ -152,14 +152,14 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/card/offers/GET/query/collector_number`.
                 public var collector_number: Swift.String
-                /// Card's language code
+                /// Only offers in this language; every language when absent
                 ///
                 /// - Remark: Generated from `#/paths/card/offers/GET/query/language_code`.
-                public var language_code: Swift.String
-                /// Whether the card is foil
+                public var language_code: Swift.String?
+                /// Only foil (true) or normal (false) offers; both finishes when absent
                 ///
                 /// - Remark: Generated from `#/paths/card/offers/GET/query/foil`.
-                public var foil: Swift.Bool
+                public var foil: Swift.Bool?
                 /// Sort field (only selling_price supported for now)
                 ///
                 /// - Remark: Generated from `#/paths/card/offers/GET/query/sort_by`.
@@ -177,16 +177,16 @@ public enum Operations {
                 /// - Parameters:
                 ///   - set_code: Card's set code
                 ///   - collector_number: Card's collector number
-                ///   - language_code: Card's language code
-                ///   - foil: Whether the card is foil
+                ///   - language_code: Only offers in this language; every language when absent
+                ///   - foil: Only foil (true) or normal (false) offers; both finishes when absent
                 ///   - sort_by: Sort field (only selling_price supported for now)
                 ///   - page: Page number, 0-based (default 0). `page * page_size` must not exceed 60
                 ///   - page_size: Items per page, 1 to 100 (default 20)
                 public init(
                     set_code: Swift.String,
                     collector_number: Swift.String,
-                    language_code: Swift.String,
-                    foil: Swift.Bool,
+                    language_code: Swift.String? = nil,
+                    foil: Swift.Bool? = nil,
                     sort_by: Components.Schemas.CardOffersSortByParam? = nil,
                     page: Swift.Int32? = nil,
                     page_size: Swift.Int32? = nil
@@ -255,7 +255,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Paginated list of sale offers for this card
+            /// Paginated list of the offers for this impression, one per player, language and finish; empty when there is none
             ///
             /// - Remark: Generated from `#/paths//card/offers/get(get_card_offers)/responses/200`.
             ///
@@ -306,7 +306,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Invalid or missing query params, or pagination out of bounds
+            /// Invalid or missing query params, invalid language code, or pagination out of bounds
             ///
             /// - Remark: Generated from `#/paths//card/offers/get(get_card_offers)/responses/400`.
             ///
@@ -375,57 +375,6 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct NotFound: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/card/offers/GET/responses/404/content`.
-                @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/card/offers/GET/responses/404/content/application\/json`.
-                    case json(Components.Schemas.ErrorResponse)
-                    /// The associated value of the enum case if `self` is `.json`.
-                    ///
-                    /// - Throws: An error if `self` is not `.json`.
-                    /// - SeeAlso: `.json`.
-                    public var json: Components.Schemas.ErrorResponse {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                /// Received HTTP response body
-                public var body: Operations.get_card_offers.Output.NotFound.Body
-                /// Creates a new `NotFound`.
-                ///
-                /// - Parameters:
-                ///   - body: Received HTTP response body
-                public init(body: Operations.get_card_offers.Output.NotFound.Body) {
-                    self.body = body
-                }
-            }
-            /// No card found for this CardId
-            ///
-            /// - Remark: Generated from `#/paths//card/offers/get(get_card_offers)/responses/404`.
-            ///
-            /// HTTP response code: `404 notFound`.
-            case notFound(Operations.get_card_offers.Output.NotFound)
-            /// The associated value of the enum case if `self` is `.notFound`.
-            ///
-            /// - Throws: An error if `self` is not `.notFound`.
-            /// - SeeAlso: `.notFound`.
-            public var notFound: Operations.get_card_offers.Output.NotFound {
-                get throws {
-                    switch self {
-                    case let .notFound(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "notFound",
                             response: self
                         )
                     }

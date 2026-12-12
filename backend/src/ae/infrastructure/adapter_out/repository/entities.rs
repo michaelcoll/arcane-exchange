@@ -724,19 +724,26 @@ fn price_guide_of(low: Option<i32>, avg: Option<i32>, trend: Option<i32>) -> Opt
 #[derive(sqlx::FromRow)]
 pub struct CardOfferEntity {
     pub owner_username: String,
+    pub language_code: String,
+    pub foil: bool,
     pub quantity: i32,
     pub selling_price: Option<i32>,
     pub reserved: bool,
 }
 
-impl From<CardOfferEntity> for CollectionEntry {
-    fn from(e: CardOfferEntity) -> Self {
-        CollectionEntry::Owned {
+impl TryFrom<CardOfferEntity> for CollectionEntry {
+    type Error = InfraError;
+
+    fn try_from(e: CardOfferEntity) -> Result<Self, InfraError> {
+        Ok(CollectionEntry::Owned {
+            language_code: LanguageCode::try_new(&e.language_code)
+                .map_err(|_| invalid_db_value("language code", &e.language_code))?,
+            foil: e.foil,
             owner_username: e.owner_username,
             quantity: e.quantity as u8,
             selling_price: e.selling_price.map(|v| v as u32),
             reserved: e.reserved,
-        }
+        })
     }
 }
 
@@ -1436,13 +1443,15 @@ mod tests {
     #[test]
     fn card_offer_entity_converts_to_owned_entry() {
         let entity = CardOfferEntity {
+            language_code: "EN".to_string(),
+            foil: false,
             owner_username: "bob".to_string(),
             quantity: 5,
             selling_price: Some(2500),
             reserved: false,
         };
 
-        let entry: CollectionEntry = entity.into();
+        let entry = CollectionEntry::try_from(entity).unwrap();
 
         match entry {
             CollectionEntry::Owned {
@@ -1462,13 +1471,15 @@ mod tests {
     #[test]
     fn card_offer_entity_converts_to_owned_entry_with_no_selling_price() {
         let entity = CardOfferEntity {
+            language_code: "EN".to_string(),
+            foil: false,
             owner_username: "carol".to_string(),
             quantity: 1,
             selling_price: None,
             reserved: false,
         };
 
-        let entry: CollectionEntry = entity.into();
+        let entry = CollectionEntry::try_from(entity).unwrap();
 
         match entry {
             CollectionEntry::Owned {
@@ -1486,18 +1497,58 @@ mod tests {
     #[test]
     fn card_offer_entity_converts_reserved_flag() {
         let entity = CardOfferEntity {
+            language_code: "EN".to_string(),
+            foil: false,
             owner_username: "bob".to_string(),
             quantity: 1,
             selling_price: Some(100),
             reserved: true,
         };
 
-        let entry: CollectionEntry = entity.into();
+        let entry = CollectionEntry::try_from(entity).unwrap();
 
         match entry {
             CollectionEntry::Owned { reserved, .. } => assert!(reserved),
             _ => panic!("expected CollectionEntry::Owned"),
         }
+    }
+
+    #[test]
+    fn card_offer_entity_carries_its_language_and_finish() {
+        let entity = CardOfferEntity {
+            language_code: "JA".to_string(),
+            foil: true,
+            owner_username: "bob".to_string(),
+            quantity: 1,
+            selling_price: None,
+            reserved: false,
+        };
+
+        match CollectionEntry::try_from(entity).unwrap() {
+            CollectionEntry::Owned {
+                language_code,
+                foil,
+                ..
+            } => {
+                assert_eq!(language_code, LanguageCode::new("JA"));
+                assert!(foil);
+            }
+            _ => panic!("expected CollectionEntry::Owned"),
+        }
+    }
+
+    #[test]
+    fn card_offer_entity_with_an_unknown_language_is_a_repository_error() {
+        let entity = CardOfferEntity {
+            language_code: "XX".to_string(),
+            foil: false,
+            owner_username: "bob".to_string(),
+            quantity: 1,
+            selling_price: None,
+            reserved: false,
+        };
+
+        assert!(CollectionEntry::try_from(entity).is_err());
     }
 
     #[test]

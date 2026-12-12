@@ -87,7 +87,10 @@ struct CardOfferRow: View {
 #Preview("Disponible") {
     List {
         CardOfferRow(
-            offer: .init(owner_username: "mizzix_42", quantity: 1, reserved: false, selling_price: 2950),
+            offer: .init(
+                foil: false, language_code: "EN", owner_username: "mizzix_42",
+                quantity: 1, reserved: false, selling_price: 2950
+            ),
             isStarting: false,
             action: {}
         )
@@ -97,7 +100,10 @@ struct CardOfferRow: View {
 #Preview("En cours") {
     List {
         CardOfferRow(
-            offer: .init(owner_username: "selesnya_lea", quantity: 2, reserved: false, selling_price: 3100),
+            offer: .init(
+                foil: false, language_code: "EN", owner_username: "selesnya_lea",
+                quantity: 2, reserved: false, selling_price: 3100
+            ),
             isStarting: true,
             action: {}
         )
@@ -107,7 +113,10 @@ struct CardOfferRow: View {
 #Preview("Réservée") {
     List {
         CardOfferRow(
-            offer: .init(owner_username: "mono_black_max", quantity: 1, reserved: true, selling_price: 2880),
+            offer: .init(
+                foil: false, language_code: "EN", owner_username: "mono_black_max",
+                quantity: 1, reserved: true, selling_price: 2880
+            ),
             isStarting: false,
             action: nil
         )
@@ -117,7 +126,10 @@ struct CardOfferRow: View {
 #Preview("Sans prix") {
     List {
         CardOfferRow(
-            offer: .init(owner_username: "guest", quantity: 1, reserved: false, selling_price: nil),
+            offer: .init(
+                foil: false, language_code: "EN", owner_username: "guest",
+                quantity: 1, reserved: false, selling_price: nil
+            ),
             isStarting: false,
             action: {}
         )
