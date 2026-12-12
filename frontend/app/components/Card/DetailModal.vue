@@ -35,17 +35,20 @@ const { getCardPriceHistory, getCardOffers } = useCardsService();
 const { createTrade, addCard } = useTradeService();
 const { showError } = useToast();
 
+const offerKey = (offer: CardOffer) =>
+  `${offer.owner_username}-${offer.language_code}-${offer.foil}`;
+
 const startingWith = ref<string | null>(null);
 
 const startTrade = async (offer: CardOffer) => {
-  startingWith.value = offer.owner_username;
+  startingWith.value = offerKey(offer);
   try {
     const { id } = await createTrade(offer.owner_username);
     await addCard(id, {
       set_code: props.card.set_code,
       collector_number: props.card.collector_number,
-      language_code: props.card.language_code,
-      foil: props.card.foil,
+      language_code: offer.language_code,
+      foil: offer.foil,
       owner_username: offer.owner_username,
     });
     await navigateTo(`/trade/${id}`);
@@ -82,8 +85,6 @@ watch(
         getCardOffers({
           set_code: card.set_code,
           collector_number: card.collector_number,
-          language_code: card.language_code,
-          foil: card.foil,
           sort_by: 'selling_price',
           page: 0,
           page_size: 6,
@@ -174,12 +175,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
               <span class="font-mono text-slate-800 dark:text-slate-100"
                 >#{{ card.collector_number }}</span
               >
-              <span
-                v-if="card.foil"
-                class="text-2xs ml-2 inline-flex shrink-0 [animation:foilSlide_4s_linear_infinite] items-center rounded-full [background-size:200%_100%] px-1.5 py-px font-bold tracking-wide text-zinc-900 [background:linear-gradient(110deg,#ffd84d,#4dffd0,#4db4ff,#b85dff,#ff5db8)]"
-              >
-                ✦ Foil
-              </span>
+              <CardFoilBadge v-if="card.foil" class="ml-2" />
             </span>
           </div>
 
@@ -254,11 +250,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
               <template v-if="cardOffersPending">Chargement…</template>
               <template v-else-if="cardOffersTotal > 0">
                 <b class="font-semibold text-slate-800 dark:text-slate-100"
-                  >{{ cardOffersTotal }} joueur{{ cardOffersTotal > 1 ? 's' : '' }}</b
+                  >{{ cardOffersTotal }} offre{{ cardOffersTotal > 1 ? 's' : '' }}</b
                 >
-                possède{{ cardOffersTotal > 1 ? 'nt' : '' }} cette carte
+                pour cette carte
               </template>
-              <template v-else>Personne d'autre ne possède cette carte pour l'instant.</template>
+              <template v-else>Personne d'autre ne propose cette carte pour l'instant.</template>
             </span>
 
             <div
@@ -266,21 +262,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
               class="grid grid-cols-2 gap-2 max-[720px]:grid-cols-1"
             >
               <div
-                v-for="(offer, i) in cardOffers"
-                :key="offer.owner_username"
-                :class="[
-                  'relative flex flex-col gap-2.5 rounded-xl border px-3.5 py-3',
-                  i === 0
-                    ? 'border-primary/30 bg-primary/5'
-                    : 'border-slate-200 bg-white dark:border-white/10 dark:bg-zinc-900',
-                ]"
+                v-for="offer in cardOffers"
+                :key="offerKey(offer)"
+                data-testid="card-offer"
+                class="relative flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-zinc-900"
               >
-                <span
-                  v-if="i === 0"
-                  class="text-2xs bg-primary absolute -top-2.5 left-3 rounded-full px-2 py-0.5 font-semibold tracking-wide whitespace-nowrap text-[var(--on-primary)]"
-                >
-                  Meilleure offre
-                </span>
                 <div class="flex items-center gap-2.5">
                   <PlayerAvatar :username="offer.owner_username" />
                   <div class="min-w-0 flex-1">
@@ -289,9 +275,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     >
                       {{ offer.owner_username }}
                     </div>
-                    <span class="text-xs text-slate-400 dark:text-slate-500"
-                      >×{{ offer.quantity }} dispo</span
+                    <span
+                      class="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500"
                     >
+                      <span class="font-mono">{{ offer.language_code.toUpperCase() }}</span>
+                      <CardFoilBadge v-if="offer.foil" />
+                      <span
+                        ><span class="font-mono">×{{ offer.quantity }}</span> dispo</span
+                      >
+                    </span>
                   </div>
                 </div>
                 <div class="flex items-center justify-between">
@@ -312,7 +304,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     @click="startTrade(offer)"
                   >
                     <Icon
-                      v-if="startingWith === offer.owner_username"
+                      v-if="startingWith === offerKey(offer)"
                       name="lucide:loader-circle"
                       size="13"
                       class="animate-spin"
