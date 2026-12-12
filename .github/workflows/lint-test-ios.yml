@@ -46,13 +46,9 @@ jobs:
       - uses: actions/checkout@v7
 
       # The version used locally: the type checker gives up on some expressions with one Swift
-      # compiler and not with another, so a build that passes locally can fail here. Selected
-      # first, so the simulator below boots from this Xcode.
+      # compiler and not with another, so a build that passes locally can fail here.
       - name: Select Xcode 27.2
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
-
-      - name: Pre-boot the simulator
-        run: nohup xcrun simctl boot "iPhone 17" >/dev/null 2>&1 &
 
       - name: Install XcodeGen & xcbeautify
         uses: jdx/mise-action@v5
@@ -106,6 +102,11 @@ jobs:
             !ios-app/DerivedData/Logs
             !ios-app/DerivedData/Index.noindex
           key: deriveddata-${{ steps.toolchain.outputs.key }}-${{ hashFiles('ios-app/APIClient/Package.resolved', 'ios-app/APIClient/Package.swift', 'ios-app/project.yml') }}
+
+      # Boots while the Test step compiles. Not earlier: the boot can saturate the runner for minutes,
+      # and `hashFiles` in the cache keys above fails the job after 120 s.
+      - name: Pre-boot the simulator
+        run: nohup xcrun simctl boot "iPhone 17" >/dev/null 2>&1 &
 
       # -disableAutomaticPackageResolution builds the pinned versions or fails: a Package.resolved
       # out of date with project.yml breaks the build instead of being silently re-resolved.
