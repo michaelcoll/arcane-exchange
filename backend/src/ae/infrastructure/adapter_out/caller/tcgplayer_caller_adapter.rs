@@ -3,6 +3,7 @@ use crate::application::error::{AppError, InfraError};
 use crate::infrastructure::adapter_out::caller::http;
 use crate::infrastructure::adapter_out::caller::image_encoding::jpeg_to_webp;
 use async_trait::async_trait;
+use reqwest::StatusCode;
 
 /// Reads the product images of the TCGplayer CDN, a public but undocumented one (ADR-0023).
 pub struct TcgPlayerCallerAdapter {
@@ -27,9 +28,15 @@ impl TcgPlayerCaller for TcgPlayerCallerAdapter {
             "{}/product/{product_id}_in_1000x1000.jpg",
             self.cdn_base_url
         );
-        let Some(jpeg) = http::get_bytes_unless_not_found(&self.client, &url).await? else {
+        let response = self.client.get(&url).send().await?;
+        // The CDN answers 403, not 404, for an image it does not have.
+        if response.status() == StatusCode::FORBIDDEN {
+            return Ok(None);
+        }
+        let Some(response) = http::check_status(&url, response)? else {
             return Ok(None);
         };
+        let jpeg = response.bytes().await?;
         let webp = tokio::task::spawn_blocking(move || jpeg_to_webp(&jpeg))
             .await
             .map_err(|e| InfraError::CallError(format!("WebP encoding task failed: {e}")))??;
@@ -79,6 +86,22 @@ mod tests {
 
         let image = TcgPlayerCallerAdapter::new(server.uri())
             .get_product_image(1)
+            .await
+            .unwrap();
+
+        assert_eq!(image, None);
+    }
+
+    #[tokio::test]
+    async fn a_forbidden_image_is_a_missing_one() {
+        let server = MockServer::start().await;
+        Mock::given(path("/product/78307_in_1000x1000.jpg"))
+            .respond_with(ResponseTemplate::new(403))
+            .mount(&server)
+            .await;
+
+        let image = TcgPlayerCallerAdapter::new(server.uri())
+            .get_product_image(78307)
             .await
             .unwrap();
 
