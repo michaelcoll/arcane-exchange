@@ -55,6 +55,7 @@ use utoipa::OpenApi;
         super::collection::controller::validate_scan_batch,
         super::collection::controller::update_collection_entry,
         super::collection::controller::move_collection_entry,
+        super::collection::controller::clear_purchase_price,
         super::collection::controller::remove_collection_entry,
         super::binder::controller::list_binders,
         super::binder::controller::create_binder,

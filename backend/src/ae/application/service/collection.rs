@@ -1,5 +1,6 @@
 pub mod add_entry;
 pub mod attach_card_to_sealed_product;
+pub mod clear_purchase_price;
 pub mod get;
 pub mod get_card_import;
 pub mod get_entries;

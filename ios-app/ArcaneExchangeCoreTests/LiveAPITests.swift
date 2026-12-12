@@ -82,7 +82,7 @@ private enum MutationCall: String, CaseIterable, CustomTestStringConvertible {
     case createTrade, addTradeCard, removeTradeCard, acceptTrade, confirmTrade, abandonTrade
     case rateTrade, importCards, setTradeVisibility, setTradeRarityFilter, addTradeBinder, removeTradeBinder
     case createBinder, renameBinder, deleteBinder, addCollectionEntry, updateCollectionEntry, moveCollectionEntry
-    case removeCollectionEntry, setReceivingBinder
+    case removeCollectionEntry, clearPurchasePrice, setReceivingBinder
 
     static let reloadingTrades: [MutationCall] = [
         .createTrade, .addTradeCard, .removeTradeCard, .acceptTrade, .abandonTrade
@@ -91,7 +91,7 @@ private enum MutationCall: String, CaseIterable, CustomTestStringConvertible {
     static let reloadingTradesAndCollection: [MutationCall] = [.confirmTrade]
     static let reloadingCollection: [MutationCall] = [
         .createBinder, .renameBinder, .deleteBinder, .addCollectionEntry, .updateCollectionEntry,
-        .moveCollectionEntry, .removeCollectionEntry
+        .moveCollectionEntry, .removeCollectionEntry, .clearPurchasePrice
     ]
     static let reloadingNothing: [MutationCall] = [
         .rateTrade, .importCards, .setTradeVisibility, .setTradeRarityFilter, .addTradeBinder, .removeTradeBinder,
@@ -106,7 +106,7 @@ private enum MutationCall: String, CaseIterable, CustomTestStringConvertible {
         switch self {
         case .createTrade, .createBinder, .addCollectionEntry: 201
         case .importCards: 202
-        case .renameBinder, .updateCollectionEntry, .moveCollectionEntry, .setReceivingBinder: 200
+        case .renameBinder, .updateCollectionEntry, .moveCollectionEntry, .clearPurchasePrice, .setReceivingBinder: 200
         default: 204
         }
     }
@@ -116,7 +116,7 @@ private enum MutationCall: String, CaseIterable, CustomTestStringConvertible {
         case .createTrade: #"{"id":"t-1"}"#
         case .importCards: #"{"id":"imp-1"}"#
         case .createBinder, .renameBinder: #"{"copies":0,"id":"b-1","is_open":false,"name":"Bulk"}"#
-        case .addCollectionEntry, .updateCollectionEntry, .moveCollectionEntry: #"{"entries":[],"reserved_quantity":{"foil":0,"normal":0}}"#
+        case .addCollectionEntry, .updateCollectionEntry, .moveCollectionEntry, .clearPurchasePrice: #"{"entries":[],"reserved_quantity":{"foil":0,"normal":0}}"#
         case .setReceivingBinder: #"{"binder":null}"#
         default: nil
         }
@@ -176,6 +176,8 @@ private enum MutationCall: String, CaseIterable, CustomTestStringConvertible {
             _ = try await api.move_collection_entry(path: .init(id: "e-1"), body: .json(.init(quantity: 1))).ok
         case .removeCollectionEntry:
             _ = try await api.remove_collection_entry(path: .init(id: "e-1")).noContent
+        case .clearPurchasePrice:
+            _ = try await api.clear_purchase_price(path: .init(id: "e-1")).ok
         case .setReceivingBinder:
             _ = try await api.set_receiving_binder(body: .json(.init())).ok
         }

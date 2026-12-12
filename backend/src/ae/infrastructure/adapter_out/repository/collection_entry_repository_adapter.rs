@@ -751,6 +751,27 @@ impl CollectionEntryRepository for CollectionEntryRepositoryAdapter {
         Ok(entries)
     }
 
+    #[tracing::instrument(name = "collection_entry_repo.clear_purchase_price", skip_all, fields(sentry.op = "db"))]
+    async fn clear_purchase_price(
+        &self,
+        user_id: &UserId,
+        id: CollectionEntryId,
+    ) -> Result<CardEntries, AppError> {
+        let mut tx = self.pool.begin().await?;
+        let locked = lock_entry(&mut tx, user_id, id).await?;
+        let entry = locked.entry();
+
+        let cleared = EntryCopies {
+            purchase_price: None,
+            ..entry.copies()
+        };
+        write_copies(&mut tx, entry.id, &cleared).await?;
+
+        let entries = find_card_entries(&mut tx, user_id, &locked.card_id).await?;
+        tx.commit().await?;
+        Ok(entries)
+    }
+
     #[tracing::instrument(name = "collection_entry_repo.remove", skip_all, fields(sentry.op = "db"))]
     async fn remove(&self, user_id: &UserId, id: CollectionEntryId) -> Result<(), AppError> {
         let mut tx = self.pool.begin().await?;
@@ -2168,6 +2189,87 @@ mod tests {
                 .len(),
             2
         );
+    }
+
+    #[sqlx::test]
+    async fn clear_purchase_price_empties_the_price_and_keeps_the_copies(pool: PgPool) {
+        seed(&pool).await;
+        let id = insert_entry(&pool, USER, false, 3, Some(500), day(1), Some("A")).await;
+        let other = insert_entry(&pool, USER, true, 2, Some(900), day(2), None).await;
+        let adapter = adapter(pool);
+
+        let entries = adapter.clear_purchase_price(&user(), id).await.unwrap();
+
+        let cleared = entries.entries.iter().find(|e| e.id == id).unwrap();
+        assert_eq!(cleared.purchase_price, None);
+        assert_eq!(cleared.quantity, 3);
+        assert_eq!(cleared.added_at, day(1));
+        assert_eq!(cleared.binder.as_ref().unwrap().name, "A");
+        let untouched = entries.entries.iter().find(|e| e.id == other).unwrap();
+        assert_eq!(untouched.purchase_price, Some(900));
+    }
+
+    #[sqlx::test]
+    async fn clear_purchase_price_accepts_an_entry_without_price(pool: PgPool) {
+        seed(&pool).await;
+        let id = insert_entry(&pool, USER, false, 1, None, day(1), None).await;
+
+        let entries = adapter(pool)
+            .clear_purchase_price(&user(), id)
+            .await
+            .unwrap();
+
+        assert_eq!(entries.entries.len(), 1);
+        assert_eq!(entries.entries[0].purchase_price, None);
+    }
+
+    #[sqlx::test]
+    async fn clear_purchase_price_leaves_the_purchases_and_ignores_the_committed_copies(
+        pool: PgPool,
+    ) {
+        seed(&pool).await;
+        let id = insert_entry(&pool, USER, false, 2, Some(500), day(1), None).await;
+        commit(&pool, "FULLY_ACCEPTED", false, 2).await;
+        sqlx::query(
+            "INSERT INTO purchase (user_id, kind, amount_cents, purchased_on)
+             VALUES ($1, 'single_card', 1000, '2026-01-01')",
+        )
+        .bind(USER)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let entries = adapter(pool.clone())
+            .clear_purchase_price(&user(), id)
+            .await
+            .unwrap();
+
+        assert_eq!(entries.entries[0].purchase_price, None);
+        let purchases: (i64, i64) =
+            sqlx::query_as("SELECT count(*), sum(amount_cents)::bigint FROM purchase")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(purchases, (1, 1000));
+    }
+
+    #[sqlx::test]
+    async fn clear_purchase_price_refuses_an_unknown_entry_and_another_players(pool: PgPool) {
+        seed(&pool).await;
+        let foreign = insert_entry(&pool, OTHER, false, 1, Some(500), day(1), None).await;
+        let adapter = adapter(pool.clone());
+
+        for id in [foreign, CollectionEntryId(Uuid::new_v4())] {
+            let error = adapter.clear_purchase_price(&user(), id).await.unwrap_err();
+            assert_eq!(error.code(), "collection_entry_not_found");
+        }
+        let kept: Option<i32> =
+            sqlx::query_scalar("SELECT purchase_price FROM collection_entry WHERE id = $1")
+                .bind(foreign.0)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(kept, Some(500));
     }
 
     #[sqlx::test]

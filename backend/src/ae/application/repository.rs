@@ -706,6 +706,19 @@ pub trait CollectionEntryRepository: Send + Sync {
         quantity: Option<u8>,
     ) -> Result<CardEntries, AppError>;
 
+    /// Empties the purchase price of the entry and returns the entries of its card. The entry
+    /// keeps its copies, binder and added date, and no Purchase changes. An entry without price
+    /// is returned as is. The owned copies do not change, so no reservation guard applies.
+    ///
+    /// # Errors
+    ///
+    /// `CollectionEntryNotFound` when the entry is absent or another player's.
+    async fn clear_purchase_price(
+        &self,
+        user_id: &UserId,
+        id: CollectionEntryId,
+    ) -> Result<CardEntries, AppError>;
+
     /// Removes the entry, under the same guard and transaction as [`Self::update`].
     ///
     /// # Errors

@@ -16,6 +16,7 @@ use crate::application::service::catalog::scan_index::ScanIndexService;
 use crate::application::service::catalog::trend_prices::TrendPricesService;
 use crate::application::service::collection::add_entry::AddCollectionEntryService;
 use crate::application::service::collection::attach_card_to_sealed_product::AttachCardToSealedProductService;
+use crate::application::service::collection::clear_purchase_price::ClearPurchasePriceService;
 use crate::application::service::collection::get::CollectionService;
 use crate::application::service::collection::get_card_import::CardImportQueryService;
 use crate::application::service::collection::get_entries::GetCollectionEntriesService;
@@ -70,20 +71,20 @@ use crate::application::token_validator::TokenValidator;
 use crate::application::use_case::ValidateScanBatchUseCase;
 use crate::application::use_case::{
     AbandonTradeUseCase, AcceptTradeUseCase, AddCollectionEntryUseCase, AddTradeBinderUseCase,
-    AddTradeCardUseCase, AutocompleteUsersUseCase, ConfirmTradeUseCase, CreateBinderUseCase,
-    CreateCardUseCase, CreateTradeUseCase, DeleteBinderUseCase, EnqueueCardImageUpdateUseCase,
-    EnqueueInclusionRateUpdateUseCase, GetCardImportUseCase, GetCardOffersUseCase,
-    GetCardPriceHistoryUseCase, GetCollectionEntriesUseCase, GetCollectionPriceHistoryUseCase,
-    GetCollectionStatsUseCase, GetCollectionUseCase, GetCollectionVisibilityUseCase,
-    GetRarityTradeFiltersUseCase, GetReceivingBinderUseCase, GetSetUseCase, GetShowcaseUseCase,
-    GetTradeBindersUseCase, GetTradeUseCase, GetUserProfileUseCase, ImportCardUseCase,
-    ImportPriceUseCase, ListBindersUseCase, ListSetsUseCase, ListTradesUseCase,
-    MoveCollectionEntryUseCase, RateTradeUseCase, RegisterUserUseCase,
-    RemoveCollectionEntryUseCase, RemoveTradeBinderUseCase, RemoveTradeCardUseCase,
-    RenameBinderUseCase, RunCardImportUseCase, ScanIndexUseCase, SearchCardsUseCase,
-    SearchSetsUseCase, SetCollectionVisibilityUseCase, SetRarityTradeFilterUseCase,
-    SetReceivingBinderUseCase, StatsUseCase, TrendPricesUseCase, UpdateCatalogUseCase,
-    UpdateCollectionEntryUseCase,
+    AddTradeCardUseCase, AutocompleteUsersUseCase, ClearPurchasePriceUseCase, ConfirmTradeUseCase,
+    CreateBinderUseCase, CreateCardUseCase, CreateTradeUseCase, DeleteBinderUseCase,
+    EnqueueCardImageUpdateUseCase, EnqueueInclusionRateUpdateUseCase, GetCardImportUseCase,
+    GetCardOffersUseCase, GetCardPriceHistoryUseCase, GetCollectionEntriesUseCase,
+    GetCollectionPriceHistoryUseCase, GetCollectionStatsUseCase, GetCollectionUseCase,
+    GetCollectionVisibilityUseCase, GetRarityTradeFiltersUseCase, GetReceivingBinderUseCase,
+    GetSetUseCase, GetShowcaseUseCase, GetTradeBindersUseCase, GetTradeUseCase,
+    GetUserProfileUseCase, ImportCardUseCase, ImportPriceUseCase, ListBindersUseCase,
+    ListSetsUseCase, ListTradesUseCase, MoveCollectionEntryUseCase, RateTradeUseCase,
+    RegisterUserUseCase, RemoveCollectionEntryUseCase, RemoveTradeBinderUseCase,
+    RemoveTradeCardUseCase, RenameBinderUseCase, RunCardImportUseCase, ScanIndexUseCase,
+    SearchCardsUseCase, SearchSetsUseCase, SetCollectionVisibilityUseCase,
+    SetRarityTradeFilterUseCase, SetReceivingBinderUseCase, StatsUseCase, TrendPricesUseCase,
+    UpdateCatalogUseCase, UpdateCollectionEntryUseCase,
 };
 use crate::application::use_case::{
     AttachCardToSealedProductUseCase, CreateSealedProductUseCase, DeletePurchaseUseCase,
@@ -187,6 +188,7 @@ pub struct AppState {
     pub validate_scan_batch_use_case: Arc<dyn ValidateScanBatchUseCase>,
     pub update_collection_entry_use_case: Arc<dyn UpdateCollectionEntryUseCase>,
     pub move_collection_entry_use_case: Arc<dyn MoveCollectionEntryUseCase>,
+    pub clear_purchase_price_use_case: Arc<dyn ClearPurchasePriceUseCase>,
     pub remove_collection_entry_use_case: Arc<dyn RemoveCollectionEntryUseCase>,
     pub list_binders_use_case: Arc<dyn ListBindersUseCase>,
     pub create_binder_use_case: Arc<dyn CreateBinderUseCase>,
@@ -427,6 +429,9 @@ fn create_app_state(
             repos.collection_entry.clone(),
             card_prices_refresh.clone(),
         ));
+    let clear_purchase_price_service: Arc<dyn ClearPurchasePriceUseCase> = Arc::new(
+        ClearPurchasePriceService::new(repos.collection_entry.clone(), card_prices_refresh.clone()),
+    );
     let remove_collection_entry_service: Arc<dyn RemoveCollectionEntryUseCase> =
         Arc::new(RemoveCollectionEntryService::new(
             repos.collection_entry.clone(),
@@ -553,6 +558,7 @@ fn create_app_state(
         validate_scan_batch_use_case: validate_scan_batch_service,
         update_collection_entry_use_case: update_collection_entry_service,
         move_collection_entry_use_case: move_collection_entry_service,
+        clear_purchase_price_use_case: clear_purchase_price_service,
         remove_collection_entry_use_case: remove_collection_entry_service,
         list_binders_use_case: list_binders_service,
         create_binder_use_case: create_binder_service,

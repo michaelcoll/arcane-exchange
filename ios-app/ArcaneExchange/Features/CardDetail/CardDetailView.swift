@@ -56,11 +56,14 @@ struct CardDetailView: View {
             }
         }
         .sheet(item: $entrySheet) { entrySheet in
-            CollectionEntrySheet(model: sheetModel(for: entrySheet)) {
-                self.entrySheet = nil
-                Task { await model.loadCollection() }
-                importSignal.collectionChanged()
-            }
+            CollectionEntrySheet(
+                model: sheetModel(for: entrySheet),
+                onSaved: {
+                    self.entrySheet = nil
+                    collectionDidChange()
+                },
+                onChanged: collectionDidChange
+            )
         }
         .task { await model.loadHistory() }
         .task { await model.loadSetName() }
@@ -108,6 +111,11 @@ struct CardDetailView: View {
             }
             .padding(.vertical, 12)
         }
+    }
+
+    private func collectionDidChange() {
+        Task { await model.loadCollection() }
+        importSignal.collectionChanged()
     }
 
     private func sheetModel(for entrySheet: EntrySheet) -> CollectionEntrySheetViewModel {

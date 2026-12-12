@@ -22,8 +22,8 @@ use crate::application::use_case::MockValidateScanBatchUseCase;
 use crate::application::use_case::{
     MockAbandonTradeUseCase, MockAcceptTradeUseCase, MockAddCollectionEntryUseCase,
     MockAddTradeBinderUseCase, MockAddTradeCardUseCase, MockAutocompleteUsersUseCase,
-    MockConfirmTradeUseCase, MockCreateBinderUseCase, MockCreateTradeUseCase,
-    MockDeleteBinderUseCase, MockEnqueueCardImageUpdateUseCase,
+    MockClearPurchasePriceUseCase, MockConfirmTradeUseCase, MockCreateBinderUseCase,
+    MockCreateTradeUseCase, MockDeleteBinderUseCase, MockEnqueueCardImageUpdateUseCase,
     MockEnqueueInclusionRateUpdateUseCase, MockGetCardImportUseCase, MockGetCardOffersUseCase,
     MockGetCardPriceHistoryUseCase, MockGetCollectionEntriesUseCase,
     MockGetCollectionPriceHistoryUseCase, MockGetCollectionStatsUseCase, MockGetCollectionUseCase,
@@ -219,6 +219,7 @@ impl AppState {
             validate_scan_batch_use_case: Arc::new(MockValidateScanBatchUseCase::new()),
             update_collection_entry_use_case: Arc::new(MockUpdateCollectionEntryUseCase::new()),
             move_collection_entry_use_case: Arc::new(MockMoveCollectionEntryUseCase::new()),
+            clear_purchase_price_use_case: Arc::new(MockClearPurchasePriceUseCase::new()),
             remove_collection_entry_use_case: Arc::new(MockRemoveCollectionEntryUseCase::new()),
             list_binders_use_case: Arc::new(MockListBindersUseCase::new()),
             create_binder_use_case: Arc::new(MockCreateBinderUseCase::new()),

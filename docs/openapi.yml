@@ -696,6 +696,39 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
+  /collection/entries/{id}/purchase-price:
+    delete:
+      tags:
+      - collection
+      operationId: clear_purchase_price
+      parameters:
+      - name: id
+        in: path
+        description: Collection entry id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The entries of the card, after the purchase price of the entry is emptied. An entry without purchase price is returned as is. No Purchase is created or changed, and copies committed to accepted trades do not block it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardEntriesResponse'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Entry not found, or not owned by the caller (`collection_entry_not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearer_auth: []
   /collection/import:
     get:
       tags:
