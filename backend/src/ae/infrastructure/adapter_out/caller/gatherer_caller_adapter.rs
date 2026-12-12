@@ -93,8 +93,8 @@ fn parse_page(html: &str) -> Option<GathererPage> {
     Some(GathererPage { front_url, back })
 }
 
-/// The page data is streamed by Next.js as `self.__next_f.push([1,"<chunk>"])` scripts; their
-/// concatenated chunks form lines of `<hex id>:<JSON>`.
+/// The page data is streamed by Next.js as `self.__next_f.push([1,"<chunk>"])` scripts; this
+/// returns the chunk of one of them. The concatenated chunks are the records read by `records`.
 fn flight_chunk(script: &str) -> Option<String> {
     let arguments = script
         .trim()
@@ -111,8 +111,8 @@ fn flight_chunk(script: &str) -> Option<String> {
 /// Finds, in the page data, the card whose front image is `front_url` (the page also lists other
 /// printings) and reads its back from its `compositeCard`.
 fn find_back(payload: &str, front_url: &str) -> Back {
-    for line in payload.lines() {
-        let Some((id, json)) = line.split_once(':') else {
+    for record in records(payload) {
+        let Some((id, json)) = record.split_once(':') else {
             continue;
         };
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -133,6 +133,40 @@ fn find_back(payload: &str, front_url: &str) -> Back {
         }
     }
     Back::Unreadable
+}
+
+/// Splits the page data into records. A record ends at a line break, except a long text block
+/// (`<hex id>:T<hex length>,<text>`), which spans exactly `length` bytes of UTF-8 and has no line
+/// break after it. Text blocks are skipped; a length that overruns the data or ends inside a
+/// character stops the reading.
+fn records(payload: &str) -> Vec<&str> {
+    let mut records = Vec::new();
+    let mut rest = payload;
+    while !rest.is_empty() {
+        if let Some(block_len) = text_block_len(rest) {
+            let Some(after) = rest.get(block_len..) else {
+                break;
+            };
+            rest = after;
+            continue;
+        }
+        let (record, after) = rest.split_once('\n').unwrap_or((rest, ""));
+        records.push(record);
+        rest = after;
+    }
+    records
+}
+
+/// The total byte length (header included) of the text block `rest` starts with, if it does.
+fn text_block_len(rest: &str) -> Option<usize> {
+    let hex_prefix = |s: &str| s.bytes().take_while(u8::is_ascii_hexdigit).count();
+    let id_len = hex_prefix(rest);
+    let after_id = rest[id_len..].strip_prefix(":T").filter(|_| id_len > 0)?;
+    let length_len = hex_prefix(after_id);
+    after_id[length_len..].strip_prefix(',')?;
+    let length = usize::from_str_radix(&after_id[..length_len], 16).ok()?;
+    let header_len = id_len + ":T".len() + length_len + ",".len();
+    header_len.checked_add(length)
 }
 
 fn find_card<'a>(value: &'a Value, front_url: &str) -> Option<&'a Value> {
@@ -224,6 +258,11 @@ mod tests {
     /// A card page as Gatherer serves it: the `og:image` meta tag, and the page data streamed as
     /// Next.js flight chunks, listing the card (optionally double-faced) and another printing.
     fn page_html(front_url: &str, composite: Option<Value>) -> String {
+        page_html_after(front_url, composite, "")
+    }
+
+    /// Like `page_html`, with `before_card` streamed right ahead of the card's line.
+    fn page_html_after(front_url: &str, composite: Option<Value>, before_card: &str) -> String {
         let card = serde_json::json!({
             "setCode": "ISD",
             "cardNumber": "51",
@@ -253,7 +292,7 @@ mod tests {
         format!(
             r#"<html><head><meta property="og:image" content="{front_url}"/></head><body>
             <script>self.__next_f.push([0])</script>{}{}</body></html>"#,
-            script("0:{\"P\":null}\n"),
+            script(&format!("0:{{\"P\":null}}\n{before_card}")),
             script(first) + &script(second),
         )
     }
@@ -377,6 +416,108 @@ mod tests {
         let payload = format!("no separator\nHL:[\"not an id\"]\n1b:not json\n1c:{card}\n");
 
         assert_eq!(find_back(&payload, "FRONT"), Back::Url("BACK".to_string()));
+    }
+
+    fn text_block(text: &str) -> String {
+        format!("2b:T{:x},{text}", text.len())
+    }
+
+    /// `get_card` on a page whose data has `block` right ahead of the card's line.
+    async fn get_card_after(
+        block: &str,
+        composite: impl Fn(&str) -> Option<Value>,
+    ) -> Result<GathererLookup, AppError> {
+        let server = MockServer::start().await;
+        let front_url = format!("{}/Cards/medium/FRONT.webp", server.uri());
+        let back_url = format!("{}/Cards/medium/BACK.webp", server.uri());
+        mount(
+            &server,
+            "/ISD/fr-fr/51/delver-of-secrets",
+            ResponseTemplate::new(200).set_body_string(page_html_after(
+                &front_url,
+                composite(&back_url),
+                block,
+            )),
+        )
+        .await;
+        mount(
+            &server,
+            "/Cards/medium/FRONT.webp",
+            ResponseTemplate::new(200).set_body_bytes(b"front".to_vec()),
+        )
+        .await;
+        mount(
+            &server,
+            "/Cards/medium/BACK.webp",
+            ResponseTemplate::new(200).set_body_bytes(b"back".to_vec()),
+        )
+        .await;
+
+        GathererCallerAdapter::new(server.uri())
+            .get_card(
+                SetCode::new("ISD"),
+                "51".to_string(),
+                LanguageCode::FR,
+                "Delver of Secrets".to_string(),
+            )
+            .await
+    }
+
+    async fn assert_front_read_after_text(text: &str) {
+        let images = found(get_card_after(&text_block(text), |_| None).await.unwrap());
+
+        assert_eq!(
+            images,
+            CardImages {
+                front: b"front".to_vec(),
+                back: None,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn get_card_reads_a_page_whose_text_block_precedes_the_card_line() {
+        assert_front_read_after_text("A long rules text.").await;
+    }
+
+    #[tokio::test]
+    async fn get_card_reads_a_page_whose_accented_text_block_precedes_the_card_line() {
+        assert_front_read_after_text("Un texte de règles — « é »").await;
+    }
+
+    #[tokio::test]
+    async fn get_card_reads_a_page_whose_text_block_with_a_line_break_precedes_the_card_line() {
+        assert_front_read_after_text("first line\nsecond line").await;
+    }
+
+    #[tokio::test]
+    async fn get_card_finds_the_back_after_a_text_block() {
+        let lookup = get_card_after(&text_block("plain text"), |back_url| {
+            double_faced(Some(back_url))
+        })
+        .await
+        .unwrap();
+
+        assert_eq!(found(lookup).back, Some(b"back".to_vec()));
+    }
+
+    #[tokio::test]
+    async fn get_card_fails_without_panic_on_an_inconsistent_text_length() {
+        let blocks = [
+            // Past the end of the data.
+            "2b:Tffff,short",
+            // Ending in the middle of the two-byte "é".
+            "2b:T1,é",
+            // Empty, non-hexadecimal and overflowing lengths.
+            "2b:T,short",
+            "2b:Tzz,short",
+            "2b:Tffffffffffffffffffffffff,short",
+        ];
+        for block in blocks {
+            let result = get_card_after(block, |_| None).await;
+
+            assert!(result.is_err(), "{block}");
+        }
     }
 
     #[tokio::test]
