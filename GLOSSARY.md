@@ -229,8 +229,9 @@ _Avoid_ : binder actif, binder public
 **Binder de réception** :
 Le binder où arrivent les cartes reçues par Transfert, choisi par le joueur dans ses réglages. À défaut
 de choix, ou si le binder choisi a été supprimé, c'est un binder nommé `trades`, créé à la première
-réception et fermé à l'échange.
-_Avoid_ : binder d'arrivée, inbox
+réception et fermé à l'échange. C'est aussi le binder proposé quand le joueur ajoute une carte à la
+main ; sans choix de sa part, l'ajout propose de ne ranger la carte dans aucun binder.
+_Avoid_ : binder d'arrivée, inbox, binder par défaut, binder de vente
 
 **Filtre de rareté** :
 Le réglage, par rareté, indiquant si elle est ouverte à l'échange et combien d'exemplaires le joueur

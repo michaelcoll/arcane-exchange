@@ -41,6 +41,13 @@ private func stubBinders(_ api: FakeAPI, _ binders: [Binder]) {
 }
 
 @MainActor
+private func stubReceivingBinder(_ api: FakeAPI, id: String?) {
+    api.onGetReceivingBinder = { _ in
+        .ok(.init(body: .json(.init(binder: id.map { ReceivingBinder(id: $0, name: $0) }))))
+    }
+}
+
+@MainActor
 private func stubHistory(_ api: FakeAPI, foil expected: Bool, trend: Int) {
     api.onGetCardPriceHistory = { input in
         #expect(input.query.foil == expected)
@@ -78,10 +85,9 @@ struct CollectionEntrySheetViewModelTests {
     private func adding(
         foil: Bool = false,
         trend: Int32? = nil,
-        api: FakeAPI = FakeAPI(),
-        defaults: UserDefaults = isolatedDefaults()
+        api: FakeAPI = FakeAPI()
     ) -> CollectionEntrySheetViewModel {
-        CollectionEntrySheetViewModel(card: testCard(foil: foil), trend: trend, api: api, defaults: defaults)
+        CollectionEntrySheetViewModel(card: testCard(foil: foil), trend: trend, api: api)
     }
 
     private func editing(
@@ -113,8 +119,7 @@ struct CollectionEntrySheetViewModelTests {
                 rarityCode: "C"
             ),
             trend: nil,
-            api: FakeAPI(),
-            defaults: isolatedDefaults()
+            api: FakeAPI()
         )
 
         #expect(unknown.language == .default)
@@ -296,22 +301,15 @@ struct CollectionEntrySheetViewModelTests {
         #expect(api.calls.isEmpty)
     }
 
-    @Test func aRefusedAdditionShowsTheTranslatedErrorAndRemembersNothing() async {
-        let defaults = isolatedDefaults()
+    @Test func aRefusedAdditionShowsTheTranslatedError() async {
         let api = FakeAPI()
         api.onAddCollectionEntry = { _ in throw APIError(code: "card_not_in_catalog", status: 404) }
-        stubBinders(api, [binder("b-1", "Trade")])
-        let sheet = adding(api: api, defaults: defaults)
-        await sheet.loadBinders()
-        sheet.binderID = "b-1"
+        let sheet = adding(api: api)
 
         let accepted = await sheet.submit()
 
         #expect(!accepted)
         #expect(sheet.writeError == "Cette carte n'existe pas dans le catalogue.")
-        let next = adding(api: api, defaults: defaults)
-        await next.loadBinders()
-        #expect(next.binderID == nil)
     }
 
     @Test func aCancelledAdditionShowsNoError() async {
@@ -325,9 +323,44 @@ struct CollectionEntrySheetViewModelTests {
         #expect(sheet.writeError == nil)
     }
 
-    @Test func aNewAdditionStartsWithoutBinder() async {
+    @Test func anAdditionOpensOnTheReceivingBinder() async {
+        let api = FakeAPI()
+        stubBinders(api, [binder("b-1", "Trade"), binder("b-2", "Réserve")])
+        stubReceivingBinder(api, id: "b-2")
+        let sheet = adding(api: api)
+
+        await sheet.loadBinders()
+
+        #expect(sheet.binders.map(\.name) == ["Trade", "Réserve"])
+        #expect(sheet.binderID == "b-2")
+    }
+
+    @Test func anAdditionOpensOnNoBinderWithoutReceivingBinder() async {
         let api = FakeAPI()
         stubBinders(api, [binder("b-1", "Trade")])
+        stubReceivingBinder(api, id: nil)
+        let sheet = adding(api: api)
+
+        await sheet.loadBinders()
+
+        #expect(sheet.binderID == nil)
+    }
+
+    @Test func aReceivingBinderMissingFromTheListFallsBackOnNoBinder() async {
+        let api = FakeAPI()
+        stubBinders(api, [binder("b-1", "Trade")])
+        stubReceivingBinder(api, id: "b-gone")
+        let sheet = adding(api: api)
+
+        await sheet.loadBinders()
+
+        #expect(sheet.binderID == nil)
+    }
+
+    @Test func aFailedReadOfTheReceivingBinderKeepsTheBindersAndNoBinder() async {
+        let api = FakeAPI()
+        stubBinders(api, [binder("b-1", "Trade")])
+        api.onGetReceivingBinder = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
         let sheet = adding(api: api)
 
         await sheet.loadBinders()
@@ -336,74 +369,27 @@ struct CollectionEntrySheetViewModelTests {
         #expect(sheet.binderID == nil)
     }
 
-    @Test func theLastBinderUsedIsTheNextDefault() async {
-        let defaults = isolatedDefaults()
+    @Test func aBinderChosenBeforeTheReadsIsNotOverwritten() async {
         let api = FakeAPI()
-        api.onAddCollectionEntry = { _ in added }
         stubBinders(api, [binder("b-1", "Trade"), binder("b-2", "Réserve")])
-        let first = adding(api: api, defaults: defaults)
-        await first.loadBinders()
-        first.binderID = "b-2"
-        _ = await first.submit()
+        stubReceivingBinder(api, id: "b-2")
+        let sheet = adding(api: api)
 
-        let second = adding(api: api, defaults: defaults)
-        await second.loadBinders()
+        sheet.binderID = "b-1"
+        await sheet.loadBinders()
 
-        #expect(second.binderID == "b-2")
+        #expect(sheet.binderID == "b-1")
     }
 
-    @Test func aDeletedBinderFallsBackOnNoBinder() async {
-        let defaults = isolatedDefaults()
+    @Test func editingKeepsTheBinderOfTheEntryWhateverTheReceivingBinder() async {
         let api = FakeAPI()
-        api.onAddCollectionEntry = { _ in added }
-        stubBinders(api, [binder("b-1", "Trade")])
-        let first = adding(api: api, defaults: defaults)
-        await first.loadBinders()
-        first.binderID = "b-1"
-        _ = await first.submit()
-        stubBinders(api, [])
+        stubBinders(api, [binder("b-Réserve", "Réserve"), binder("b-2", "Trade")])
+        stubReceivingBinder(api, id: "b-2")
+        let sheet = editing(entry(binder: "Réserve"), api: api)
 
-        let second = adding(api: api, defaults: defaults)
-        await second.loadBinders()
+        await sheet.loadBinders()
 
-        #expect(second.binderID == nil)
-    }
-
-    @Test func addingWithoutBinderForgetsTheLastBinder() async {
-        let defaults = isolatedDefaults()
-        let api = FakeAPI()
-        api.onAddCollectionEntry = { _ in added }
-        stubBinders(api, [binder("b-1", "Trade")])
-        let first = adding(api: api, defaults: defaults)
-        await first.loadBinders()
-        first.binderID = "b-1"
-        _ = await first.submit()
-        let second = adding(api: api, defaults: defaults)
-        await second.loadBinders()
-        second.binderID = nil
-        _ = await second.submit()
-
-        let third = adding(api: api, defaults: defaults)
-        await third.loadBinders()
-
-        #expect(third.binderID == nil)
-    }
-
-    @Test func aBinderChosenBeforeTheBindersAreReadIsNotOverwritten() async {
-        let defaults = isolatedDefaults()
-        let api = FakeAPI()
-        api.onAddCollectionEntry = { _ in added }
-        stubBinders(api, [binder("b-1", "Trade"), binder("b-2", "Réserve")])
-        let first = adding(api: api, defaults: defaults)
-        await first.loadBinders()
-        first.binderID = "b-2"
-        _ = await first.submit()
-
-        let second = adding(api: api, defaults: defaults)
-        second.binderID = "b-1"
-        await second.loadBinders()
-
-        #expect(second.binderID == "b-1")
+        #expect(sheet.binderID == "b-Réserve")
     }
 
     @Test func aFailedReadOfTheBindersLeavesNoBinder() async {
@@ -588,17 +574,16 @@ struct CollectionEntrySheetViewModelTests {
         #expect(sheet.writeError?.contains("réservées") == true)
     }
 
-    @Test func editingNeverReadsOrWritesTheLastBinder() async {
+    @Test func savingAnEditKeepsTheBinderOfTheEntry() async {
         let api = FakeAPI()
         api.onUpdateCollectionEntry = { _ in .ok(.init(body: .json(answered))) }
-        stubBinders(api, [binder("b-1", "Trade")])
         let sheet = editing(entry(binder: "Réserve"), api: api)
-        await sheet.loadBinders()
+        sheet.quantity = 2
+
+        _ = await sheet.submit()
 
         #expect(sheet.binderID == "b-Réserve")
-        sheet.quantity = 2
-        _ = await sheet.submit()
-        #expect(sheet.binderID == "b-Réserve")
+        #expect(api.calls == ["update_collection_entry"])
     }
 
     @Test func choosingAnotherBinderSwitchesToAMoveOfAllTheCopies() {

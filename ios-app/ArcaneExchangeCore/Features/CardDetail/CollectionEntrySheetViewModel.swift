@@ -6,7 +6,7 @@ import Foundation
 /// price per copy and binder, plus the language of an addition. One sheet, one button to
 /// validate, whose title says what it does (`action`).
 ///
-/// An addition opens on the finish and the language of the card, and on the binder last used.
+/// An addition opens on the finish and the language of the card, and on the receiving binder.
 /// An edit opens on the values of the entry. Choosing another binder than the entry's turns the
 /// edit into a move: the other fields go back to the entry's values and are locked. The copies
 /// never come from a sealed product. A write answers nothing here: the screen reads its entries
@@ -30,7 +30,6 @@ package final class CollectionEntrySheetViewModel {
 
     private let mode: Mode
     private let api: any APIProtocol
-    private let memory: DeviceMemory
 
     private var chosenQuantity = 1
     private var chosenFoil = false
@@ -53,10 +52,9 @@ package final class CollectionEntrySheetViewModel {
     package var writeError: String?
 
     /// Adds copies of `card`; `trend` is the one the card screen already has for its finish.
-    package init(card: CardBaseInfo, trend: Int32?, api: any APIProtocol, defaults: UserDefaults = .standard) {
+    package init(card: CardBaseInfo, trend: Int32?, api: any APIProtocol) {
         mode = .add(card)
         self.api = api
-        memory = DeviceMemory(defaults: defaults)
         chosenFoil = card.foil
         language = CardLanguage(rawValue: card.languageCode.uppercased()) ?? .default
         trends[card.foil] = trend.map(Int.init)
@@ -66,7 +64,6 @@ package final class CollectionEntrySheetViewModel {
     package init(entry: CollectionEntryDetail, api: any APIProtocol) {
         mode = .edit(entry)
         self.api = api
-        memory = DeviceMemory(defaults: .standard)
         chosenBinderID = entry.binder?.id
         restoreValues(of: entry)
     }
@@ -243,14 +240,23 @@ package final class CollectionEntrySheetViewModel {
         }
     }
 
-    /// Reads the binders. An addition then picks the one last used when it still exists and the
-    /// player has not chosen one meanwhile.
+    /// Reads the binders. An addition also reads the receiving binder, in parallel so the list
+    /// does not wait for it, and opens on it when it is still in the list and the player has not
+    /// chosen a binder meanwhile.
     package func loadBinders() async {
+        async let receiving = receivingBinderID()
         // A failed read leaves "Sans binder" as the only choice.
         binders = await api.bindersOrEmpty()
-        guard case .add = mode, !hasChosenBinder else { return }
-        let remembered = memory.read(String.self, for: PlayerKey.addCardBinder)
-        chosenBinderID = binders.contains { $0.id == remembered } ? remembered : nil
+        guard case .add = mode else { return }
+        let receivingID = await receiving
+        guard !hasChosenBinder else { return }
+        chosenBinderID = binders.contains { $0.id == receivingID } ? receivingID : nil
+    }
+
+    /// The receiving binder of the player; `nil` when they have none or the setting is unreadable.
+    private func receivingBinderID() async -> String? {
+        guard case .add = mode else { return nil }
+        return try? await api.get_receiving_binder().ok.body.json.binder?.id
     }
 
     /// Writes what the action says: adds, edits or moves. Returns whether it was accepted, so
@@ -287,11 +293,6 @@ package final class CollectionEntrySheetViewModel {
             set_code: card.setCode
         )
         _ = try await api.add_collection_entry(body: .json(body)).created
-        if let binderID {
-            memory.write(binderID, for: PlayerKey.addCardBinder)
-        } else {
-            memory.remove(PlayerKey.addCardBinder)
-        }
     }
 
     private func update(_ entry: CollectionEntryDetail) async throws {
