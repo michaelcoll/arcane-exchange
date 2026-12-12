@@ -78,21 +78,26 @@ fn card_slugs(card_name: &str) -> Vec<String> {
 }
 
 /// The page name EDHREC gives a card or a face: lowercase, words joined by hyphens, accents
-/// folded and other punctuation dropped.
+/// and macrons folded and other punctuation dropped. A run of spaces, hyphens and slashes is one
+/// hyphen, even when dropped punctuation separates them; a trailing hyphen is kept.
 fn card_slug(name: &str) -> String {
     let mut slug = String::new();
     for c in name.chars().flat_map(char::to_lowercase) {
         match c {
             'a'..='z' | '0'..='9' => slug.push(c),
-            ' ' | '-' => slug.push('-'),
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => slug.push('a'),
+            ' ' | '-' | '/' => {
+                if !slug.ends_with('-') {
+                    slug.push('-');
+                }
+            }
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' => slug.push('a'),
             'æ' => slug.push_str("ae"),
             'ç' => slug.push('c'),
-            'è' | 'é' | 'ê' | 'ë' => slug.push('e'),
-            'ì' | 'í' | 'î' | 'ï' => slug.push('i'),
+            'è' | 'é' | 'ê' | 'ë' | 'ē' => slug.push('e'),
+            'ì' | 'í' | 'î' | 'ï' | 'ī' => slug.push('i'),
             'ñ' => slug.push('n'),
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' => slug.push('o'),
-            'ù' | 'ú' | 'û' | 'ü' => slug.push('u'),
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ō' => slug.push('o'),
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' => slug.push('u'),
             _ => {}
         }
     }
@@ -147,6 +152,10 @@ impl EdhRecCallerAdapter {
             StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
         ) {
             self.back_off(status, url).await;
+        }
+        // EDHREC's CDN answers 403, not 404, for a page it does not have.
+        if status == StatusCode::FORBIDDEN {
+            return Ok(None);
         }
         let Some(response) = http::check_status(url, response)? else {
             return Ok(None);
@@ -224,6 +233,108 @@ mod tests {
             .unwrap();
 
         assert_eq!(rate, None);
+    }
+
+    #[tokio::test]
+    async fn a_forbidden_card_page_is_not_found() {
+        let server = MockServer::start().await;
+        serve(
+            &server,
+            "/pages/cards/sol-ring.json",
+            ResponseTemplate::new(403),
+        )
+        .await;
+
+        let rate = create_adapter(server.uri())
+            .get_inclusion_rate("Sol Ring".to_string())
+            .await
+            .unwrap();
+
+        assert_eq!(rate, None);
+    }
+
+    #[tokio::test]
+    async fn a_card_is_read_on_the_page_named_after_its_slug() {
+        let names_and_pages = [
+            ("Krang & Shredder", "krang-shredder"),
+            ("I'm a Doctor, Not a . . .", "im-a-doctor-not-a-"),
+            ("Set Phasers to . . .", "set-phasers-to-"),
+            ("Bespoke Bō", "bespoke-bo"),
+            ("SP//dr, Piloted by Peni", "sp-dr-piloted-by-peni"),
+        ];
+        for (name, slug) in names_and_pages {
+            let server = MockServer::start().await;
+            serve(
+                &server,
+                &format!("/pages/cards/{slug}.json"),
+                ResponseTemplate::new(200).set_body_string(page(3, 30)),
+            )
+            .await;
+
+            let rate = create_adapter(server.uri())
+                .get_inclusion_rate(name.to_string())
+                .await
+                .unwrap();
+
+            assert_eq!(rate.map(|r| r.num_decks), Some(3), "{name}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_403_on_the_front_face_page_leads_to_the_full_name_page() {
+        let server = MockServer::start().await;
+        serve(
+            &server,
+            "/pages/cards/fire.json",
+            ResponseTemplate::new(403),
+        )
+        .await;
+        serve(
+            &server,
+            "/pages/cards/fire-ice.json",
+            ResponseTemplate::new(200).set_body_string(page(10, 100)),
+        )
+        .await;
+
+        let rate = create_adapter(server.uri())
+            .get_inclusion_rate("Fire // Ice".to_string())
+            .await
+            .unwrap();
+
+        assert_eq!(rate.map(|r| r.num_decks), Some(10));
+    }
+
+    #[tokio::test]
+    async fn a_redirect_to_a_forbidden_page_is_not_found() {
+        let server = MockServer::start().await;
+        serve(&server, "/pages/cards/a.json", redirect("b")).await;
+        serve(&server, "/pages/cards/b.json", ResponseTemplate::new(403)).await;
+
+        let rate = create_adapter(server.uri())
+            .get_inclusion_rate("A".to_string())
+            .await
+            .unwrap();
+
+        assert_eq!(rate, None);
+    }
+
+    #[tokio::test]
+    async fn a_403_does_not_slow_the_next_requests_down() {
+        let server = MockServer::start().await;
+        serve(
+            &server,
+            "/pages/cards/sol-ring.json",
+            ResponseTemplate::new(403),
+        )
+        .await;
+        let adapter =
+            EdhRecCallerAdapter::new(server.uri(), Duration::ZERO, Duration::from_secs(5));
+
+        let _ = adapter.get_inclusion_rate("Sol Ring".to_string()).await;
+
+        let started = std::time::Instant::now();
+        let _ = adapter.get_inclusion_rate("Sol Ring".to_string()).await;
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 
     #[tokio::test]
