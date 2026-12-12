@@ -7,12 +7,12 @@ import Foundation
 /// hands back the active trade) and `POST /trades/{id}/cards` is idempotent too, so every
 /// tap asks the server and nothing is remembered here.
 ///
-/// Shared by the card screen's short owners list and the full "Possesseurs" screen, which
+/// Shared by the card screen's short offers list and the full "Offres" screen, which
 /// both offer the same "Échanger" button on an offer row.
 @MainActor
 @Observable
 package final class CardOfferTrade {
-    /// The owner whose trade is being opened, so only that row shows a spinner.
+    /// The `id` of the offer whose trade is being opened, so only that row shows a spinner.
     package private(set) var startingWith: String?
     /// Set when opening a trade is refused; the view shows it in an alert and clears it.
     package var startError: String?
@@ -25,11 +25,12 @@ package final class CardOfferTrade {
         self.api = api
     }
 
-    /// Opens (or reuses) the trade with this offer's owner, this card on their side.
+    /// Opens (or reuses) the trade with this offer's owner, the offer's card (its language and
+    /// finish, not the card screen's) on their side.
     /// Returns `nil` when another opening is in flight or the API refused (`startError` is set).
     package func start(with offer: CardOffer) async -> TradeDetailRoute? {
         guard startingWith == nil else { return nil }
-        startingWith = offer.owner_username
+        startingWith = offer.id
         defer { startingWith = nil }
         let tradeID: String
         do {
@@ -40,8 +41,8 @@ package final class CardOfferTrade {
                 path: .init(trade_id: tradeID),
                 body: .json(.init(
                     collector_number: card.collectorNumber,
-                    foil: card.foil,
-                    language_code: card.languageCode,
+                    foil: offer.foil,
+                    language_code: offer.language_code,
                     owner_username: offer.owner_username,
                     set_code: card.setCode
                 ))

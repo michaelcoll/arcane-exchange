@@ -3,6 +3,14 @@ import Foundation
 
 package typealias PriceHistoryEntry = Components.Schemas.PriceHistoryEntryResponse
 package typealias CardOffer = Components.Schemas.CardOfferResponse
+
+package extension CardOffer {
+    /// An offer is one player in one language and one finish, so one player can have several.
+    var id: String {
+        "\(owner_username)/\(language_code)/\(foil)"
+    }
+}
+
 package typealias CollectionEntry = Components.Schemas.CollectionEntryResponse
 package typealias PriceGuide = Components.Schemas.PriceGuideResponse
 

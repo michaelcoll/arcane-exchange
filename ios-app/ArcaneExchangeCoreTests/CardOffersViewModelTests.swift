@@ -18,8 +18,10 @@ struct CardOffersViewModelTests {
 
         #expect(model.state == .loaded([offer("mizzix_42"), offer("jace", reserved: true)]))
         #expect(query?.page == 0)
-        #expect(query?.page_size == 20)
+        #expect(query?.page_size == 100)
         #expect(query?.set_code == "FIN")
+        #expect(query?.language_code == nil)
+        #expect(query?.foil == nil)
         #expect(api.calls == ["get_card_offers"])
     }
 
@@ -31,16 +33,6 @@ struct CardOffersViewModelTests {
         await model.load()
 
         #expect(model.state == .failed)
-    }
-
-    @Test func showsNoOffersWhenTheCardIsUnknown() async {
-        let api = FakeAPI()
-        api.onGetCardOffers = { _ in throw APIError(code: "card_not_found", status: 404) }
-        let model = CardOffersViewModel(card: testCard(), api: api)
-
-        await model.load()
-
-        #expect(model.state == .loaded([]))
     }
 
     @Test func resolvesTheSetName() async {

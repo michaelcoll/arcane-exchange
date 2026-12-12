@@ -132,12 +132,15 @@ package enum CollectionCopy {
         "\(cardCount(total)) · triées par \(sortBy.label.lowercased())"
     }
 
-    /// "3 joueurs la proposent" / "1 joueur la propose" — the owners-list section header.
+    /// "3 offres" / "1 offre" — the offers-list section header.
     package static func offerCount(_ count: Int) -> String {
-        count > 1 ? "\(count) joueurs la proposent" : "\(count) joueur la propose"
+        count > 1 ? "\(count) offres" : "\(count) offre"
     }
 
-    /// "2 disponibles · 1 réservée" — the "Possesseurs" section header, which splits the
+    /// Shown where a card has no offer: the "Offres" section and screen.
+    package static let noOffers = "Personne d'autre ne propose cette carte pour l'instant."
+
+    /// "2 disponibles · 1 réservée" — the "Offres" section header, which splits the
     /// copies that can be asked for from those already locked into an accepted trade.
     package static func offerAvailability(available: Int, reserved: Int) -> String {
         let head = available > 1 ? "\(available) disponibles" : "\(available) disponible"

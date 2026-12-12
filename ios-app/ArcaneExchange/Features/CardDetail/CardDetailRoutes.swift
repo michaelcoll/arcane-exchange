@@ -43,7 +43,7 @@ extension View {
 }
 
 extension View {
-    /// Registers the card-browsing chain — a player or free-text search, a card, its owners,
+    /// Registers the card-browsing chain — a player or free-text search, a card, its offers,
     /// the purchase a card was opened in — on the enclosing `NavigationStack`.
     ///
     /// Shared by the Rechercher and Échanges tabs, which both reach it. The Collection tab

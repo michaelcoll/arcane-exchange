@@ -1,9 +1,9 @@
 import ArcaneExchangeCore
 import SwiftUI
 
-/// One player's offer (`IRow` in the mockup), shared by the card screen's short owners list
-/// and the full "Possesseurs" screen: avatar, handle, then quantity · price on the secondary
-/// line, and either an "Échanger" pill or the lock of a copy already reserved by someone
+/// One offer (`IRow` in the mockup), shared by the card screen's short offers list
+/// and the full "Offres" screen: avatar, handle, then quantity · language · "✦ Foil" when foil ·
+/// price on the secondary line, and either an "Échanger" pill or the lock of a copy already reserved by someone
 /// else's accepted trade.
 ///
 /// The whole row is the button, not just the pill — the mockup draws the pill as the affordance
@@ -44,6 +44,14 @@ struct CardOfferRow: View {
     private var subtitle: some View {
         HStack(spacing: 5) {
             Text("×\(offer.quantity)")
+            separator
+            Text(offer.language_code.uppercased())
+            if offer.foil {
+                separator
+                Text("✦ Foil")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Palette.secondary)
+            }
             if let price = offer.selling_price {
                 separator
                 Text(Price.euros(cents: Int(price)))

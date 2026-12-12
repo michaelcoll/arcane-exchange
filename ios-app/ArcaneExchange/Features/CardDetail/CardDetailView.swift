@@ -29,7 +29,7 @@ struct CardDetailView: View {
                     CardReservedBanner()
                 }
                 CardPriceGuide(guide: model.priceGuide, history: model.history)
-                ownersSection
+                offersSection
                 openedInSection
                 if model.showsNotInCollection {
                     notInCollection
@@ -127,26 +127,26 @@ struct CardDetailView: View {
         }
     }
 
-    // MARK: Owners
+    // MARK: Offers
 
     /// The mockup lists the cheapest few offers right here, each with its own "Échanger"
     /// button, and only then links to the full list.
     ///
     /// The link stays put while the offers load or when they fail: it is the only way to the
-    /// "Possesseurs" screen — which has its own error and retry — so a blip on this request
-    /// must not strand the player. Only "nobody else has this card" hides the section, where
-    /// an empty group would be noise between the chart and the collection figures.
-    @ViewBuilder private var ownersSection: some View {
+    /// "Offres" screen — which has its own error and retry — so a blip on this request
+    /// must not strand the player. When nobody else offers the card, the section says so and
+    /// drops the link: there is no list to open.
+    @ViewBuilder private var offersSection: some View {
         switch model.offers {
         case let .loaded(preview, total) where total > 0:
             CardDetailGroup(header: CollectionCopy.offerCount(total)) {
-                ForEach(Array(preview.enumerated()), id: \.element.owner_username) { index, offer in
+                ForEach(Array(preview.enumerated()), id: \.element.id) { index, offer in
                     if index > 0 {
                         Divider()
                     }
                     CardOfferRow(
                         offer: offer,
-                        isStarting: model.tradeOpener.startingWith == offer.owner_username,
+                        isStarting: model.tradeOpener.startingWith == offer.id,
                         // A reserved copy is locked into someone else's accepted trade.
                         action: offer.reserved ? nil : { start(offer) }
                     )
@@ -154,12 +154,17 @@ struct CardDetailView: View {
                 if !preview.isEmpty {
                     Divider()
                 }
-                ownersLink
+                offersLink
             }
         case .loading, .failed:
-            CardDetailGroup(header: "Possesseurs") { ownersLink }
+            CardDetailGroup(header: "Offres") { offersLink }
         case .loaded:
-            EmptyView()
+            CardDetailGroup(header: "Offres") {
+                Text(CollectionCopy.noOffers)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 13)
+            }
         }
     }
 
@@ -195,10 +200,10 @@ struct CardDetailView: View {
         }
     }
 
-    private var ownersLink: some View {
+    private var offersLink: some View {
         NavigationLink(value: CardOffersRoute(card: card)) {
             HStack {
-                Text("Voir tous les possesseurs")
+                Text("Voir toutes les offres")
                     .font(.subheadline)
                 Spacer(minLength: 12)
                 Image(systemName: "chevron.right")
