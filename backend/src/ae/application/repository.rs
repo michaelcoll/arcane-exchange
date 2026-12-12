@@ -218,7 +218,9 @@ pub trait CardMarketPriceRepository: Send + Sync {
 pub trait CardPricesViewRepository: Send + Sync {
     /// Refreshes `mv_last_cardmarket_prices` before `mv_card_prices`, which reads it — this
     /// order is load-bearing, see the adapter implementation. Both refreshes are attempted even
-    /// if the first one fails.
+    /// if the first one fails. It does not recompute `mv_latest_cardmarket_price`, which
+    /// `mv_last_cardmarket_prices` reads: new prices only show up through
+    /// `refresh_after_price_import()`.
     async fn refresh(&self) -> Result<(), AppError>;
     /// Refreshes `mv_latest_cardmarket_price` first, then what `refresh()` refreshes: the latest
     /// price of each product only changes with a price import, so only the price import calls

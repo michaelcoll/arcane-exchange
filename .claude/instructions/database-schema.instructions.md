@@ -17,11 +17,13 @@ indexes, constraints). Read it for column names and relations; this file only do
 - **`mv_latest_cardmarket_price` is the latest price of each Cardmarket product**: one row per `id_produit`, the one of
   its most recent date, so a product absent from the last import keeps its last known price. The Search reads it
   (joined on `catalog_card.cardmarket_id`); it is only recomputed by a price import.
-- **Refresh order is load-bearing**: `mv_last_cardmarket_prices` must be refreshed _before_ `mv_card_prices`, which
-  reads it. Get it wrong and `mv_card_prices` silently serves prices one cycle stale — no error either way.
-  `CardPricesViewRepositoryAdapter::refresh()` is the single place doing both in that order; every flow that
-  imports cards or changes a collection must go through it. The price import calls
-  `refresh_after_price_import()` instead, which refreshes `mv_latest_cardmarket_price` first, then the same two views.
+- **`mv_last_cardmarket_prices` reads `mv_latest_cardmarket_price`** instead of aggregating `cardmarket_price`
+  itself; the Search and the price views rely on it.
+- **Refresh order is load-bearing**: `mv_latest_cardmarket_price`, then `mv_last_cardmarket_prices`, then
+  `mv_card_prices`, each reading the one before. Get it wrong and the next views silently serve prices one cycle
+  stale — no error either way. `CardPricesViewRepositoryAdapter` is the single place doing it, in two operations:
+  `refresh_after_price_import()` refreshes the three, and only the price import calls it; `refresh()` refreshes the
+  last two and never `mv_latest_cardmarket_price`, for every flow that imports cards or changes a collection.
   A view that fails is logged and does not stop the next ones; the first failure is returned.
 - `REFRESH MATERIALIZED VIEW CONCURRENTLY` requires a unique index — keep `mv_card_prices_unique` (and
   `mv_latest_cardmarket_price_unique`) if the view changes.

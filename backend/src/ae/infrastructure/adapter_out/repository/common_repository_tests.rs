@@ -549,8 +549,8 @@ pub async fn insert_trade_card(
     .unwrap();
 }
 
-/// Recomputes the latest price of each Cardmarket product, which the Search reads: call it after
-/// inserting prices.
+/// Recomputes the latest price of each Cardmarket product, which the Search and
+/// `mv_last_cardmarket_prices` read: call it after inserting prices.
 pub async fn refresh_latest_cardmarket_price(pool: &PgPool) {
     sqlx::query("REFRESH MATERIALIZED VIEW mv_latest_cardmarket_price")
         .execute(pool)
@@ -559,8 +559,8 @@ pub async fn refresh_latest_cardmarket_price(pool: &PgPool) {
 }
 
 pub async fn refresh_view(pool: &PgPool) {
-    // Same order as production (`CardPricesViewRepositoryAdapter::refresh`): `mv_card_prices`
-    // reads `mv_last_cardmarket_prices`, so it must be refreshed second.
+    // Same order as production (`refresh_after_price_import`): each view reads the previous one.
+    refresh_latest_cardmarket_price(pool).await;
     sqlx::query("REFRESH MATERIALIZED VIEW mv_last_cardmarket_prices")
         .execute(pool)
         .await
