@@ -545,14 +545,152 @@ struct CollectionEntrySheetViewModelTests {
         #expect(api.calls.isEmpty)
     }
 
-    @Test func clearingAnExistingPriceBlocksTheEdit() async {
-        let api = FakeAPI()
-        let sheet = editing(entry(purchase: 800), api: api)
+    @Test func clearingAnExistingPriceEnablesTheSave() {
+        let sheet = editing(entry(purchase: 800))
+        #expect(!sheet.canSubmit)
+
         sheet.priceText = " "
 
+        #expect(sheet.canSubmit)
+    }
+
+    @Test func clearingThePriceAloneSendsOnlyTheClearing() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var cleared: String?
+        api.onClearPurchasePrice = { input in
+            cleared = input.path.id
+            return .ok(.init(body: .json(answered)))
+        }
+        let sheet = editing(entry("e-3", purchase: 800), api: api)
+        sheet.priceText = ""
+
+        let accepted = await sheet.submit()
+
+        #expect(accepted)
+        #expect(cleared == "e-3")
+        #expect(api.calls == ["clear_purchase_price"])
+        #expect(!sheet.entriesChangedDespiteError)
+    }
+
+    @Test func clearingThePriceWithAnotherChangeClearsFirstThenUpdatesWithoutPrice() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var sent: Components.Schemas.UpdateCollectionEntryRequest?
+        api.onClearPurchasePrice = { _ in .ok(.init(body: .json(answered))) }
+        api.onUpdateCollectionEntry = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(answered)))
+        }
+        let sheet = editing(entry(purchase: 800), api: api)
+        sheet.priceText = ""
+        sheet.foil = true
+
+        let accepted = await sheet.submit()
+
+        #expect(accepted)
+        #expect(api.calls == ["clear_purchase_price", "update_collection_entry"])
+        #expect(sent == .init(foil: true, purchase_price: nil, quantity: nil))
+    }
+
+    @Test func aFailedClearingSendsNoUpdate() async {
+        let api = FakeAPI()
+        api.onClearPurchasePrice = { _ in throw APIError(code: "collection_entry_not_found", status: 404) }
+        let sheet = editing(entry(purchase: 800), api: api)
+        sheet.priceText = ""
+        sheet.quantity = 2
+
+        let accepted = await sheet.submit()
+
+        #expect(!accepted)
+        #expect(api.calls == ["clear_purchase_price"])
+        #expect(sheet.writeError == "Cet exemplaire n'existe plus dans ta collection.")
+        #expect(!sheet.entriesChangedDespiteError)
+    }
+
+    @Test func anUpdateRefusedAfterTheClearingReportsTheChangeAndAnotherTryStillWorks() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var refuses = true
+        api.onClearPurchasePrice = { _ in .ok(.init(body: .json(answered))) }
+        api.onUpdateCollectionEntry = { _ in
+            if refuses { throw APIError(code: "reserved_quantity_exceeded", status: 409) }
+            return .ok(.init(body: .json(answered)))
+        }
+        let sheet = editing(entry(quantity: 3, purchase: 800), api: api)
+        sheet.priceText = ""
+        sheet.quantity = 1
+
+        let first = await sheet.submit()
+
+        #expect(!first)
+        #expect(sheet.writeError?.contains("réservées") == true)
+        #expect(sheet.entriesChangedDespiteError)
+
+        sheet.writeError = nil
+        refuses = false
+        let second = await sheet.submit()
+
+        #expect(second)
+        #expect(!sheet.entriesChangedDespiteError)
+        #expect(api.calls == ["clear_purchase_price", "update_collection_entry", "update_collection_entry"])
+    }
+
+    @Test func afterAClearingTheEntryHasNoPriceLeftToCompareWith() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var refuses = true
+        nonisolated(unsafe) var sent: Components.Schemas.UpdateCollectionEntryRequest?
+        api.onClearPurchasePrice = { _ in .ok(.init(body: .json(answered))) }
+        api.onUpdateCollectionEntry = { input in
+            if refuses { throw APIError(code: "reserved_quantity_exceeded", status: 409) }
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(answered)))
+        }
+        let sheet = editing(entry(quantity: 3, purchase: 800), api: api)
+        sheet.priceText = ""
+        sheet.quantity = 1
+        _ = await sheet.submit()
+
+        sheet.quantity = 3
         #expect(!sheet.canSubmit)
+
+        sheet.priceText = "8"
+        #expect(sheet.canSubmit)
+        refuses = false
+        let accepted = await sheet.submit()
+
+        #expect(accepted)
+        #expect(sent == .init(foil: nil, purchase_price: 800, quantity: nil))
+        #expect(api.calls == ["clear_purchase_price", "update_collection_entry", "update_collection_entry"])
+    }
+
+    @Test func aSecondSubmitDuringAWriteSendsNothing() async {
+        let api = FakeAPI()
+        let gate = WriteGate()
+        api.onAddCollectionEntry = { _ in
+            await gate.hold()
+            return added
+        }
+        let sheet = adding(api: api)
+        let first = Task { await sheet.submit() }
+        await gate.waitForRequest()
+
+        #expect(sheet.isWriting)
         #expect(await !sheet.submit())
-        #expect(api.calls.isEmpty)
+        #expect(api.calls == ["add_collection_entry"])
+
+        gate.release()
+        #expect(await first.value)
+    }
+
+    @Test func movingAfterEmptyingThePriceClearsNothing() async {
+        let api = FakeAPI()
+        api.onMoveCollectionEntry = { _ in .ok(.init(body: .json(answered))) }
+        let sheet = editing(entry(binder: "Réserve", purchase: 800), api: api)
+        sheet.priceText = ""
+        sheet.binderID = "b-Trade"
+
+        let accepted = await sheet.submit()
+
+        #expect(accepted)
+        #expect(api.calls == ["move_collection_entry"])
     }
 
     @Test func anEmptyPriceStaysAcceptableWhenTheEntryHasNone() {
@@ -658,25 +796,6 @@ struct CollectionEntrySheetViewModelTests {
         #expect(moved == "e-3")
         #expect(sent == .init(binder_id: "b-Trade", quantity: 2))
         #expect(api.calls == ["move_collection_entry"])
-    }
-
-    @Test func aSecondSubmitDuringAWriteSendsNothing() async {
-        let api = FakeAPI()
-        let gate = WriteGate()
-        api.onAddCollectionEntry = { _ in
-            await gate.hold()
-            return added
-        }
-        let sheet = adding(api: api)
-        let first = Task { await sheet.submit() }
-        await gate.waitForRequest()
-
-        #expect(sheet.isWriting)
-        #expect(await !sheet.submit())
-        #expect(api.calls == ["add_collection_entry"])
-
-        gate.release()
-        #expect(await first.value)
     }
 
     @Test func movingAllTheCopiesOutOfAnyBinderSendsNoBinder() async {

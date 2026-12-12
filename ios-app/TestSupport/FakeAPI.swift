@@ -230,6 +230,15 @@ final class FakeAPI: APIProtocol, @unchecked Sendable {
         return try await onMoveCollectionEntry(input)
     }
 
+    var onClearPurchasePrice: (Operations.clear_purchase_price.Input) async throws -> Operations.clear_purchase_price.Output = { _ in
+        throw NotStubbed(operation: "clear_purchase_price")
+    }
+
+    func clear_purchase_price(_ input: Operations.clear_purchase_price.Input) async throws -> Operations.clear_purchase_price.Output {
+        record("clear_purchase_price")
+        return try await onClearPurchasePrice(input)
+    }
+
     var onRemoveCollectionEntry: (Operations.remove_collection_entry.Input) async throws -> Operations.remove_collection_entry.Output = { _ in
         throw NotStubbed(operation: "remove_collection_entry")
     }

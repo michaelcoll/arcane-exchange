@@ -126,6 +126,10 @@ async fn every_route_refuses_an_anonymous_request() {
             Method::DELETE,
             "/collection/entries/6f2f0e5e-6b52-4b3e-9f0c-0d2c3f1d9a11",
         ),
+        (
+            Method::DELETE,
+            "/collection/entries/6f2f0e5e-6b52-4b3e-9f0c-0d2c3f1d9a11/purchase-price",
+        ),
     ];
 
     assert_routes_refuse_anonymous(|| create_router(AppState::for_testing()), &routes).await;
@@ -1058,9 +1062,9 @@ fn collection_params_default_values() {
 mod entries {
     use super::*;
     use crate::application::use_case::{
-        MockAddCollectionEntryUseCase, MockGetCollectionEntriesUseCase,
-        MockMoveCollectionEntryUseCase, MockRemoveCollectionEntryUseCase,
-        MockUpdateCollectionEntryUseCase,
+        MockAddCollectionEntryUseCase, MockClearPurchasePriceUseCase,
+        MockGetCollectionEntriesUseCase, MockMoveCollectionEntryUseCase,
+        MockRemoveCollectionEntryUseCase, MockUpdateCollectionEntryUseCase,
     };
     use crate::domain::binder::BinderId;
     use crate::domain::collection_entry::{
@@ -1663,6 +1667,74 @@ mod entries {
         )
         .await;
         assert_error(response, StatusCode::NOT_FOUND, "binder_not_found").await;
+    }
+
+    fn clear_purchase_price_app(mock: MockClearPurchasePriceUseCase) -> axum::Router {
+        create_router(AppState {
+            clear_purchase_price_use_case: Arc::new(mock),
+            ..AppState::for_testing()
+        })
+    }
+
+    #[tokio::test]
+    async fn clear_purchase_price_returns_the_entries_of_the_card() {
+        let mut mock = MockClearPurchasePriceUseCase::new();
+        mock.expect_clear_purchase_price()
+            .times(1)
+            .withf(|_, id| id.0.to_string() == ENTRY_ID)
+            .returning(|_, _| Box::pin(async { Ok(card_entries()) }));
+
+        let response = authed(
+            clear_purchase_price_app(mock),
+            Method::DELETE,
+            &format!("/collection/entries/{ENTRY_ID}/purchase-price"),
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            json_of(response).await["entries"].as_array().unwrap().len(),
+            2
+        );
+    }
+
+    #[tokio::test]
+    async fn clear_purchase_price_maps_an_unknown_entry_to_not_found() {
+        let mut mock = MockClearPurchasePriceUseCase::new();
+        mock.expect_clear_purchase_price().returning(|_, _| {
+            Box::pin(async { Err(FunctionalError::CollectionEntryNotFound.into()) })
+        });
+
+        let response = authed(
+            clear_purchase_price_app(mock),
+            Method::DELETE,
+            &format!("/collection/entries/{ENTRY_ID}/purchase-price"),
+        )
+        .await;
+
+        assert_error(
+            response,
+            StatusCode::NOT_FOUND,
+            "collection_entry_not_found",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn clear_purchase_price_treats_an_identifier_that_is_not_a_uuid_as_unknown() {
+        let response = authed(
+            create_router(AppState::for_testing()),
+            Method::DELETE,
+            "/collection/entries/not-a-uuid/purchase-price",
+        )
+        .await;
+
+        assert_error(
+            response,
+            StatusCode::NOT_FOUND,
+            "collection_entry_not_found",
+        )
+        .await;
     }
 
     #[tokio::test]

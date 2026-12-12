@@ -10,7 +10,8 @@ import Foundation
 /// An edit opens on the values of the entry. Choosing another binder than the entry's turns the
 /// edit into a move: the other fields go back to the entry's values and are locked. The copies
 /// never come from a sealed product. A write answers nothing here: the screen reads its entries
-/// again once the sheet closed.
+/// again once the sheet closed, or as soon as a write failed after changing them
+/// (`entriesChangedDespiteError`).
 @MainActor
 @Observable
 package final class CollectionEntrySheetViewModel {
@@ -28,7 +29,8 @@ package final class CollectionEntrySheetViewModel {
         case edit(CollectionEntryDetail)
     }
 
-    private let mode: Mode
+    /// An edit keeps the entry as the writes left it: once the price was cleared, it has none.
+    private var mode: Mode
     private let api: any APIProtocol
 
     private var chosenQuantity = 1
@@ -50,6 +52,9 @@ package final class CollectionEntrySheetViewModel {
     package private(set) var isWriting = false
     /// Set when the write was refused. French message, ready to show.
     package var writeError: String?
+    /// Set when an edit cleared the price, then failed to apply the rest: the sheet stays open
+    /// with `writeError`, but the entries already changed and the screen must read them again.
+    package private(set) var entriesChangedDespiteError = false
 
     /// Adds copies of `card`; `trend` is the one the card screen already has for its finish.
     package init(card: CardBaseInfo, trend: Int32?, api: any APIProtocol) {
@@ -212,17 +217,15 @@ package final class CollectionEntrySheetViewModel {
         priceText.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    /// An addition needs an empty (no purchase) or positive price. An edit needs a change, and a
-    /// positive price: clearing one is not possible yet, so an emptied price blocks it. A move
-    /// always can.
+    /// An addition needs an empty (no purchase) or positive price. An edit needs a change, and an
+    /// empty (it clears the price of the entry) or positive price. A move always can.
     package var canSubmit: Bool {
         switch mode {
         case .add:
             return isPriceEmpty || priceCents != nil
         case let .edit(entry):
             if action == .move { return true }
-            let hadPrice = entry.purchase_price != nil
-            guard isPriceEmpty ? !hadPrice : priceCents != nil else { return false }
+            guard isPriceEmpty || priceCents != nil else { return false }
             return changes(of: entry).hasAny
         }
     }
@@ -297,6 +300,16 @@ package final class CollectionEntrySheetViewModel {
 
     private func update(_ entry: CollectionEntryDetail) async throws {
         let changed = changes(of: entry)
+        // Cleared first: a finish change can merge the entry into another, and the clearing
+        // would then reach the wrong price.
+        if changed.clearsPrice {
+            _ = try await api.clear_purchase_price(path: .init(id: entry.id)).ok
+            entriesChangedDespiteError = true
+            var cleared = entry
+            cleared.purchase_price = nil
+            mode = .edit(cleared)
+        }
+        guard changed.hasUpdate else { return }
         let body = Components.Schemas.UpdateCollectionEntryRequest(
             foil: changed.foil,
             purchase_price: changed.purchaseCents.map { Int32($0) },
@@ -315,9 +328,11 @@ package final class CollectionEntrySheetViewModel {
 
     private func write(_ operation: () async throws -> Void) async -> Bool {
         isWriting = true
+        entriesChangedDespiteError = false
         defer { isWriting = false }
         do {
             try await operation()
+            entriesChangedDespiteError = false
             return true
         } catch where APIError.isCancellation(error) {
             return false
@@ -333,9 +348,14 @@ private extension CollectionEntrySheetViewModel {
         var foil: Bool?
         var purchaseCents: Int?
         var quantity: Int?
+        var clearsPrice: Bool
+
+        var hasUpdate: Bool {
+            foil != nil || purchaseCents != nil || quantity != nil
+        }
 
         var hasAny: Bool {
-            foil != nil || purchaseCents != nil || quantity != nil
+            hasUpdate || clearsPrice
         }
     }
 
@@ -343,7 +363,8 @@ private extension CollectionEntrySheetViewModel {
         Changes(
             foil: foil == entry.foil ? nil : foil,
             purchaseCents: priceCents == entry.purchase_price.map(Int.init) ? nil : priceCents,
-            quantity: quantity == Int(entry.quantity) ? nil : quantity
+            quantity: quantity == Int(entry.quantity) ? nil : quantity,
+            clearsPrice: isPriceEmpty && entry.purchase_price != nil
         )
     }
 }

@@ -21,7 +21,7 @@ use crate::infrastructure::adapter_in::{parse_binder_id, parse_entry_id, parse_p
 use axum::body::to_bytes;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, patch, post};
+use axum::routing::{delete, get, patch, post};
 use axum_extra::extract::Query;
 
 pub fn create_collection_router() -> axum::Router<AppState> {
@@ -38,6 +38,7 @@ pub fn create_collection_router() -> axum::Router<AppState> {
         .route("/entries", post(add_collection_entry))
         .route("/scan-batches", post(validate_scan_batch))
         .route("/entries/{id}/move", post(move_collection_entry))
+        .route("/entries/{id}/purchase-price", delete(clear_purchase_price))
         .route(
             "/entries/{id}",
             patch(update_collection_entry).delete(remove_collection_entry),
@@ -487,6 +488,31 @@ pub(crate) async fn move_collection_entry(
     let entries = state
         .move_collection_entry_use_case
         .move_collection_entry(&user.id, parse_entry_id(&id)?, binder_id, payload.quantity)
+        .await?;
+
+    Ok(axum::Json(CardEntriesResponse::from(entries)))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/collection/entries/{id}/purchase-price",
+    params(("id" = String, Path, description = "Collection entry id")),
+    responses(
+        (status = 200, description = "The entries of the card, after the purchase price of the entry is emptied. An entry without purchase price is returned as is. No Purchase is created or changed, and copies committed to accepted trades do not block it", body = CardEntriesResponse),
+        (status = 401, description = "Missing or invalid token"),
+        (status = 404, description = "Entry not found, or not owned by the caller (`collection_entry_not_found`)"),
+    ),
+    security(("bearer_auth" = [])),
+    tag = "collection",
+)]
+pub(crate) async fn clear_purchase_price(
+    AuthenticatedUser(user): AuthenticatedUser,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<axum::Json<CardEntriesResponse>, AppError> {
+    let entries = state
+        .clear_purchase_price_use_case
+        .clear_purchase_price(&user.id, parse_entry_id(&id)?)
         .await?;
 
     Ok(axum::Json(CardEntriesResponse::from(entries)))

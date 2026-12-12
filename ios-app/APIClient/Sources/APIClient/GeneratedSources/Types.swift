@@ -54,6 +54,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /collection/entries/{id}/move`.
     /// - Remark: Generated from `#/paths//collection/entries/{id}/move/post(move_collection_entry)`.
     func move_collection_entry(_ input: Operations.move_collection_entry.Input) async throws -> Operations.move_collection_entry.Output
+    /// - Remark: HTTP `DELETE /collection/entries/{id}/purchase-price`.
+    /// - Remark: Generated from `#/paths//collection/entries/{id}/purchase-price/delete(clear_purchase_price)`.
+    func clear_purchase_price(_ input: Operations.clear_purchase_price.Input) async throws -> Operations.clear_purchase_price.Output
     /// - Remark: HTTP `GET /collection/import`.
     /// - Remark: Generated from `#/paths//collection/import/get(list_card_imports)`.
     func list_card_imports(_ input: Operations.list_card_imports.Input) async throws -> Operations.list_card_imports.Output
@@ -343,6 +346,17 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// - Remark: HTTP `DELETE /collection/entries/{id}/purchase-price`.
+    /// - Remark: Generated from `#/paths//collection/entries/{id}/purchase-price/delete(clear_purchase_price)`.
+    public func clear_purchase_price(
+        path: Operations.clear_purchase_price.Input.Path,
+        headers: Operations.clear_purchase_price.Input.Headers = .init()
+    ) async throws -> Operations.clear_purchase_price.Output {
+        try await clear_purchase_price(Operations.clear_purchase_price.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// - Remark: HTTP `GET /collection/import`.

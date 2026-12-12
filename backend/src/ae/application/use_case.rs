@@ -681,6 +681,22 @@ pub trait MoveCollectionEntryUseCase: Send + Sync {
 
 #[async_trait]
 #[cfg_attr(test, automock)]
+pub trait ClearPurchasePriceUseCase: Send + Sync {
+    /// Empties the purchase price of an entry and returns the entries of its card, then asks for
+    /// a refresh of the card prices views without waiting for it. An entry without price is
+    /// accepted without effect. It creates or changes no Purchase, and the copies committed to
+    /// accepted Trades do not matter.
+    ///
+    /// Refused with `CollectionEntryNotFound` (`404`) for an absent entry or another player's.
+    async fn clear_purchase_price(
+        &self,
+        user_id: &UserId,
+        id: CollectionEntryId,
+    ) -> Result<CardEntries, AppError>;
+}
+
+#[async_trait]
+#[cfg_attr(test, automock)]
 pub trait RemoveCollectionEntryUseCase: Send + Sync {
     /// Removes an entry, then asks for a refresh of the card prices views without waiting for it.
     /// Refused like [`UpdateCollectionEntryUseCase::update_collection_entry`], minus the quantity.

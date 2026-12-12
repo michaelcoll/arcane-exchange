@@ -5,16 +5,21 @@ import SwiftUI
 /// The sheet of the card screen that adds copies to the collection, edits one entry, moves its
 /// copies to another binder, or removes it. One button validates, and its label follows the
 /// action. A refusal stays in the model's `writeError`, shown as an alert, and the sheet stays open.
+/// When the refusal came after a part of the edit was written, the card screen reads again anyway.
 struct CollectionEntrySheet: View {
     @State private var model: CollectionEntrySheetViewModel
     /// Called once a write was accepted: the card screen closes the sheet and reads again.
     private let onSaved: () -> Void
+    /// Called when a write failed after changing the entries: the card screen reads again and
+    /// the sheet stays open.
+    private let onChanged: () -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    init(model: CollectionEntrySheetViewModel, onSaved: @escaping () -> Void) {
+    init(model: CollectionEntrySheetViewModel, onSaved: @escaping () -> Void, onChanged: @escaping () -> Void) {
         _model = State(initialValue: model)
         self.onSaved = onSaved
+        self.onChanged = onChanged
     }
 
     var body: some View {
@@ -94,6 +99,8 @@ struct CollectionEntrySheet: View {
                         Task {
                             if await model.submit() {
                                 onSaved()
+                            } else if model.entriesChangedDespiteError {
+                                onChanged()
                             }
                         }
                     }
@@ -123,7 +130,8 @@ struct CollectionEntrySheet: View {
     Color.clear.sheet(isPresented: .constant(true)) {
         CollectionEntrySheet(
             model: CollectionEntrySheetViewModel(card: .preview, trend: 880, api: APIClientFactory.preview),
-            onSaved: {}
+            onSaved: {},
+            onChanged: {}
         )
     }
 }
@@ -132,7 +140,8 @@ struct CollectionEntrySheet: View {
     Color.clear.sheet(isPresented: .constant(true)) {
         CollectionEntrySheet(
             model: CollectionEntrySheetViewModel(entry: .preview, api: APIClientFactory.preview),
-            onSaved: {}
+            onSaved: {},
+            onChanged: {}
         )
     }
 }

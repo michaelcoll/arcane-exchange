@@ -106,6 +106,7 @@ struct WidgetsReloadMiddleware: ClientMiddleware {
         Operations.update_collection_entry.id: [.collection],
         Operations.move_collection_entry.id: [.collection],
         Operations.remove_collection_entry.id: [.collection],
+        Operations.clear_purchase_price.id: [.collection],
         Operations.validate_scan_batch.id: [.collection]
     ]
 

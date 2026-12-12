@@ -1,0 +1,17 @@
+meta {
+  name: clear purchase price
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/collection/entries/{{entryId}}/purchase-price
+  body: none
+  auth: inherit
+}
+
+docs {
+  `200` with the entries of the card. An entry without purchase price is returned as is.
+  No Purchase is created or changed, and copies engaged in accepted Trades do not block it.
+  `collection_entry_not_found` (404) when the entry is not the caller's.
+}
