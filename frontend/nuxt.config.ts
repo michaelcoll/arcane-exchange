@@ -40,11 +40,6 @@ export default defineNuxtConfig({
           rel: 'manifest',
           href: '/site.webmanifest?v=20260719',
         },
-        {
-          rel: 'stylesheet',
-          type: 'text/css',
-          href: '//cdn.jsdelivr.net/npm/keyrune@latest/css/keyrune.css',
-        },
       ],
       meta: [
         { name: 'application-name', content: 'Arcane Exchange' },
@@ -81,7 +76,8 @@ export default defineNuxtConfig({
       apiBase: '/api/v1',
     },
   },
-  css: ['~/assets/css/main.css'],
+  // Keyrune (set symbols) is served by the app, see ios-app/ArcaneExchange/Support/Fonts/README.md.
+  css: ['~/assets/keyrune/keyrune.css', '~/assets/css/main.css'],
   fonts: {
     families: [
       { name: 'Space Grotesk', provider: 'google', weights: [400, 500, 600, 700] },
@@ -90,6 +86,14 @@ export default defineNuxtConfig({
     ],
   },
   tailwindcss: {
+    // Tailwind right after Keyrune, not before: `.ss` (font-size, line-height) has the same
+    // specificity as `text-lg` and the like, and the utilities must keep winning.
+    // `~/assets/css/tailwind.css` does not exist here: it is the module's default path, and the
+    // module falls back to Tailwind's own file.
+    cssPath: [
+      '~/assets/css/tailwind.css',
+      { injectPosition: { after: '~/assets/keyrune/keyrune.css' } },
+    ],
     config: {
       darkMode: 'class',
       content: [

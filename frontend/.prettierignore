@@ -9,6 +9,8 @@ node_modules
 openapi.yml
 target
 ios-app
+# Keyrune's CSS, vendored third-party CSS, kept comparable with upstream.
+app/assets/keyrune
 ../.claude/worktrees
 maquette
 # Release bodies copied as GitHub generates them: reformatting would break the parser's input.
