@@ -40,6 +40,8 @@ targets:
       - path: ArcaneExchange
         excludes:
           - Settings.bundle
+          # The font's licence and provenance note stay in the repo, not in the app.
+          - Support/Fonts/*.md
       # Folder reference: a Settings bundle must be copied verbatim into the app, not
       # flattened into the resources build phase file by file.
       - path: ArcaneExchange/Settings.bundle
