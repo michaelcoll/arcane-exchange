@@ -173,7 +173,8 @@ names, kept as is; the code's `gain`/`loss`/`par` kinds map to them) — already
 `app/components/MtgCard.vue` and `app/components/Card/Cell.vue` respectively.
 
 **Official symbols**: mana (`.msym`, `@font-face` ManaSym, WUBRG badges) and set symbols (Keyrune, classes `ss`/
-`ss-{code}`, loaded from the jsdelivr CDN in `nuxt.config.ts` — not self-hosted, unlike ManaSym).
+`ss-{code}`, self-hosted from `app/assets/keyrune/`: the same font as iOS, see
+`ios-app/ArcaneExchange/Support/Fonts/README.md`).
 
 **List rows** `.lrow` (+ `.locked`), `.pavatar` (player avatar, `.online` state — see
 `app/components/PlayerAvatar.vue`), `.bar` (progress bar).
