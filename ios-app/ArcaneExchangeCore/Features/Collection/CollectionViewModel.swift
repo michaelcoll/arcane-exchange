@@ -2,7 +2,7 @@ import APIClient
 import Foundation
 
 /// Backs the Collection tab: one page-by-page `GET /collection` feed, plus the set list from
-/// `GET /sets?owned=true` that the filter sheet needs.
+/// `GET /sets?owned=true` that the filter menu needs.
 @MainActor
 @Observable
 package final class CollectionViewModel {
@@ -62,7 +62,7 @@ package final class CollectionViewModel {
         await paginator.reload()
     }
 
-    /// Sets owned by the user, for the filter sheet. Loaded once, and silently: the sheet can
+    /// Sets owned by the user, for the filter menu. Loaded once, and silently: the menu can
     /// live without the list (rarities still work), so a failure here must not blank the grid.
     package func loadSetsIfNeeded() async {
         guard sets.isEmpty else { return }

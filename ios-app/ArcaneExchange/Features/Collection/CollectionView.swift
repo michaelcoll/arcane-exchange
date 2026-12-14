@@ -4,12 +4,11 @@ import SwiftUI
 
 /// No `#Preview` here on purpose: the screen builds a Clerk-backed `accountToolbar()` and hits
 /// the API on `.task`, which hangs and crashes the Xcode preview agent. The pieces it composes
-/// (`CollectionCardGrid`, `CollectionCardCell`, `CollectionFilterRail`, `CollectionEmptyView`,
+/// (`CollectionCardGrid`, `CollectionCardCell`, `CollectionEmptyView`,
 /// `CollectionErrorView`) carry the previews instead.
 struct CollectionView: View {
     @State private var model: CollectionViewModel
     private let api: any APIProtocol
-    @State private var isShowingFilters = false
     @Environment(CollectionImportSignal.self) private var importSignal
     @State private var path = NavigationPath()
     @Namespace private var cardTransition
@@ -25,6 +24,7 @@ struct CollectionView: View {
                 .navigationTitle("Ma collection")
                 .navigationBarTitleDisplayMode(.inline)
                 .accountToolbar()
+                .filterMenu(filters: $model.filters, sortOptions: SortField.collectionOptions, sets: model.sets)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink {
@@ -55,9 +55,6 @@ struct CollectionView: View {
                 }
                 .purchaseDetailDestination()
                 .tradeDestinations()
-                .sheet(isPresented: $isShowingFilters) {
-                    CollectionFiltersSheet(filters: $model.filters, sets: model.sets)
-                }
         }
         .tradeNavigation(path: $path)
     }
@@ -81,9 +78,7 @@ struct CollectionView: View {
                 cards: model.paginator.items,
                 isLoadingMore: model.paginator.state == .loadingMore,
                 summary: summary,
-                filters: $model.filters,
                 cardTransition: cardTransition,
-                onFilterTap: { isShowingFilters = true },
                 onCardAppear: { card in await model.paginator.loadMore(after: card) }
             )
         }
