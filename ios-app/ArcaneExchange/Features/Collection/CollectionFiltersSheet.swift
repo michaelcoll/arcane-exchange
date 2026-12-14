@@ -67,7 +67,7 @@ struct CollectionFiltersSheet: View {
             }
             .sheet(item: $drawer) { drawer in
                 switch drawer {
-                case .sets: CollectionSetsSheet(selection: $filters.sets, sets: sets)
+                case .sets: SetsSheet(selection: $filters.sets, sets: sets)
                 case .rarities: CollectionRaritiesSheet(selection: $filters.rarities)
                 }
             }

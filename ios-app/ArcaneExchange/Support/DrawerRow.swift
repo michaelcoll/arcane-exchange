@@ -34,6 +34,6 @@ struct DrawerRow: View {
 #Preview {
     List {
         DrawerRow(title: "Sets", systemImage: "square.stack.3d.up", value: "2 sur 14") {}
-        DrawerRow(title: "Raretés", systemImage: "line.3.horizontal.decrease", value: "Toutes") {}
+        DrawerRow(title: "Raretés", systemImage: "diamond", value: "Toutes") {}
     }
 }

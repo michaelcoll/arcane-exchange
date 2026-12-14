@@ -58,6 +58,11 @@ struct CollectionFiltersTests {
         #expect(CollectionCopy.filterChip(activeCount: 3) == "Filtres · 3")
     }
 
+    @Test func readsNoRarityPickedAsNoRestriction() {
+        #expect(CollectionCopy.raritySelection(selected: 0) == "Toutes")
+        #expect(CollectionCopy.raritySelection(selected: 2) == "2 sur \(RarityCode.allCases.count)")
+    }
+
     // MARK: Persistence
 
     @Test func startsFromTheDefaultsWhenNothingWasSaved() {

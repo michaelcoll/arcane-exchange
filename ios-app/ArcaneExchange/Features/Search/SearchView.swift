@@ -8,7 +8,7 @@ import SwiftUI
 ///
 /// The card mode works like the Photos app: the full card grid follows the field as it is
 /// typed, and submitting only puts the keyboard away, the grid stays where it is. Its axes,
-/// sort and filters sit in the "…" menu of the nav bar.
+/// sort and filters sit in the filter menu of the nav bar.
 struct SearchView: View {
     @Binding var searchText: String
 
@@ -42,20 +42,14 @@ struct SearchView: View {
             .navigationTitle("Rechercher")
             .navigationBarTitleDisplayMode(.inline)
             .accountToolbar()
-            .toolbar {
-                if mode == .card {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        SearchOptionsMenu(model: cardResults)
-                    }
-                }
-            }
+            .filterMenu(results: cardResults, isHidden: mode != .card)
             .cardBrowsingDestinations()
             .tradeDestinations()
         }
         .tradeNavigation(path: $path)
         .searchable(text: $searchText, prompt: mode.prompt)
         // Search is active as soon as the tab opens (`.searchTabSelection`): without this, the
-        // system hides the nav bar, and the "…" menu with it, for as long as it stays active.
+        // system hides the nav bar, and the filter menu with it, for as long as it stays active.
         .searchPresentationToolbarBehavior(.avoidHidingContent)
         .onSubmit(of: .search) { submit() }
         .onChange(of: mode) { searchText = "" }

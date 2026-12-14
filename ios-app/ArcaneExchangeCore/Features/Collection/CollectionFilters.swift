@@ -158,6 +158,12 @@ package enum CollectionCopy {
         return total > 0 ? "\(selected) sur \(total)" : "\(selected)"
     }
 
+    /// The value on the "Raretés" row of the filter menu: nothing picked means no restriction,
+    /// so it reads "Toutes" rather than "0".
+    package static func raritySelection(selected: Int) -> String {
+        selected > 0 ? "\(selected) sur \(RarityCode.allCases.count)" : "Toutes"
+    }
+
     /// "Filtres · 3" on the grid's chip, plain "Filtres" while nothing narrows the list.
     package static func filterChip(activeCount: Int) -> String {
         activeCount == 0 ? "Filtres" : "Filtres · \(activeCount)"

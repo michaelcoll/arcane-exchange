@@ -145,7 +145,7 @@ struct AccountSettingsView: View {
                 )
                 drawerRow(
                     title: "Filtres de rareté",
-                    systemImage: "line.3.horizontal.decrease",
+                    systemImage: "diamond",
                     value: TradeSettingsCopy.openRarities(model.rarities.count(where: \.is_open)),
                     drawer: .rarities
                 )
