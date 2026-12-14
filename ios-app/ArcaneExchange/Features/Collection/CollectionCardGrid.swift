@@ -11,9 +11,7 @@ struct CollectionCardGrid: View {
     let cards: [CollectionCard]
     let isLoadingMore: Bool
     let summary: String
-    @Binding var filters: CollectionFilters
     let cardTransition: Namespace.ID
-    let onFilterTap: () -> Void
     let onCardAppear: (CollectionCard) async -> Void
 
     private let columns = [GridItem(.adaptive(minimum: 140), spacing: 14)]
@@ -21,12 +19,6 @@ struct CollectionCardGrid: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                CollectionFilterRail(
-                    filters: $filters,
-                    sortOptions: SortField.collectionOptions,
-                    onFilterTap: onFilterTap
-                )
-
                 Text(summary)
                     .font(.caption)
                     .textCase(.uppercase)
@@ -63,9 +55,7 @@ struct CollectionCardGrid: View {
             cards: CollectionCard.previewGrid,
             isLoadingMore: true,
             summary: "42 cartes · triées par prix",
-            filters: .constant(CollectionFilters()),
             cardTransition: cardTransition,
-            onFilterTap: {},
             onCardAppear: { _ in }
         )
     }
