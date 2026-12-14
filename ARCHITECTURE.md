@@ -110,9 +110,10 @@ régénération. Modifier un modèle côté client est toujours une erreur.
   (`/card-images/FDN_1_EN.webp?v=gatherer`), `null` pour une carte en attente ou sans verso. Ils se
   déduisent de `card.image_source`, lue sur `card` plutôt que dans `mv_card_prices` pour qu'une image
   apparaisse dès son téléchargement. La version est l'origine du fichier (`gatherer` | `scryfall`) :
-  les cartes qui partagent une image partagent son URL. Les clients ne contactent jamais Gatherer ni
-  Scryfall ; une carte sans image, ou dont l'image ne charge pas, montre un dos de carte générique
-  embarqué (`public/card-back.webp` côté web, asset catalog côté iOS).
+  les cartes qui partagent une image partagent son URL. Seule exception, la Recherche : une impression
+  sans image téléchargée porte l'URL Scryfall du Catalogue, que le client charge telle quelle (la CSP
+  du front autorise `cards.scryfall.io`). Une carte sans image, ou dont l'image ne charge pas, montre
+  un dos de carte générique embarqué (`public/card-back.webp` côté web, asset catalog côté iOS).
 - **SQLx en mode vérifié à la compilation** : les requêtes sont validées contre une base réelle, et
   la métadonnée `backend/.sqlx/` est commitée pour que les builds release/CI se fassent hors ligne.
 

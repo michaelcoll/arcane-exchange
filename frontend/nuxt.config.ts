@@ -182,10 +182,12 @@ export default defineNuxtConfig({
     headers: {
       contentSecurityPolicy: {
         'img-src': [
-          // Card and product images are served by the frontend itself (/card-images,
+          // Downloaded card and product images are served by the frontend itself (/card-images,
           // /product-images).
           "'self'",
           'data:',
+          // The Catalogue's image of an impression without a downloaded one, loaded as is.
+          'https://cards.scryfall.io',
           // Clerk-hosted avatars and OAuth provider icons on the sign-in/profile UI.
           'https://img.clerk.com',
         ],

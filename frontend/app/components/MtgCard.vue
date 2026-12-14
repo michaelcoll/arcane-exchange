@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{
-  /** The card's stored image (`image_url`), `null` while it is pending. */
+  /** `image_url` of the API: a downloaded image or a Scryfall URL, `null` when there is none. */
   imageUrl?: string | null;
   imageBackUrl?: string | null;
   /** Offers to flip a double-faced card to its back. */

@@ -166,8 +166,8 @@ to consult; none of them is a class in `frontend/`.
 **Fields** `.field` (+ `.big`), glowing primary focus; `.search-hero` for the search bar with a halo.
 
 **MTG cards** `.mtg` — the mockup's monochrome frame (title bar, art, type bar, text box) is **not** reproduced: the app
-always shows the stored card image, or the generic card back `public/card-back.webp` for a card without one (pending,
-or failed to load). Quantity badge `.qty`, variants `.mini`, `.foil` (holographic, scroll-driven), `.clickable`, plus
+always shows the image the API gives (downloaded, or the Scryfall one of the Catalogue in the search), or the generic
+card back `public/card-back.webp` for a card without one (pending, or failed to load). Quantity badge `.qty`, variants `.mini`, `.foil` (holographic, scroll-driven), `.clickable`, plus
 a flip button to the back of a double-faced card (`flippable`, detail modal only). Grid cell `.card-cell` + the écart depuis l'achat indicators (`.deal-tag.good/.bad/.par` are the mockup's class
 names, kept as is; the code's `gain`/`loss`/`par` kinds map to them) — already implemented in
 `app/components/MtgCard.vue` and `app/components/Card/Cell.vue` respectively.
