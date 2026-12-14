@@ -1,12 +1,12 @@
 import ArcaneExchangeCore
 import SwiftUI
 
-/// Sub-drawer "Sets" of the collection's filter drawer: the sets actually present in the
-/// collection, none picked meaning no restriction.
+/// Sheet "Sets" of the filter menu: the sets of the cards of the screen, none picked meaning no
+/// restriction.
 ///
-/// The search field narrows the list on the device — the whole set list came down with
-/// `GET /collection/stats`, so there is nothing to ask the backend.
-struct CollectionSetsSheet: View {
+/// The search field narrows the list on the device — the whole list came down with `list_sets`
+/// or `search_card_sets`, so there is nothing to ask the backend.
+struct SetsSheet: View {
     @Binding var selection: Set<String>
     let sets: [SetInfo]
 
@@ -66,7 +66,7 @@ struct CollectionSetsSheet: View {
 }
 
 #Preview {
-    CollectionSetsSheet(
+    SetsSheet(
         selection: .constant(["MH3"]),
         sets: [
             SetInfo(code: "MH3", name: "Modern Horizons 3"),

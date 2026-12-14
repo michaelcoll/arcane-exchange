@@ -24,7 +24,7 @@ struct SearchResultsView: View {
 
 /// The card grid of a search — same layout as the Collection tab. With `showsInlineControls`,
 /// the filter rail and the axes scroll above the cards; without, the screen offers them
-/// elsewhere (the "…" menu of the Rechercher tab).
+/// elsewhere (the filter menu of the Rechercher tab).
 struct SearchResultsGrid: View {
     @Bindable var model: SearchResultsViewModel
     let showsInlineControls: Bool
