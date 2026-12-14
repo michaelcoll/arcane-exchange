@@ -90,7 +90,7 @@ package extension RarityCode {
 }
 
 package extension SortDirection {
-    /// The chip's arrow, which is the only thing telling the two directions apart at a glance.
+    /// The arrow, which is the only thing telling the two directions apart at a glance.
     var icon: String {
         switch self {
         case .desc: "arrow.down"
@@ -148,30 +148,15 @@ package enum CollectionCopy {
         return reserved > 1 ? "\(head) · \(reserved) réservées" : "\(head) · \(reserved) réservée"
     }
 
-    /// The value on a filter row of the "Filtrer" drawer: nothing picked means no restriction,
-    /// so it reads as the whole set rather than "0".
-    ///
-    /// A zero `total` means the list behind the facet has not loaded yet — the count alone is
-    /// still true, "2 sur 0" would not be.
-    package static func facetSelection(selected: Int, total: Int, noneSelected: String) -> String {
-        guard selected > 0 else { return noneSelected }
-        return total > 0 ? "\(selected) sur \(total)" : "\(selected)"
-    }
-
     /// The value on the "Raretés" row of the filter menu: nothing picked means no restriction,
     /// so it reads "Toutes" rather than "0".
     package static func raritySelection(selected: Int) -> String {
         selected > 0 ? "\(selected) sur \(RarityCode.allCases.count)" : "Toutes"
     }
-
-    /// "Filtres · 3" on the grid's chip, plain "Filtres" while nothing narrows the list.
-    package static func filterChip(activeCount: Int) -> String {
-        activeCount == 0 ? "Filtres" : "Filtres · \(activeCount)"
-    }
 }
 
-/// The sets drawer's search field. Purely on-device: `GET /sets?owned=true` already returned
-/// every set the collection holds, so narrowing that list needs no request.
+/// The sets sheet's search field. Purely on-device: the screen already holds the sets of its
+/// cards (`list_sets` or `search_card_sets`), so narrowing that list needs no request.
 package enum SetSearch {
     /// Keeps the sets whose name or code matches, ignoring case and accents. A blank query
     /// keeps them all.

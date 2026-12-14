@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// A multiple-choice list row: an accessory (a set code, a rarity symbol, nothing), the label,
-/// and a checkmark when the value is picked. The collection's filter drawers are built out of
-/// these.
+/// and a checkmark when the value is picked. The collection's set sheet is built out of these.
 struct CheckRow<Accessory: View>: View {
     let title: String
     let isSelected: Bool

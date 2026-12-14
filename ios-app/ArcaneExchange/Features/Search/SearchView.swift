@@ -91,7 +91,7 @@ struct SearchView: View {
         let typing = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
         if typing {
-            SearchResultsGrid(model: cardResults, showsInlineControls: false)
+            SearchResultsGrid(model: cardResults)
         } else if model.recentQueries.isEmpty {
             ContentUnavailableView {
                 Label("Rechercher une carte", systemImage: "magnifyingglass")

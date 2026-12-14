@@ -35,7 +35,7 @@ package extension SearchResultsRoute.Target {
     }
 
     /// What the search is scoped to, which is also all the set facet is asked for: the text and
-    /// the two axes. The filters never reach it, so the drawer's list stays put while the user
+    /// the two axes. The filters never reach it, so the list of sets stays put while the user
     /// filters. A text search asks for the cards any player offers, or for the whole Catalogue
     /// (the Offre axis), a player's collection for the cards that player offers.
     func setsQuery(axes: SearchAxes = SearchAxes()) -> Operations.search_card_sets.Input.Query {
