@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A list row that opens a sub-drawer — the mockup's `IRow` with a chevron: icon and title on
-/// the left, the current value on the right. Used by Réglages and the collection's filters.
+/// the left, the current value on the right. Used by Réglages.
 struct DrawerRow: View {
     let title: String
     let systemImage: String

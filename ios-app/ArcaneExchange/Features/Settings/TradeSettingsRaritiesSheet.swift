@@ -48,7 +48,6 @@ struct TradeSettingsRaritiesSheet: View {
 
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: openBinding(row)) {
-                // Same leading symbol as the collection's `CollectionRaritiesSheet`.
                 HStack(spacing: 12) {
                     if let rarity {
                         RaritySymbol(rarity: rarity)

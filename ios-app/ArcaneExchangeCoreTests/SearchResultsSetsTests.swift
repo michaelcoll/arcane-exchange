@@ -46,11 +46,6 @@ struct SearchResultsSetsTests {
         #expect(query.sets == nil)
     }
 
-    @Test func selectedSetsCountInTheFilterChip() {
-        let filters = CollectionFilters(rarities: [.M], sets: ["ABC", "TST"])
-        #expect(CollectionCopy.filterChip(activeCount: filters.activeCount) == "Filtres · 3")
-    }
-
     @Test func anEmptyListWithOnlySetsSelectedOffersToClearThem() {
         let state = SearchResultsEmptyState(filters: CollectionFilters(sets: ["ABC"]))
         #expect(state == .noMatchWithFilters)

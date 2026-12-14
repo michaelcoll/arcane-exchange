@@ -32,8 +32,8 @@ package final class SearchResultsViewModel {
     /// usable, and `@Observable` rules out `lazy` and a `let` assigned last.
     package private(set) var paginator: Paginator<SearchCard>!
 
-    /// What the set drawer lists: the sets of every card this search can return, whatever the
-    /// filters. Empty until loaded, which disables the drawer's Sets row.
+    /// What the sets sheet lists: the sets of every card this search can return, whatever the
+    /// filters. Empty until loaded, which disables the filter menu's Sets item.
     package private(set) var sets: [SetInfo] = []
     private var isLoadingSets = false
     /// The axes `sets` was loaded for: the facet follows them.

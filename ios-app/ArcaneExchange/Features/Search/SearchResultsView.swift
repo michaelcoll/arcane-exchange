@@ -3,7 +3,7 @@ import ArcaneExchangeCore
 import SwiftUI
 
 /// A player's tradable collection (`ScrResults` in the mockup), pushed from the player search:
-/// a paginated card grid with its filter rail and axes.
+/// a paginated card grid, its filters and axes behind the menu of the navigation bar.
 struct SearchResultsView: View {
     let route: SearchResultsRoute
 
@@ -15,21 +15,18 @@ struct SearchResultsView: View {
     }
 
     var body: some View {
-        SearchResultsGrid(model: model, showsInlineControls: true)
+        SearchResultsGrid(model: model)
             .task { await model.loadInitiallyIfNeeded() }
             .navigationTitle(route.title)
             .navigationBarTitleDisplayMode(.inline)
+            .filterMenu(results: model)
     }
 }
 
-/// The card grid of a search — same layout as the Collection tab. With `showsInlineControls`,
-/// the filter rail and the axes scroll above the cards; without, the screen offers them
-/// elsewhere (the filter menu of the Rechercher tab).
+/// The card grid of a search — same layout as the Collection tab. The filters and the axes are
+/// not here: the screen offers them in the filter menu of its navigation bar.
 struct SearchResultsGrid: View {
     @Bindable var model: SearchResultsViewModel
-    let showsInlineControls: Bool
-
-    @State private var isShowingFilters = false
 
     private let columns = [GridItem(.adaptive(minimum: 140), spacing: 14)]
 
@@ -45,9 +42,6 @@ struct SearchResultsGrid: View {
             }
             .onChange(of: model.axes) {
                 Task { await model.paginator.reload() }
-            }
-            .sheet(isPresented: $isShowingFilters) {
-                CollectionFiltersSheet(filters: $model.filters, sets: model.sets)
             }
     }
 
@@ -80,8 +74,6 @@ struct SearchResultsGrid: View {
         }
     }
 
-    /// With filters or axes on, the rail and the axes stay above the message: the way out may be
-    /// another rarity or another axis, not only clearing the filters.
     @ViewBuilder private func emptyState(_ state: SearchResultsEmptyState) -> some View {
         let unavailable = ContentUnavailableView(
             label: { Label(state.title, systemImage: state.systemImage) },
@@ -97,13 +89,9 @@ struct SearchResultsGrid: View {
                 }
             }
         )
-        if showsInlineControls, state.offersClearFilters || model.axes != SearchAxes() {
+        if case let .player(username) = target {
             VStack(alignment: .leading, spacing: 14) {
-                if case let .player(username) = target {
-                    playerHeader(username)
-                }
-                rail
-                axesBar
+                playerHeader(username)
                 unavailable
             }
             .padding(.horizontal, 16)
@@ -112,39 +100,11 @@ struct SearchResultsGrid: View {
         }
     }
 
-    private var rail: some View {
-        CollectionFilterRail(
-            filters: $model.filters,
-            sortOptions: target.sortOptions,
-            onFilterTap: { isShowingFilters = true }
-        )
-    }
-
-    /// The Possession axis, and the Offre axis of a search by name: two independent pickers.
-    private var axesBar: some View {
-        VStack(spacing: 8) {
-            Picker("Possession", selection: $model.axes.possession) {
-                ForEach(PossessionAxis.allCases, id: \.self) { Text($0.label) }
-            }
-            if target.offersOfferAxis {
-                Picker("Offre", selection: $model.axes.offer) {
-                    ForEach(OfferAxis.allCases, id: \.self) { Text($0.label) }
-                }
-            }
-        }
-        .pickerStyle(.segmented)
-    }
-
     private var grid: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 if case let .player(username) = target {
                     playerHeader(username)
-                }
-
-                if showsInlineControls {
-                    rail
-                    axesBar
                 }
 
                 Text(CollectionCopy.sortedSummary(total: model.paginator.total, sortBy: model.filters.sortBy))

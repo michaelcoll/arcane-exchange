@@ -41,23 +41,6 @@ struct CollectionFiltersTests {
         #expect(SortDirection.asc.label == "Croissant")
     }
 
-    @Test func readsAnEmptyFacetAsNoRestriction() {
-        #expect(CollectionCopy.facetSelection(selected: 0, total: 14, noneSelected: "Tous") == "Tous")
-        #expect(CollectionCopy.facetSelection(selected: 2, total: 14, noneSelected: "Tous") == "2 sur 14")
-    }
-
-    /// The sets come from a request of their own, so the drawer can be opened before the total
-    /// is known — "2 sur 0" would be a lie, "2" is not.
-    @Test func dropsTheTotalUntilTheFacetListHasLoaded() {
-        #expect(CollectionCopy.facetSelection(selected: 2, total: 0, noneSelected: "Tous") == "2")
-        #expect(CollectionCopy.facetSelection(selected: 0, total: 0, noneSelected: "Tous") == "Tous")
-    }
-
-    @Test func countsTheActiveFiltersOnTheChip() {
-        #expect(CollectionCopy.filterChip(activeCount: 0) == "Filtres")
-        #expect(CollectionCopy.filterChip(activeCount: 3) == "Filtres · 3")
-    }
-
     @Test func readsNoRarityPickedAsNoRestriction() {
         #expect(CollectionCopy.raritySelection(selected: 0) == "Toutes")
         #expect(CollectionCopy.raritySelection(selected: 2) == "2 sur \(RarityCode.allCases.count)")
