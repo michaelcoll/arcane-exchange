@@ -256,10 +256,10 @@ package final class CollectionEntrySheetViewModel {
         chosenBinderID = binders.contains { $0.id == receivingID } ? receivingID : nil
     }
 
-    /// The receiving binder of the player; `nil` when they have none or the setting is unreadable.
+    /// The receiving binder of an addition; an edit does not read it.
     private func receivingBinderID() async -> String? {
         guard case .add = mode else { return nil }
-        return try? await api.get_receiving_binder().ok.body.json.binder?.id
+        return await api.receivingBinderIDOrNil()
     }
 
     /// Writes what the action says: adds, edits or moves. Returns whether it was accepted, so
