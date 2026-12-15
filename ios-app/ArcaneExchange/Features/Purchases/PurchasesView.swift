@@ -2,14 +2,27 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
+/// The route of the Achats scellés screen on the Collection tab's stack.
+struct PurchasesRoute: Hashable {}
+
 /// The Achats scellés screen, pushed from the Collection tab: the player's sealed products, the
 /// closed ones first then the opened ones by month, the creation of a purchase, and the edition
 /// and deletion of one. Deleting one never removes a card from the collection.
+///
+/// Every screen of the chain goes through the stack's `path`: a screen pushed by a
+/// `NavigationLink` with a destination sits above the path, so a card opened from a product's
+/// content would land under this screen.
 ///
 /// No `#Preview` here on purpose: the screen hits the API on `.task`, which hangs the Xcode
 /// preview agent. The pieces it composes (`PurchaseClosedRow`, `PurchaseOpenedRow`,
 /// `PurchaseMonthHeader`) carry the previews instead.
 struct PurchasesView: View {
+    /// A purchase opened from this list. Not `Purchase` itself, whose destination (the card's
+    /// "Ouverte dans" section) does not reload this list after an edit.
+    private struct DetailRoute: Hashable {
+        let purchase: Purchase
+    }
+
     private struct EditedPurchase: Identifiable {
         let purchase: Purchase
 
@@ -19,14 +32,16 @@ struct PurchasesView: View {
     }
 
     private let api: any APIProtocol
+    /// The path of the stack this screen is pushed on: the purchase just created opens without a tap.
+    @Binding private var path: NavigationPath
     @State private var model: PurchasesViewModel
     @State private var isCreating = false
-    @State private var createdPurchase: Purchase?
     @State private var editedPurchase: EditedPurchase?
     @State private var purchaseToDelete: Purchase?
 
-    init(api: any APIProtocol) {
+    init(api: any APIProtocol, path: Binding<NavigationPath>) {
         self.api = api
+        _path = path
         _model = State(initialValue: PurchasesViewModel(api: api))
     }
 
@@ -47,13 +62,11 @@ struct PurchasesView: View {
                 PurchaseCreationView(api: api) { outcome in
                     Task { await model.reload() }
                     if case let .created(created) = outcome {
-                        createdPurchase = created
+                        path.append(DetailRoute(purchase: created))
                     }
                 }
             }
-            .navigationDestination(item: $createdPurchase) { purchase in
-                detail(of: purchase)
-            }
+            .navigationDestination(for: DetailRoute.self) { detail(of: $0.purchase) }
             .fullScreenCover(item: $editedPurchase) { edited in
                 PurchaseCreationView(
                     api: api,
@@ -105,9 +118,7 @@ struct PurchasesView: View {
                 if !model.closedProducts.isEmpty {
                     Section {
                         ForEach(model.closedProducts, id: \.id) { purchase in
-                            NavigationLink {
-                                detail(of: purchase)
-                            } label: {
+                            NavigationLink(value: DetailRoute(purchase: purchase)) {
                                 PurchaseClosedRow(purchase: purchase)
                             }
                             .swipeActions(edge: .trailing) { swipeButtons(purchase) }
@@ -117,9 +128,7 @@ struct PurchasesView: View {
                 ForEach(model.months) { month in
                     Section {
                         ForEach(month.purchases, id: \.id) { purchase in
-                            NavigationLink {
-                                detail(of: purchase)
-                            } label: {
+                            NavigationLink(value: DetailRoute(purchase: purchase)) {
                                 PurchaseOpenedRow(purchase: purchase)
                             }
                             .swipeActions(edge: .trailing) { swipeButtons(purchase) }
