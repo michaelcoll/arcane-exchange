@@ -49,7 +49,16 @@ struct ScannerView: View {
                 scanner.stop()
             }
         }
-        .onDisappear { scanner.stop() }
+        // No sleep while the camera runs: the player lays the cards one by one without touching
+        // the screen.
+        .onChange(of: scanner.isCameraRunning, initial: true) { _, isRunning in
+            UIApplication.shared.isIdleTimerDisabled = isRunning
+        }
+        .onDisappear {
+            scanner.stop()
+            // `onChange` no longer fires once the view is gone.
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
         // On opening and whenever a card joins the batch (scanned, replaced or picked from the
         // catalog), not on a quantity change; no network just hides the prices.
         .task(id: scanner.batch.lines.map(\.impression)) {

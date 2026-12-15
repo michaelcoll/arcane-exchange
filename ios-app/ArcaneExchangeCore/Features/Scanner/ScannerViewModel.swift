@@ -32,6 +32,10 @@ package final class ScannerViewModel {
     package private(set) var detectedCard: CardContour?
 
     package private(set) var cameraStatus = CameraStatus.starting
+    /// True from the camera started to `stop()`, through a system interruption (background, call):
+    /// the view keeps the screen awake meanwhile.
+    /// `cameraStatus` stays `.running` after a stop, to keep the preview in place.
+    package private(set) var isCameraRunning = false
     /// The camera, for the preview layer.
     package let camera: CameraScanner
 
@@ -69,10 +73,14 @@ package final class ScannerViewModel {
             }
         }
         cameraStatus = await camera.start()
+        // Cancelled while the camera started: a `stop()` comes with the cancellation, whichever
+        // runs first, and the screen must not stay awake after it.
+        isCameraRunning = cameraStatus == .running && !Task.isCancelled
     }
 
     package func stop() {
         camera.stop()
+        isCameraRunning = false
         detectedCard = nil
     }
 
