@@ -184,7 +184,7 @@ struct ScanValidationViewModelTests {
         #expect(model.rejectedLineIDs.isEmpty)
     }
 
-    @Test func aSuccessForgetsTheFlagsAndTheDestination() async {
+    @Test func aSuccessForgetsTheFlagsAndTheDestinationWithoutReceivingBinder() async {
         let scanner = scanner()
         let api = FakeAPI()
         nonisolated(unsafe) var attempt = 0
@@ -235,11 +235,118 @@ struct ScanValidationViewModelTests {
         #expect(model.sealedProducts.map(\.id) == ["s1"])
     }
 
-    @Test func choosingNoBinderIsTheDefault() {
+    @Test func nothingIsChosenBeforeTheReads() {
         let model = ScanValidationViewModel(scanner: scanner(), api: FakeAPI())
 
         #expect(model.binderID == nil)
         #expect(model.sealedProductID == nil)
+    }
+
+    /// An API with the binders `b-1` and `b-2`, and `receiving` as the receiving binder.
+    private func api(receiving: String?) -> FakeAPI {
+        let api = FakeAPI()
+        api.onListBinders = { _ in
+            .ok(.init(body: .json(.init(binders: [
+                .init(copies: 3, id: "b-1", is_open: false, name: "Trade"),
+                .init(copies: 0, id: "b-2", is_open: true, name: "Réserve"),
+            ]))))
+        }
+        api.onGetReceivingBinder = { _ in
+            .ok(.init(body: .json(.init(binder: receiving.map { ReceivingBinder(id: $0, name: $0) }))))
+        }
+        return api
+    }
+
+    @Test func opensOnTheReceivingBinder() async {
+        let model = ScanValidationViewModel(scanner: scanner(), api: api(receiving: "b-2"))
+
+        await model.load()
+
+        #expect(model.binderID == "b-2")
+    }
+
+    @Test func opensOnNoBinderWithoutReceivingBinder() async {
+        let model = ScanValidationViewModel(scanner: scanner(), api: api(receiving: nil))
+
+        await model.load()
+
+        #expect(model.binderID == nil)
+    }
+
+    @Test func aReceivingBinderMissingFromTheListFallsBackOnNoBinder() async {
+        let model = ScanValidationViewModel(scanner: scanner(), api: api(receiving: "b-gone"))
+
+        await model.load()
+
+        #expect(model.binderID == nil)
+    }
+
+    @Test func aFailedReadOfTheReceivingBinderKeepsTheBindersAndNoBinder() async {
+        let api = api(receiving: "b-2")
+        api.onGetReceivingBinder = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
+        let model = ScanValidationViewModel(scanner: scanner(), api: api)
+
+        await model.load()
+
+        #expect(model.binders.map(\.id) == ["b-1", "b-2"])
+        #expect(model.binderID == nil)
+    }
+
+    @Test func aBinderChosenBeforeTheReadsIsNotOverwritten() async {
+        let model = ScanValidationViewModel(scanner: scanner(), api: api(receiving: "b-2"))
+
+        model.binderID = "b-1"
+        await model.load()
+
+        #expect(model.binderID == "b-1")
+    }
+
+    @Test func choosingNoBinderBeforeTheReadsIsNotOverwrittenEither() async {
+        let model = ScanValidationViewModel(scanner: scanner(), api: api(receiving: "b-2"))
+
+        model.binderID = nil
+        await model.load()
+
+        #expect(model.binderID == nil)
+    }
+
+    @Test func theNextBatchOpensOnTheReceivingBinderAgain() async {
+        let api = api(receiving: "b-2")
+        api.onValidateScanBatch = { _ in .created(.init(body: .json(.init(copies_added: 3)))) }
+        let model = ScanValidationViewModel(scanner: scanner(), api: api)
+        await model.load()
+        model.binderID = "b-1"
+
+        _ = await model.send()
+
+        #expect(model.binderID == "b-2")
+    }
+
+    @Test func aChoiceAfterASuccessIsNotOverwrittenByTheNextReads() async {
+        let api = api(receiving: "b-2")
+        api.onValidateScanBatch = { _ in .created(.init(body: .json(.init(copies_added: 3)))) }
+        let model = ScanValidationViewModel(scanner: scanner(), api: api)
+        await model.load()
+        model.binderID = "b-1"
+        _ = await model.send()
+
+        model.binderID = "b-1"
+        await model.load()
+
+        #expect(model.binderID == "b-1")
+    }
+
+    @Test func aFailedSendKeepsTheChosenBinder() async {
+        let api = api(receiving: "b-2")
+        api.onValidateScanBatch = { _ in throw URLError(.timedOut) }
+        let model = ScanValidationViewModel(scanner: scanner(), api: api)
+        await model.load()
+        model.binderID = "b-1"
+
+        _ = await model.send()
+        await model.load()
+
+        #expect(model.binderID == "b-1")
     }
 
     @Test func theSealedProductPendingInTheRouterIsTheInitialChoiceThenCleared() {

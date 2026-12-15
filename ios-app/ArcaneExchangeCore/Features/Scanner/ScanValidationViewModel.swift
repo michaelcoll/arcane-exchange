@@ -10,8 +10,20 @@ package final class ScanValidationViewModel {
     private let scanner: ScannerViewModel
     private let api: any APIProtocol
 
-    /// The binder to store the copies in; `nil` for none.
-    package var binderID: String?
+    /// The binder to store the copies in; `nil` for none. Opens on the receiving binder.
+    package var binderID: String? {
+        get { chosenBinderID }
+        set {
+            hasChosenBinder = true
+            chosenBinderID = newValue
+        }
+    }
+
+    private var chosenBinderID: String?
+    /// Whether the player picked a binder for this batch, so a late read leaves it alone.
+    private var hasChosenBinder = false
+    /// The receiving binder as the last `load()` found it in the list; `nil` for none.
+    private var receivingBinderID: String?
     /// The sealed product the copies come from; `nil` for none.
     package var sealedProductID: String?
 
@@ -33,12 +45,22 @@ package final class ScanValidationViewModel {
         self.api = api
     }
 
+    /// Reads the binders and the sealed products. The receiving binder is read in parallel so no
+    /// list waits for it, and becomes the choice when it is still in the list and the player has
+    /// not chosen a binder meanwhile.
     package func load() async {
+        async let receiving = api.receivingBinderIDOrNil()
+        async let sealed = api.readSealedProducts()
         // A failed read leaves "Aucun" as the only choice: the batch can still be validated.
         binders = await api.bindersOrEmpty()
-        let read = await api.readSealedProducts()
+        let read = await sealed
         loadError = read.error
         sealedProducts = read.products
+        let receivingID = await receiving
+        receivingBinderID = binders.contains { $0.id == receivingID } ? receivingID : nil
+        if !hasChosenBinder {
+            chosenBinderID = receivingBinderID
+        }
     }
 
     /// Takes the sealed product the router holds as the initial choice, and clears it there. The
@@ -89,7 +111,9 @@ package final class ScanValidationViewModel {
             }
             scanner.clear()
             unknownCards = []
-            binderID = nil
+            // The next batch opens on the receiving binder again.
+            chosenBinderID = receivingBinderID
+            hasChosenBinder = false
             sealedProductID = nil
             return true
         } catch {

@@ -89,4 +89,10 @@ package extension APIProtocol {
     func bindersOrEmpty() async -> [Binder] {
         await (try? list_binders().ok.body.json.binders) ?? []
     }
+
+    /// The player's receiving binder, the one offered when copies are added to the collection;
+    /// `nil` when they chose none or the setting is unreadable.
+    func receivingBinderIDOrNil() async -> String? {
+        try? await get_receiving_binder().ok.body.json.binder?.id
+    }
 }
