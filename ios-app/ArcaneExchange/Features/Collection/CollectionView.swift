@@ -27,9 +27,7 @@ struct CollectionView: View {
                 .filterMenu(filters: $model.filters, sortOptions: SortField.collectionOptions, sets: model.sets)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        NavigationLink {
-                            PurchasesView(api: api)
-                        } label: {
+                        NavigationLink(value: PurchasesRoute()) {
                             Label("Achats scellés", systemImage: "shippingbox")
                         }
                     }
@@ -52,6 +50,9 @@ struct CollectionView: View {
                 .navigationDestination(for: CardDetailRoute.self) { CardDetailView(card: $0.card, api: api) }
                 .navigationDestination(for: CardOffersRoute.self) { route in
                     CardOffersView(card: route.card, api: api)
+                }
+                .navigationDestination(for: PurchasesRoute.self) { _ in
+                    PurchasesView(api: api, path: $path)
                 }
                 .purchaseDetailDestination()
                 .tradeDestinations()
