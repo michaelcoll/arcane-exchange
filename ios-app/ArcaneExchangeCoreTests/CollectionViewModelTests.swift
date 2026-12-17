@@ -97,6 +97,80 @@ struct CollectionViewModelTests {
         #expect(searchQuery.sets == collectionQuery?.sets)
     }
 
+    @Test func sendsTheBindersPickedToTheAPI() async {
+        let api = FakeAPI()
+        nonisolated(unsafe) var collectionQuery: Operations.get_collection.Input.Query?
+        api.onGetCollection = { input in
+            collectionQuery = input.query
+            return page([], total: 0)
+        }
+        let model = makeModel(api)
+
+        await model.paginator.reload()
+        #expect(collectionQuery?.binders == nil)
+
+        model.filters.binders = ["b2", "none", "b1"]
+        await model.paginator.reload()
+        #expect(collectionQuery?.binders == "b1,b2,none")
+    }
+
+    @Test func aRestoredBinderFilterWaitsForTheBindersAndDropsABinderDeleted() async {
+        let defaults = isolatedDefaults()
+        CollectionFiltersStore(defaults: defaults).save(CollectionFilters(binders: ["b1", "gone", "none"]))
+        let api = FakeAPI()
+        var callsDuringBinders: [String] = []
+        nonisolated(unsafe) var collectionQuery: Operations.get_collection.Input.Query?
+        api.onListBinders = { _ in
+            callsDuringBinders = api.calls
+            return .ok(.init(body: .json(.init(binders: [.init(copies: 1, id: "b1", is_open: false, name: "Bulk")]))))
+        }
+        api.onGetCollection = { input in
+            collectionQuery = input.query
+            return page([card("a")], total: 1)
+        }
+        let model = CollectionViewModel(api: api, defaults: defaults)
+
+        await model.loadInitiallyIfNeeded()
+
+        #expect(callsDuringBinders == ["list_binders"])
+        #expect(collectionQuery?.binders == "b1,none")
+        #expect(model.filters.binders == ["b1", "none"])
+        #expect(model.binders.map(\.name) == ["Bulk"])
+    }
+
+    @Test func aFailedBinderListKeepsTheBinderFilter() async {
+        let api = FakeAPI()
+        api.onListBinders = { _ in throw APIError(code: "internal", status: 500) }
+        let model = makeModel(api)
+        model.filters.binders = ["b1"]
+
+        await model.refreshBinders()
+
+        #expect(model.binders.isEmpty)
+        #expect(model.filters.binders == ["b1"])
+    }
+
+    @Test func refreshingTheBindersSeesARenameAndADeletionDoneMeanwhile() async {
+        let api = FakeAPI()
+        api.onListBinders = { _ in
+            .ok(.init(body: .json(.init(binders: [
+                .init(copies: 1, id: "b1", is_open: false, name: "Bulk"),
+                .init(copies: 1, id: "b2", is_open: false, name: "Trades"),
+            ]))))
+        }
+        let model = makeModel(api)
+        await model.refreshBinders()
+        model.filters.binders = ["b1", "b2"]
+        api.onListBinders = { _ in
+            .ok(.init(body: .json(.init(binders: [.init(copies: 1, id: "b1", is_open: false, name: "Staples")]))))
+        }
+
+        await model.refreshBinders()
+
+        #expect(model.binders.map(\.name) == ["Staples"])
+        #expect(model.filters.binders == ["b1"])
+    }
+
     @Test func loadsTheOwnedSetsInTheAPIOrderMostRecentFirst() async {
         let api = FakeAPI()
         nonisolated(unsafe) var owned: Bool?
@@ -155,7 +229,7 @@ struct CollectionViewModelTests {
 
         #expect(model.sets.map(\.code) == ["FDN", "MH3"])
         #expect(model.paginator.items.map(\.scryfall_id) == ["a"])
-        #expect(api.calls == ["list_sets", "list_sets", "get_collection"])
+        #expect(api.calls == ["list_sets", "list_sets", "list_binders", "get_collection"])
     }
 
     @Test func aFailedSetListDoesNotBlankTheGrid() async {

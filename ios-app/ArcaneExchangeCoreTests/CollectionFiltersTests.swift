@@ -13,6 +13,43 @@ struct CollectionFiltersTests {
         #expect(filters.activeCount == 3)
     }
 
+    @Test func countsEveryBinderPickedInTheBadge() {
+        let filters = CollectionFilters(rarities: [.R], binders: ["b1", CollectionFilters.noBinder])
+        #expect(filters.activeCount == 3)
+    }
+
+    @Test func clearAllEmptiesTheBinders() {
+        var filters = CollectionFilters(binders: ["b1"])
+        filters.clearAll()
+
+        #expect(filters.binders.isEmpty)
+        #expect(filters.activeCount == 0)
+    }
+
+    @Test func sendsTheBindersSortedWithNoBinderAsNone() {
+        #expect(CollectionFilters().bindersQuery == nil)
+        #expect(CollectionFilters(binders: ["none", "b2", "b1"]).bindersQuery == "b1,b2,none")
+    }
+
+    @Test func dropsTheBindersThatNoLongerExist() {
+        var filters = CollectionFilters(sets: ["MH3"], binders: ["b1", "gone", "none"])
+        filters.dropBinders(notIn: [Self.binder("b1"), Self.binder("b2")])
+
+        #expect(filters.binders == ["b1", "none"])
+        #expect(filters.sets == ["MH3"])
+    }
+
+    @Test func dropsNoBinderToo_whenThePlayerHasNoBinderLeft() {
+        var filters = CollectionFilters(binders: ["b1", "none"])
+        filters.dropBinders(notIn: [])
+
+        #expect(filters.binders.isEmpty)
+    }
+
+    private static func binder(_ id: String) -> Binder {
+        Binder(copies: 0, id: id, is_open: false, name: id)
+    }
+
     @Test func clearAllKeepsTheSortUntouched() {
         var filters = CollectionFilters(rarities: [.C], sets: ["EOE"], sortBy: .added_at, sortDir: .asc)
         filters.clearAll()
@@ -54,7 +91,7 @@ struct CollectionFiltersTests {
 
     @Test func restoresTheSortAndTheFiltersSaved() {
         let defaults = isolatedDefaults()
-        let saved = CollectionFilters(rarities: [.R, .M], sets: ["MH3"], sortBy: .added_at, sortDir: .asc)
+        let saved = CollectionFilters(rarities: [.R, .M], sets: ["MH3"], binders: ["b1", "none"], sortBy: .added_at, sortDir: .asc)
         CollectionFiltersStore(defaults: defaults).save(saved)
 
         #expect(CollectionFiltersStore(defaults: defaults).load() == saved)
@@ -76,6 +113,30 @@ struct CollectionFiltersTests {
 
         let expected = CollectionFilters(rarities: [.R], sets: ["MH3"], sortBy: .added_at, sortDir: .asc)
         #expect(CollectionFiltersStore(defaults: defaults).load() == expected)
+    }
+
+    /// Filters saved before the binders existed must keep being restored.
+    @Test func readsFiltersSavedWithoutBinders() {
+        let defaults = isolatedDefaults()
+        let json = #"{"rarities":["R"],"sets":["MH3"],"sortBy":"added_at","sortDir":"asc"}"#
+        defaults.set(Data(json.utf8), forKey: "collection.filters")
+
+        #expect(CollectionFiltersStore(defaults: defaults).load().binders.isEmpty)
+        #expect(CollectionFiltersStore(defaults: defaults).load().sets == ["MH3"])
+    }
+
+    @Test func readsTheBindersAsSavedInTheCurrentFormat() {
+        let defaults = isolatedDefaults()
+        let json = #"{"rarities":[],"sets":[],"binders":["b1","none"],"sortBy":"trend","sortDir":"desc"}"#
+        defaults.set(Data(json.utf8), forKey: "collection.filters")
+
+        #expect(CollectionFiltersStore(defaults: defaults).load().binders == ["b1", "none"])
+    }
+
+    @Test func labelsTheBindersRow() {
+        #expect(CollectionCopy.binderFilterValue(selected: 0) == "Tous")
+        #expect(CollectionCopy.binderFilterValue(selected: 1) == "1 choisi")
+        #expect(CollectionCopy.binderFilterValue(selected: 2) == "2 choisis")
     }
 
     @MainActor
