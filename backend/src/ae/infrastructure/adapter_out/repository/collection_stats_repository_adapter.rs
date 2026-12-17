@@ -154,6 +154,41 @@ mod tests {
     }
 
     #[sqlx::test]
+    async fn a_card_split_across_binders_and_none_keeps_the_same_totals_and_prices(pool: PgPool) {
+        insert_set(&pool, "TST").await;
+        insert_card(&pool, "TST", "1", "en", "Card A", 1).await;
+        insert_user(&pool, "user-1", "User1").await;
+        for (quantity, binder) in [(2, Some("Binder A")), (3, Some("Binder B")), (4, None)] {
+            insert_collection_entry_with_binder(
+                &pool,
+                "TST",
+                "1",
+                "en",
+                false,
+                "user-1",
+                quantity,
+                100,
+                Utc::now(),
+                binder,
+            )
+            .await;
+        }
+        insert_price(&pool, CardMarketPriceEntity::simple(1, 100)).await;
+        refresh_view(&pool).await;
+
+        let stats = CollectionStatsRepositoryAdapter::new(pool)
+            .get_collection_stats(&UserId::new("user-1"))
+            .await
+            .unwrap();
+
+        assert_eq!(stats.total_cards, 9);
+        assert_eq!(stats.unique_cards, 1);
+        assert_eq!(stats.price_trend_min.value, Some(100));
+        assert_eq!(stats.price_trend_max.value, Some(100));
+        assert_eq!(stats.binders.len(), 2);
+    }
+
+    #[sqlx::test]
     async fn does_not_return_other_users_cards(pool: PgPool) {
         insert_set(&pool, "TST").await;
         insert_card_without_catalog(&pool, "TST", "1", "en", "Card A").await;

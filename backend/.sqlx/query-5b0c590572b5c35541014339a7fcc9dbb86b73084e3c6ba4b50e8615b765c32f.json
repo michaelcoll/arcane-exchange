@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) FROM (SELECT DISTINCT set_code, collector_number, language_code, foil, user_id\n                                  FROM mv_card_prices) cp\n                 JOIN v_tradable_entry t ON (t.user_id, t.set_code, t.collector_number, t.language_code, t.foil) =\n                                             (cp.user_id, cp.set_code, cp.collector_number, cp.language_code, cp.foil)\n                 WHERE cp.set_code = $1 AND cp.collector_number = $2\n                   AND ($3::text IS NULL OR cp.language_code = $3)\n                   AND ($4::bool IS NULL OR cp.foil = $4) AND cp.user_id != $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5b0c590572b5c35541014339a7fcc9dbb86b73084e3c6ba4b50e8615b765c32f"
+}
