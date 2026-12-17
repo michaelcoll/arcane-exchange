@@ -91,8 +91,10 @@ erDiagram
         character_varying(1) rarity
         uuid scryfall_id
         character_varying(50) user_id
-        integer quantity
-        integer purchase_price
+        uuid binder_id
+        bigint quantity
+        numeric purchase_total
+        bigint priced_quantity
         timestamp_with_time_zone added_at
         integer low
         integer trend
@@ -269,7 +271,7 @@ erDiagram
 ### mv_card_prices
 
 - index `idx_mv_card_prices_name_trgm` (`name`)
-- unique index `mv_card_prices_unique` (`set_code`, `collector_number`, `language_code`, `foil`, `user_id`)
+- unique index `mv_card_prices_unique` (`set_code`, `collector_number`, `language_code`, `foil`, `user_id`, `binder_id`)
 
 ### mv_last_cardmarket_prices
 

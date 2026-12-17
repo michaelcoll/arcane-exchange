@@ -122,8 +122,23 @@ impl CardPricesViewRepositoryAdapter {
 
         let sort_expr = query.sort_by.to_string();
 
+        // `mv_card_prices` holds a row per binder: `cp` sums them back into one row per card,
+        // after the filters, so that quantities and prices only cover the rows kept.
         let sql = format!(
-            r#"SELECT
+            r#"WITH cp AS (
+                 SELECT cp.set_code, cp.collector_number, cp.language_code, cp.foil, cp.user_id,
+                        cp.name, cp.rarity, cp.scryfall_id, cp.low, cp.trend, cp.avg,
+                        LEAST(SUM(cp.quantity), 255)::integer AS quantity,
+                        (SUM(cp.purchase_total)::bigint / NULLIF(SUM(cp.priced_quantity), 0)::bigint)::integer
+                            AS purchase_price,
+                        MIN(cp.added_at) AS added_at
+                 FROM mv_card_prices cp
+                 WHERE cp.user_id = $1
+                 {filter_clause}
+                 GROUP BY cp.set_code, cp.collector_number, cp.language_code, cp.foil, cp.user_id,
+                          cp.name, cp.rarity, cp.scryfall_id, cp.low, cp.trend, cp.avg
+               )
+               SELECT
                  cp.set_code,
                  sn.name AS set_name,
                  cp.collector_number,
@@ -148,14 +163,12 @@ impl CardPricesViewRepositoryAdapter {
                  cp.avg,
                  cp.low,
                  cp.trend
-               FROM mv_card_prices cp
+               FROM cp
                JOIN set_name sn ON sn.set_code = cp.set_code
                -- Read from `card` rather than the view, which is only refreshed with the prices:
                -- an image shows up as soon as it is downloaded.
                JOIN card c ON (c.set_code, c.collector_number, c.language_code) =
                               (cp.set_code, cp.collector_number, cp.language_code)
-               WHERE cp.user_id = $1
-               {filter_clause}
                ORDER BY {order_prefix} {sort_expr} {} NULLS LAST, cp.name
                LIMIT ${limit_idx} OFFSET ${offset_idx}"#,
             query.sort_dir,
@@ -168,7 +181,11 @@ impl CardPricesViewRepositoryAdapter {
                 .map_err(repository_error)?;
 
         let count_sql = format!(
-            "SELECT COUNT(*) FROM mv_card_prices cp WHERE cp.user_id = $1 {count_filter_clause}"
+            "SELECT COUNT(*) FROM (
+                 SELECT 1 FROM mv_card_prices cp
+                 WHERE cp.user_id = $1 {count_filter_clause}
+                 GROUP BY cp.set_code, cp.collector_number, cp.language_code, cp.foil
+             ) AS listed"
         );
 
         let total: i64 = query_scalar_with(AssertSqlSafe(count_sql.as_str()), count_args)
@@ -263,7 +280,8 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
                            AND tc.owner_user_id = cp.user_id
                            AND tr.status IN ('ONE_ACCEPTED', 'FULLY_ACCEPTED')
                      ) AS "reserved!"
-                     FROM mv_card_prices cp
+                     FROM (SELECT DISTINCT set_code, collector_number, language_code, foil, user_id, trend
+                           FROM mv_card_prices) cp
                      JOIN users u ON u.id = cp.user_id
                      JOIN v_tradable_entry t ON (t.user_id, t.set_code, t.collector_number, t.language_code, t.foil) =
                                                  (cp.user_id, cp.set_code, cp.collector_number, cp.language_code, cp.foil)
@@ -286,7 +304,8 @@ impl CardPricesViewRepository for CardPricesViewRepositoryAdapter {
         };
 
         let total = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) FROM mv_card_prices cp
+            r#"SELECT COUNT(*) FROM (SELECT DISTINCT set_code, collector_number, language_code, foil, user_id
+                                  FROM mv_card_prices) cp
                  JOIN v_tradable_entry t ON (t.user_id, t.set_code, t.collector_number, t.language_code, t.foil) =
                                              (cp.user_id, cp.set_code, cp.collector_number, cp.language_code, cp.foil)
                  WHERE cp.set_code = $1 AND cp.collector_number = $2
@@ -903,6 +922,104 @@ mod tests {
             }
             _ => panic!("expected CollectionEntry::Mine"),
         }
+    }
+
+    /// One card owned in two binders and outside any binder, 2 + 3 + 4 copies.
+    async fn insert_card_in_two_binders_and_none(pool: &PgPool) {
+        insert_set(pool, "TST").await;
+        insert_card(pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_user(pool, "user1", "User1").await;
+        let at = Utc::now();
+        insert_collection_entry_with_binder(
+            pool,
+            "TST",
+            "1",
+            "EN",
+            false,
+            "user1",
+            2,
+            100,
+            at,
+            Some("Binder A"),
+        )
+        .await;
+        insert_collection_entry_with_binder(
+            pool,
+            "TST",
+            "1",
+            "EN",
+            false,
+            "user1",
+            3,
+            200,
+            at,
+            Some("Binder B"),
+        )
+        .await;
+        insert_collection_entry_with_binder(
+            pool, "TST", "1", "EN", false, "user1", 4, 400, at, None,
+        )
+        .await;
+        insert_price(pool, CardMarketPriceEntity::simple(1, 200)).await;
+        refresh_view(pool).await;
+    }
+
+    #[sqlx::test]
+    async fn the_view_holds_a_row_per_binder_and_one_for_the_copies_without_binder(pool: PgPool) {
+        insert_card_in_two_binders_and_none(&pool).await;
+
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM mv_card_prices")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
+        assert_eq!(rows, 3);
+    }
+
+    #[sqlx::test]
+    async fn refresh_works_with_copies_without_binder(pool: PgPool) {
+        insert_card_in_two_binders_and_none(&pool).await;
+        insert_collection_entry_with_binder(
+            &pool,
+            "TST",
+            "1",
+            "EN",
+            true,
+            "user1",
+            1,
+            100,
+            Utc::now(),
+            None,
+        )
+        .await;
+
+        let result = CardPricesViewRepositoryAdapter::new(pool).refresh().await;
+
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_lists_a_card_split_across_binders_and_none_once(pool: PgPool) {
+        insert_card_in_two_binders_and_none(&pool).await;
+
+        let result = CardPricesViewRepositoryAdapter::new(pool)
+            .get_paginated(&UserId::new("user1"), CollectionQuery::default())
+            .await
+            .unwrap();
+
+        assert_eq!(result.items.len(), 1);
+        assert_eq!(result.total, 1);
+        let CollectionEntry::Mine {
+            quantity,
+            purchase_price,
+            ..
+        } = result.items[0].collection_entry
+        else {
+            panic!("expected CollectionEntry::Mine");
+        };
+        assert_eq!(quantity, 9);
+        // (2*100 + 3*200 + 4*400) / 9 = 2400 / 9 = 266, truncated
+        assert_eq!(purchase_price, Some(266));
     }
 
     #[sqlx::test]

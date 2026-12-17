@@ -11,7 +11,8 @@ indexes, constraints). Read it for column names and relations; this file only do
 - **All prices are integers in cents**, `_foil` variants included.
 - **`cardmarket_price` is append-only**: one row per product per day, never updated.
 - **The materialized views are stale by design and read-only.** `mv_card_prices` is collection-gated (one row per
-  owned copy); `mv_last_cardmarket_prices` is keyed `(set_code, collector_number, foil)` without `language_code`,
+  card, finish, language, player and binder; readers must re-sum the rows of a card, and use `DISTINCT` for offers);
+  `mv_last_cardmarket_prices` is keyed `(set_code, collector_number, foil)` without `language_code`,
   because a Cardmarket price doesn't depend on the language. The Cardmarket id lives only on `catalog_card` (one
   per impression).
 - **`mv_latest_cardmarket_price` is the latest price of each Cardmarket product**: one row per `id_produit`, the one of
