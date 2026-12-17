@@ -5,6 +5,7 @@
     T extends { set_code: string; collector_number: string; language_code?: string; foil?: boolean }
   "
 >
+import type { Binder } from '~/bindings/Binder';
 import type { RarityCode } from '~/bindings/RarityCode';
 import type { SetInfo } from '~/bindings/SetInfo';
 import type { CardList } from '~/composables/useCardList';
@@ -18,6 +19,8 @@ import type { CardSize } from '~/composables/useCardPageSize';
 const props = defineProps<{
   list: CardList<T>;
   setList: SetInfo[];
+  /** The binders of the player to filter on; the collection only. */
+  binderList?: Pick<Binder, 'id' | 'name'>[];
   /** The ends of the price slider, in euros. */
   priceMin: number;
   priceMax: number;
@@ -50,15 +53,23 @@ watchEffect(() => {
 });
 
 const filters = computed(() => ({
-  active: { rar: [...props.list.criteria.rarity], sets: [...props.list.criteria.sets] },
+  active: {
+    rar: [...props.list.criteria.rarity],
+    sets: [...props.list.criteria.sets],
+    binders: [...props.list.criteria.binders],
+  },
   setList: props.setList,
+  binderList: props.binderList,
   priceMin: props.priceMin,
   priceMax: props.priceMax,
   priceLo: props.list.priceLo,
   priceHi: props.list.priceHi,
 }));
-const toggle = (k: 'rar' | 'sets', v: string) =>
-  k === 'rar' ? props.list.toggleRarity(v as RarityCode) : props.list.toggleSet(v);
+const toggle = (k: 'rar' | 'sets' | 'binders', v: string) => {
+  if (k === 'rar') props.list.toggleRarity(v as RarityCode);
+  else if (k === 'sets') props.list.toggleSet(v);
+  else props.list.toggleBinder(v);
+};
 
 // Infinite scroll: the list itself ignores the call while it loads or when nothing is left.
 const sentinel = ref<HTMLElement | null>(null);

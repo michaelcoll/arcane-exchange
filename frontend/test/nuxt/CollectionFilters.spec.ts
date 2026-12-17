@@ -51,3 +51,71 @@ describe('CollectionFilters active sets', () => {
     expect(wrapper.emitted('toggle')).toEqual([['sets', 'MH3']]);
   });
 });
+
+describe('CollectionFilters binders', () => {
+  const binderList = [
+    { id: 'id-staples', name: 'Staples' },
+    { id: 'id-trades', name: 'Trades' },
+  ];
+  const mountWithBinders = (binders: string[] = [], list = binderList) =>
+    mount(CollectionFilters, {
+      props: { active: { rar: [], sets: [], binders }, setList: [], binderList: list },
+    });
+
+  it('hides the field when the player has no binder', () => {
+    expect(mountWithBinders([], []).text()).not.toContain('Binders');
+  });
+
+  it('hides the field on a list that offers no binder filter', () => {
+    const wrapper = mount(CollectionFilters, {
+      props: { active: { rar: [], sets: [] }, setList: [] },
+    });
+    expect(wrapper.text()).not.toContain('Binders');
+  });
+
+  it('offers the binders under their name and "Sans binder", all selectable', async () => {
+    const wrapper = mountWithBinders();
+    expect(wrapper.text()).toContain('Tous les binders');
+
+    await wrapper.find('[data-testid="binders-field"]').trigger('click');
+    const options = wrapper.findAll('[data-testid="binders-option"]').map((o) => o.text());
+    expect(options).toEqual(['Staples', 'Trades', 'Sans binder']);
+  });
+
+  it('emits a toggle with the identifier of the binder, and none for "Sans binder"', async () => {
+    const wrapper = mountWithBinders();
+    await wrapper.find('[data-testid="binders-field"]').trigger('click');
+
+    const options = wrapper.findAll('[data-testid="binders-option"]');
+    await options[0]!.trigger('click');
+    await options[2]!.trigger('click');
+
+    expect(wrapper.emitted('toggle')).toEqual([
+      ['binders', 'id-staples'],
+      ['binders', 'none'],
+    ]);
+  });
+
+  it('shows the chosen binders by name, removable one by one', async () => {
+    const wrapper = mountWithBinders(['id-trades', 'none']);
+
+    expect(wrapper.text()).toContain('Trades');
+    expect(wrapper.text()).toContain('Sans binder');
+    expect(wrapper.text()).not.toContain('Tous les binders');
+
+    await wrapper.find('[aria-label="Retirer Trades"]').trigger('click');
+    expect(wrapper.emitted('toggle')).toEqual([['binders', 'id-trades']]);
+  });
+
+  it('clears every chosen binder from the field', async () => {
+    const wrapper = mountWithBinders(['id-staples', 'none']);
+    await wrapper.find('[data-testid="binders-field"]').trigger('click');
+
+    await wrapper.find('[data-testid="binders-clear"]').trigger('click');
+
+    expect(wrapper.emitted('toggle')).toEqual([
+      ['binders', 'id-staples'],
+      ['binders', 'none'],
+    ]);
+  });
+});

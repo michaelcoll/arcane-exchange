@@ -239,6 +239,9 @@ pub(crate) struct CollectionParams {
     /// Comma-separated set codes
     #[ts(optional)]
     pub(crate) sets: Option<String>,
+    /// Comma-separated binder identifiers; `none` stands for the copies stored in no binder
+    #[ts(optional)]
+    pub(crate) binders: Option<String>,
     /// Minimum trend price in cents
     #[ts(optional)]
     pub(crate) price_min: Option<u32>,
@@ -257,6 +260,7 @@ impl Default for CollectionParams {
             q: None,
             rarity: Vec::new(),
             sets: None,
+            binders: None,
             price_min: None,
             price_max: None,
         }

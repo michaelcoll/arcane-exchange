@@ -13,6 +13,7 @@ const {
   getCardImport,
   listCardImports,
   getPriceHistory,
+  getBinders,
 } = useCollectionService();
 const { getOwnedSets } = useSetsService();
 
@@ -39,6 +40,13 @@ const { data: setList, refresh: refreshSets } = await useAsyncData(
   { lazy: true, default: () => [] },
 );
 
+// The binders to filter on, under their current name. Once loaded, the ones of the URL that no
+// longer exist are dropped from the criteria.
+const { data: bindersData } = await useAsyncData('collection-binders', () => getBinders(), {
+  lazy: true,
+});
+const binderList = computed(() => bindersData.value?.binders ?? []);
+
 const priceMin = computed(() =>
   statsData.value?.price_trend_min != null ? Math.floor(statsData.value.price_trend_min / 100) : 0,
 );
@@ -58,6 +66,14 @@ const list = reactive(
     priceMin,
     priceMax,
   }),
+);
+
+watch(
+  bindersData,
+  (data) => {
+    if (data) list.keepBinders(data.binders.map((b) => b.id));
+  },
+  { immediate: true },
 );
 
 const graph = usePreference(COLLECTION_GRAPH_PREF);
@@ -330,6 +346,7 @@ const onDragLeave = () => {
     <CardListShell
       :list="list"
       :set-list="setList"
+      :binder-list="binderList"
       :price-min="priceMin"
       :price-max="priceMax"
       :size="size"

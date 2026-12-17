@@ -18,6 +18,10 @@ export type CollectionParams = {
    */
   sets?: string;
   /**
+   * Comma-separated binder identifiers; `none` stands for the copies stored in no binder
+   */
+  binders?: string;
+  /**
    * Minimum trend price in cents
    */
   price_min?: number;

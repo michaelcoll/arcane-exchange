@@ -5,9 +5,10 @@ use super::dto::{
     ValidateScanBatchRequest,
 };
 use crate::application::error::AppError;
+use crate::domain::binder::BinderId;
 use crate::domain::card::CardId;
 use crate::domain::card_import::CardImportId;
-use crate::domain::collection::CollectionQuery;
+use crate::domain::collection::{BinderFilter, CollectionQuery};
 use crate::domain::error::FunctionalError;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::PageRequest;
@@ -143,12 +144,13 @@ pub(crate) async fn list_card_imports(
         ("q" = Option<String>, Query, description = "Fuzzy search on card name or set"),
         ("rarity" = Option<Vec<super::dto::RarityCodeParam>>, Query, description = "Rarity codes, repeated for multiple values (e.g. rarity=C&rarity=U)"),
         ("sets" = Option<String>, Query, description = "Comma-separated set codes"),
+        ("binders" = Option<String>, Query, description = "Comma-separated binder identifiers; `none` stands for the copies stored in no binder. Quantities and prices only cover the copies of these binders. An identifier that matches no binder of the player keeps nothing"),
         ("price_min" = Option<u32>, Query, description = "Minimum trend price in cents"),
         ("price_max" = Option<u32>, Query, description = "Maximum trend price in cents"),
     ),
     responses(
         (status = 200, description = "Paginated card collection", body = PaginatedCollectionResponse),
-        (status = 400, description = "Pagination out of bounds"),
+        (status = 400, description = "Pagination out of bounds, or a `binders` value that is neither an identifier nor `none`"),
         (status = 401, description = "Missing or invalid token"),
     ),
     security(("bearer_auth" = [])),
@@ -176,6 +178,27 @@ pub(crate) async fn get_collection(
         .map(str::to_uppercase)
         .collect::<Vec<_>>();
 
+    let mut binder = BinderFilter::default();
+    for value in params
+        .binders
+        .as_deref()
+        .unwrap_or("")
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if value == "none" {
+            binder.without_binder = true;
+        } else {
+            let id = value.parse().map(BinderId).map_err(|_| {
+                FunctionalError::InvalidRequest(format!(
+                    "binders: '{value}' is neither a binder identifier nor 'none'"
+                ))
+            })?;
+            binder.binders.push(id);
+        }
+    }
+
     let query = CollectionQuery {
         pagination,
         sort_by: params.sort_by.into(),
@@ -183,6 +206,7 @@ pub(crate) async fn get_collection(
         search_query: params.q,
         rarity,
         sets,
+        binder,
         price_min: params.price_min,
         price_max: params.price_max,
     };

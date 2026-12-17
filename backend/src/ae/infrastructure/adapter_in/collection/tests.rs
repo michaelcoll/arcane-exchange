@@ -1990,3 +1990,100 @@ mod scan_batches {
         );
     }
 }
+
+mod binders_filter {
+    use super::*;
+    use crate::domain::binder::BinderId;
+    use crate::domain::collection::BinderFilter;
+    use uuid::Uuid;
+
+    const ID_A: &str = "11111111-1111-1111-1111-111111111111";
+    const ID_B: &str = "22222222-2222-2222-2222-222222222222";
+
+    fn id(raw: &str) -> BinderId {
+        BinderId(Uuid::parse_str(raw).unwrap())
+    }
+
+    #[tokio::test]
+    async fn binder_identifiers_are_passed_to_the_use_case() {
+        let (a, b) = (id(ID_A), id(ID_B));
+        let mock = expecting_collection(move |q| {
+            q.binder
+                == BinderFilter {
+                    binders: vec![a, b],
+                    without_binder: false,
+                }
+        });
+
+        let response = authed(
+            collection_app(mock),
+            Method::GET,
+            &format!("/collection?binders={ID_A},{ID_B}"),
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn none_alone_selects_the_copies_without_binder() {
+        let mock = expecting_collection(|q| {
+            q.binder
+                == BinderFilter {
+                    binders: vec![],
+                    without_binder: true,
+                }
+        });
+
+        let response = authed(
+            collection_app(mock),
+            Method::GET,
+            "/collection?binders=none",
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn none_combines_with_identifiers() {
+        let a = id(ID_A);
+        let mock = expecting_collection(move |q| {
+            q.binder
+                == BinderFilter {
+                    binders: vec![a],
+                    without_binder: true,
+                }
+        });
+
+        let response = authed(
+            collection_app(mock),
+            Method::GET,
+            &format!("/collection?binders={ID_A},none"),
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn no_binders_param_means_no_binder_filter() {
+        let mock = expecting_collection(|q| q.binder.is_empty());
+
+        let response = authed(collection_app(mock), Method::GET, "/collection").await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn a_value_that_is_neither_an_identifier_nor_none_is_a_bad_request() {
+        let response = authed(
+            create_router(AppState::for_testing()),
+            Method::GET,
+            "/collection?binders=staples",
+        )
+        .await;
+
+        assert_error(response, StatusCode::BAD_REQUEST, "invalid_request").await;
+    }
+}
