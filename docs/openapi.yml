@@ -296,6 +296,12 @@ paths:
         required: false
         schema:
           type: string
+      - name: binders
+        in: query
+        description: Comma-separated binder identifiers; `none` stands for the copies stored in no binder. Quantities and prices only cover the copies of these binders. An identifier that matches no binder of the player keeps nothing
+        required: false
+        schema:
+          type: string
       - name: price_min
         in: query
         description: Minimum trend price in cents
@@ -320,7 +326,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedCollectionResponse'
         '400':
-          description: Pagination out of bounds
+          description: Pagination out of bounds, or a `binders` value that is neither an identifier nor `none`
           content:
             application/json:
               schema:

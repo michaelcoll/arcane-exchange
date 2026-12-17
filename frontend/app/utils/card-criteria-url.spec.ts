@@ -41,6 +41,9 @@ describe('criteria contexts', () => {
   });
 });
 
+const A = '11111111-1111-1111-1111-111111111111';
+const B = '22222222-2222-2222-2222-222222222222';
+
 describe('parseCardCriteria', () => {
   it('falls back to the defaults on an empty query', () => {
     expect(parseCardCriteria({}, COLLECTION_CRITERIA)).toEqual({
@@ -48,6 +51,7 @@ describe('parseCardCriteria', () => {
       sort_dir: 'desc',
       rarity: [],
       sets: [],
+      binders: [],
     });
   });
 
@@ -59,6 +63,7 @@ describe('parseCardCriteria', () => {
           sort_dir: 'asc',
           rarity: 'M,R',
           sets: 'MH3,LTR',
+          binders: `${A},none`,
           price_min: '150',
           price_max: '2000',
         },
@@ -69,6 +74,7 @@ describe('parseCardCriteria', () => {
       sort_dir: 'asc',
       rarity: ['M', 'R'],
       sets: ['MH3', 'LTR'],
+      binders: [A, 'none'],
       price_min: 150,
       price_max: 2000,
     });
@@ -111,6 +117,32 @@ describe('parseCardCriteria', () => {
   });
 });
 
+describe('the binders criterion', () => {
+  it('keeps identifiers and none, without duplicates', () => {
+    expect(
+      parseCardCriteria({ binders: `${A},none,${B},${A}` }, COLLECTION_CRITERIA).binders,
+    ).toEqual([A, 'none', B]);
+  });
+
+  it('drops a value that is neither an identifier nor none', () => {
+    expect(
+      parseCardCriteria({ binders: `Staples,${A},<script>, ,NONE` }, COLLECTION_CRITERIA).binders,
+    ).toEqual([A]);
+  });
+
+  it('is not read by the search, which has no binder filter', () => {
+    expect(parseCardCriteria({ binders: A }, SEARCH_CRITERIA).binders).toEqual([]);
+  });
+
+  it('is written as a comma-separated list, and left out when empty', () => {
+    const criteria = { ...defaultCardCriteria(COLLECTION_CRITERIA), binders: [A, 'none'] };
+    expect(toCardCriteriaQuery(criteria, COLLECTION_CRITERIA)).toEqual({ binders: `${A},none` });
+    expect(
+      toCardCriteriaQuery(defaultCardCriteria(COLLECTION_CRITERIA), COLLECTION_CRITERIA),
+    ).toEqual({});
+  });
+});
+
 describe('toCardCriteriaQuery', () => {
   it('omits the defaults', () => {
     expect(
@@ -126,6 +158,7 @@ describe('toCardCriteriaQuery', () => {
           sort_dir: 'desc',
           rarity: ['M', 'R'],
           sets: ['MH3'],
+          binders: [A],
           price_min: 150,
           price_max: 2000,
         },
@@ -135,6 +168,7 @@ describe('toCardCriteriaQuery', () => {
       sort_by: 'trend',
       rarity: 'M,R',
       sets: 'MH3',
+      binders: A,
       price_min: '150',
       price_max: '2000',
     });
@@ -150,9 +184,29 @@ describe('toCardCriteriaQuery', () => {
   });
 
   it.each<CardCriteria>([
-    { sort_by: 'trend', sort_dir: 'asc', rarity: ['U'], sets: ['MH3', 'LTR'], price_max: 900 },
-    { sort_by: 'added_at', sort_dir: 'desc', rarity: [], sets: [], price_min: 1 },
-    { sort_by: 'trend', sort_dir: 'desc', rarity: ['M', 'R', 'U', 'C', 'S'], sets: [] },
+    {
+      sort_by: 'trend',
+      sort_dir: 'asc',
+      rarity: ['U'],
+      sets: ['MH3', 'LTR'],
+      binders: [A, B],
+      price_max: 900,
+    },
+    {
+      sort_by: 'added_at',
+      sort_dir: 'desc',
+      rarity: [],
+      sets: [],
+      binders: ['none'],
+      price_min: 1,
+    },
+    {
+      sort_by: 'trend',
+      sort_dir: 'desc',
+      rarity: ['M', 'R', 'U', 'C', 'S'],
+      sets: [],
+      binders: [],
+    },
   ])('round-trips %j through the URL', (criteria) => {
     const query = toCardCriteriaQuery(criteria, COLLECTION_CRITERIA);
     expect(parseCardCriteria(query, COLLECTION_CRITERIA)).toEqual(criteria);

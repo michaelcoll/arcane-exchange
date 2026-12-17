@@ -15,6 +15,8 @@ export interface CardCriteria {
   sort_dir: SortDir;
   rarity: RarityCode[];
   sets: string[];
+  /** Binder identifiers, and `none` for the copies stored in no binder. */
+  binders: string[];
   price_min?: number;
   price_max?: number;
 }
@@ -35,6 +37,8 @@ export interface CriteriaContext {
   sorts: readonly SortOption[];
   defaultSort: { sort_by: SortBy; sort_dir: SortDir };
   maxOffset: number;
+  /** Whether the list filters on the binders of the player (the collection only). */
+  binders: boolean;
 }
 
 const PRICE_SORT: SortOption = {
@@ -55,6 +59,7 @@ export const COLLECTION_CRITERIA: CriteriaContext = {
   sorts: [PRICE_SORT, ADDED_AT_SORT],
   defaultSort: { sort_by: 'added_at', sort_dir: 'desc' },
   maxOffset: COLLECTION_MAX_OFFSET,
+  binders: true,
 };
 
 /** The search of the Catalogue: only the price sort, the date added belongs to the collection. */
@@ -62,16 +67,23 @@ export const SEARCH_CRITERIA: CriteriaContext = {
   sorts: [PRICE_SORT],
   defaultSort: { sort_by: 'trend', sort_dir: 'desc' },
   maxOffset: SEARCH_MAX_OFFSET,
+  binders: false,
 };
 
 const SORT_DIRS: readonly SortDir[] = ['asc', 'desc'];
 const SET_CODE = /^[A-Za-z0-9]+$/;
+/** The value of `binders` that stands for the copies stored in no binder. */
+export const NO_BINDER = 'none';
+/** What the copies stored in no binder are called. */
+export const NO_BINDER_LABEL = 'Sans binder';
+const BINDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CENTS = /^\d+$/;
 
 export const defaultCardCriteria = (context: CriteriaContext): CardCriteria => ({
   ...context.defaultSort,
   rarity: [],
   sets: [],
+  binders: [],
 });
 
 /** A single value of the query; a repeated parameter counts as invalid. */
@@ -109,6 +121,9 @@ export const parseCardCriteria = (query: LocationQuery, context: CriteriaContext
     RARITY_ORDER.includes(r as RarityCode),
   );
   criteria.sets = list(query.sets).filter((s) => SET_CODE.test(s));
+  if (context.binders) {
+    criteria.binders = list(query.binders).filter((b) => b === NO_BINDER || BINDER_ID.test(b));
+  }
 
   // A minimum of 0 is no bound at all; a range upside down has no bound to keep.
   const min = cents(query.price_min) || undefined;
@@ -129,6 +144,7 @@ export const toCardCriteriaQuery = (
   if (criteria.sort_dir !== context.defaultSort.sort_dir) query.sort_dir = criteria.sort_dir;
   if (criteria.rarity.length) query.rarity = criteria.rarity.join(',');
   if (criteria.sets.length) query.sets = criteria.sets.join(',');
+  if (criteria.binders.length) query.binders = criteria.binders.join(',');
   if (criteria.price_min) query.price_min = String(criteria.price_min);
   if (criteria.price_max != null) query.price_max = String(criteria.price_max);
   return query;

@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import CardDetailModal from '~/components/Card/DetailModal.vue';
 import type { CardOffer } from '~/bindings/CardOffer';
 import type { CollectionCard } from '~/bindings/CollectionCard';
+import type { CollectionEntryDetail } from '~/bindings/CollectionEntryDetail';
 import type { RarityCode } from '~/bindings/RarityCode';
 import formatPrice from '~/utils/format-price';
 
@@ -13,6 +14,7 @@ const {
   createTradeMock,
   addCardMock,
   showErrorMock,
+  getCardEntriesMock,
 } = vi.hoisted(() => ({
   getCardPriceHistoryMock: vi.fn(),
   getCardOffersMock: vi.fn(),
@@ -20,6 +22,13 @@ const {
   createTradeMock: vi.fn(),
   addCardMock: vi.fn(),
   showErrorMock: vi.fn(),
+  getCardEntriesMock: vi.fn(),
+}));
+
+vi.mock('~/composables/useCollectionService', () => ({
+  useCollectionService: () => ({
+    getCardEntries: getCardEntriesMock,
+  }),
 }));
 
 vi.mock('~/composables/useCardsService', () => ({
@@ -100,6 +109,7 @@ describe('CardDetailModal', () => {
     createTradeMock.mockReset();
     addCardMock.mockReset();
     showErrorMock.mockReset();
+    getCardEntriesMock.mockReset().mockResolvedValue({ entries: [] });
   });
 
   afterEach(() => {
@@ -450,5 +460,105 @@ describe('CardDetailModal', () => {
     await flushPromises();
 
     expect(showErrorMock).not.toHaveBeenCalled();
+  });
+
+  describe('the copies by binder', () => {
+    const ownedCard: CollectionCard = {
+      ...baseCard,
+      collection_entry: { quantity: 4, purchase_price: null, added_at: '2026-01-05T10:00:00Z' },
+    };
+    const entry = (overrides: Partial<CollectionEntryDetail> = {}): CollectionEntryDetail => ({
+      id: 'entry-1',
+      foil: false,
+      binder: { id: 'b1', name: 'Staples' },
+      quantity: 2,
+      purchase_price: null,
+      added_at: '2026-01-05T10:00:00Z',
+      ...overrides,
+    });
+    const rows = () => wrapper!.findAll('[data-testid="binder-entry"]');
+
+    it('reads the copies of the card in its language on the entries endpoint', async () => {
+      wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
+      await flushPromises();
+      expect(getCardEntriesMock).toHaveBeenCalledExactlyOnceWith('neo', '123', 'en');
+    });
+
+    it('does not read the copies of a card that is not in the collection', async () => {
+      wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+      await flushPromises();
+      expect(getCardEntriesMock).not.toHaveBeenCalled();
+    });
+
+    it('lists each copy with the name of its binder, its finish and its quantity', async () => {
+      getCardEntriesMock.mockResolvedValue({
+        entries: [
+          entry(),
+          entry({ id: 'entry-2', foil: true, binder: { id: 'b2', name: 'Trades' }, quantity: 1 }),
+        ],
+      });
+      wrapper = mount(CardDetailModal, {
+        props: { card: ownedCard },
+        global: { stubs: { ...stubs, CardFoilBadge: { template: '<i data-testid="foil" />' } } },
+      });
+      await flushPromises();
+
+      expect(rows()).toHaveLength(2);
+      expect(rows()[0]!.text()).toContain('Staples');
+      expect(rows()[0]!.text()).toContain('×2');
+      expect(rows()[0]!.find('[data-testid="foil"]').exists()).toBe(false);
+      expect(rows()[1]!.text()).toContain('Trades');
+      expect(rows()[1]!.text()).toContain('×1');
+      expect(rows()[1]!.find('[data-testid="foil"]').exists()).toBe(true);
+    });
+
+    it('says "Sans binder" for a copy stored in no binder', async () => {
+      getCardEntriesMock.mockResolvedValue({ entries: [entry({ binder: null })] });
+      wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
+      await flushPromises();
+
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0]!.text()).toContain('Sans binder');
+    });
+
+    it('sums every copy of the finish in the summary, whatever binder the list is filtered on', async () => {
+      // Sol Ring opened from a list filtered on Trades: the list item only holds that binder.
+      const filteredCard: CollectionCard = {
+        ...baseCard,
+        collection_entry: { quantity: 1, purchase_price: 300, added_at: '2026-01-05T10:00:00Z' },
+      };
+      getCardEntriesMock.mockResolvedValue({
+        entries: [
+          entry({ id: 'e1', quantity: 2, purchase_price: 100 }),
+          entry({
+            id: 'e2',
+            binder: { id: 'b2', name: 'Trades' },
+            quantity: 1,
+            purchase_price: 300,
+          }),
+          entry({ id: 'e3', foil: true, quantity: 5, purchase_price: 5000 }),
+        ],
+      });
+      wrapper = mount(CardDetailModal, { props: { card: filteredCard }, global: { stubs } });
+      await flushPromises();
+
+      const summary = wrapper.find('dl').text();
+      expect(summary).toContain('×3');
+      // (2 * 100 + 1 * 300) / 3, truncated
+      expect(wrapper.find('[data-testid="purchase-price"]').text()).toBe(formatPrice(166));
+    });
+
+    it('reports a failure to read the copies, and keeps the rest of the block', async () => {
+      getCardEntriesMock.mockRejectedValue(new Error('boom'));
+      wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
+      await flushPromises();
+
+      expect(showErrorMock).toHaveBeenCalledWith(
+        'Impossible de charger les binders',
+        expect.any(String),
+      );
+      expect(rows()).toHaveLength(0);
+      expect(wrapper.text()).toContain('Dans ma collection');
+    });
   });
 });

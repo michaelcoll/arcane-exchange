@@ -1,3 +1,4 @@
+use crate::domain::binder::BinderId;
 use crate::domain::error::FunctionalError;
 use crate::domain::pagination::{PageRequest, Pagination};
 use crate::domain::rarity_code::RarityCode;
@@ -41,6 +42,20 @@ impl fmt::Display for SortDirection {
     }
 }
 
+/// The binders a listing keeps the copies of: the `binders` and, with `without_binder`, the copies
+/// stored in no binder, as a union. Both empty means no filter on the binder.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BinderFilter {
+    pub binders: Vec<BinderId>,
+    pub without_binder: bool,
+}
+
+impl BinderFilter {
+    pub fn is_empty(&self) -> bool {
+        self.binders.is_empty() && !self.without_binder
+    }
+}
+
 /// Filters, sort and page of a card listing.
 ///
 /// `P` is the page: a raw [`PageRequest`] as it leaves the HTTP adapter, then a validated
@@ -54,6 +69,7 @@ pub struct CollectionQuery<P = Pagination> {
     pub search_query: Option<String>,
     pub rarity: Vec<RarityCode>,
     pub sets: Vec<String>,
+    pub binder: BinderFilter,
     pub price_min: Option<u32>,
     pub price_max: Option<u32>,
 }
@@ -72,6 +88,7 @@ impl CollectionQuery<PageRequest> {
             search_query: self.search_query,
             rarity: self.rarity,
             sets: self.sets,
+            binder: self.binder,
             price_min: self.price_min,
             price_max: self.price_max,
         })
@@ -121,6 +138,10 @@ mod tests {
 
     #[test]
     fn collection_query_paginate_validates_the_page_and_keeps_the_filters() {
+        let binder = BinderFilter {
+            binders: vec![BinderId(uuid::Uuid::nil())],
+            without_binder: true,
+        };
         let query = CollectionQuery {
             pagination: PageRequest {
                 page: 2,
@@ -128,6 +149,7 @@ mod tests {
             },
             sort_by: CollectionSortField::SetCode,
             sets: vec!["FDN".to_string()],
+            binder: binder.clone(),
             price_min: Some(100),
             ..Default::default()
         };
@@ -140,6 +162,7 @@ mod tests {
         );
         assert_eq!(paginated.sort_by, CollectionSortField::SetCode);
         assert_eq!(paginated.sets, vec!["FDN".to_string()]);
+        assert_eq!(paginated.binder, binder);
         assert_eq!(paginated.price_min, Some(100));
     }
 

@@ -15,6 +15,7 @@ export interface CardListParams {
   sort_dir: SortDir;
   rarity: RarityCode[];
   sets?: string;
+  binders?: string;
   price_min?: number;
   price_max?: number;
   page: number;
@@ -74,6 +75,7 @@ export const useCardList = <T, S extends object>(options: CardListOptions<T, S>)
       sort_dir: criteria.sort_dir,
       rarity: criteria.rarity,
       sets: criteria.sets.length ? criteria.sets.join(',') : undefined,
+      binders: criteria.binders.length ? criteria.binders.join(',') : undefined,
       price_min: criteria.price_min,
       price_max: criteria.price_max,
       page: 0,
@@ -153,6 +155,19 @@ export const useCardList = <T, S extends object>(options: CardListOptions<T, S>)
     },
     toggleSet: (code: string) => {
       criteria.sets = toggled(criteria.sets, code);
+    },
+    toggleBinder: (id: string) => {
+      criteria.binders = toggled(criteria.binders, id);
+    },
+    /**
+     * Keeps the chosen binders among `ids`, the identifiers of the binders of the player: one
+     * deleted since the URL was written is dropped, and `none` with it when there is no binder.
+     */
+    keepBinders: (ids: string[]) => {
+      const kept = criteria.binders.filter((b) =>
+        b === NO_BINDER ? ids.length > 0 : ids.includes(b),
+      );
+      if (kept.length !== criteria.binders.length) criteria.binders = kept;
     },
     setSort: (sort: { sort_by: SortBy; sort_dir: SortDir }) => {
       criteria.sort_by = sort.sort_by;

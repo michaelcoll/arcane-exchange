@@ -1266,6 +1266,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/collection/GET/query/sets`.
                 public var sets: Swift.String?
+                /// Comma-separated binder identifiers; `none` stands for the copies stored in no binder. Quantities and prices only cover the copies of these binders. An identifier that matches no binder of the player keeps nothing
+                ///
+                /// - Remark: Generated from `#/paths/collection/GET/query/binders`.
+                public var binders: Swift.String?
                 /// Minimum trend price in cents
                 ///
                 /// - Remark: Generated from `#/paths/collection/GET/query/price_min`.
@@ -1284,6 +1288,7 @@ public enum Operations {
                 ///   - q: Fuzzy search on card name or set
                 ///   - rarity: Rarity codes, repeated for multiple values (e.g. rarity=C&rarity=U)
                 ///   - sets: Comma-separated set codes
+                ///   - binders: Comma-separated binder identifiers; `none` stands for the copies stored in no binder. Quantities and prices only cover the copies of these binders. An identifier that matches no binder of the player keeps nothing
                 ///   - price_min: Minimum trend price in cents
                 ///   - price_max: Maximum trend price in cents
                 public init(
@@ -1294,6 +1299,7 @@ public enum Operations {
                     q: Swift.String? = nil,
                     rarity: [Components.Schemas.RarityCodeParam]? = nil,
                     sets: Swift.String? = nil,
+                    binders: Swift.String? = nil,
                     price_min: Swift.Int32? = nil,
                     price_max: Swift.Int32? = nil
                 ) {
@@ -1304,6 +1310,7 @@ public enum Operations {
                     self.q = q
                     self.rarity = rarity
                     self.sets = sets
+                    self.binders = binders
                     self.price_min = price_min
                     self.price_max = price_max
                 }
@@ -1414,7 +1421,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Pagination out of bounds
+            /// Pagination out of bounds, or a `binders` value that is neither an identifier nor `none`
             ///
             /// - Remark: Generated from `#/paths//collection/get(get_collection)/responses/400`.
             ///

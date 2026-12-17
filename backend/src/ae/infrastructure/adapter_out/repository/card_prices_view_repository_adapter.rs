@@ -2,7 +2,7 @@ use crate::application::error::{AppError, InfraError};
 use crate::application::repository::CardPricesViewRepository;
 use crate::domain::card::{Card, CardId, CollectionEntry};
 use crate::domain::card_offer::{CardOfferSortField, CardOffersQuery};
-use crate::domain::collection::CollectionQuery;
+use crate::domain::collection::{BinderFilter, CollectionQuery};
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::rarity_code::RarityCode;
 use crate::domain::user::UserId;
@@ -20,6 +20,7 @@ struct Filters<'a> {
     search_query: Option<&'a str>,
     rarity: &'a [RarityCode],
     sets: &'a [String],
+    binder: &'a BinderFilter,
     price_min: Option<u32>,
     price_max: Option<u32>,
 }
@@ -30,6 +31,7 @@ impl<'a> Filters<'a> {
             search_query: query.search_query.as_deref(),
             rarity: &query.rarity,
             sets: &query.sets,
+            binder: &query.binder,
             price_min: query.price_min,
             price_max: query.price_max,
         }
@@ -57,6 +59,18 @@ impl<'a> Filters<'a> {
         if !self.sets.is_empty() {
             let idx = add(args, self.sets)?;
             conditions.push(format!("cp.set_code = ANY(${idx})"));
+        }
+        if !self.binder.is_empty() {
+            let mut alternatives = Vec::new();
+            if !self.binder.binders.is_empty() {
+                let ids: Vec<uuid::Uuid> = self.binder.binders.iter().map(|b| b.0).collect();
+                let idx = add(args, ids)?;
+                alternatives.push(format!("cp.binder_id = ANY(${idx})"));
+            }
+            if self.binder.without_binder {
+                alternatives.push("cp.binder_id IS NULL".to_string());
+            }
+            conditions.push(format!("({})", alternatives.join(" OR ")));
         }
         if let Some(v) = self.price_min {
             let idx = add(args, i64::from(v))?;
@@ -338,13 +352,14 @@ mod tests {
     use super::*;
     use crate::application::service::card::get_offers::CARD_OFFERS_MAX_OFFSET;
     use crate::application::service::collection::get::COLLECTION_MAX_OFFSET;
+    use crate::domain::binder::BinderId;
     use crate::domain::card::{CopyId, ImpressionId};
     use crate::domain::card_image::{CardImage, CardImageSource};
-    use crate::domain::collection::{CollectionSortField, SortDirection};
+    use crate::domain::collection::{BinderFilter, CollectionSortField, SortDirection};
     use crate::domain::rarity_code::RarityCode;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
-        insert_card, insert_card_with_rarity, insert_card_without_catalog, insert_catalog_card,
-        insert_collection_entry, insert_collection_entry_with_binder,
+        insert_binder, insert_card, insert_card_with_rarity, insert_card_without_catalog,
+        insert_catalog_card, insert_collection_entry, insert_collection_entry_with_binder,
         insert_collection_entry_without_price, insert_price, insert_rarity_filter, insert_set,
         insert_trading_binder, insert_user, insert_user_with_visibility,
         refresh_latest_cardmarket_price, refresh_view,
@@ -924,44 +939,37 @@ mod tests {
         }
     }
 
-    /// One card owned in two binders and outside any binder, 2 + 3 + 4 copies.
+    /// Sol Ring: 2 copies (100 each) in Staples, 1 (300) in Trades, 4 (400) in no binder.
     async fn insert_card_in_two_binders_and_none(pool: &PgPool) {
         insert_set(pool, "TST").await;
-        insert_card(pool, "TST", "1", "EN", "Test Card", 1).await;
+        insert_card(pool, "TST", "1", "EN", "Sol Ring", 1).await;
         insert_user(pool, "user1", "User1").await;
         let at = Utc::now();
-        insert_collection_entry_with_binder(
-            pool,
-            "TST",
-            "1",
-            "EN",
-            false,
-            "user1",
-            2,
-            100,
-            at,
-            Some("Binder A"),
-        )
-        .await;
-        insert_collection_entry_with_binder(
-            pool,
-            "TST",
-            "1",
-            "EN",
-            false,
-            "user1",
-            3,
-            200,
-            at,
-            Some("Binder B"),
-        )
-        .await;
-        insert_collection_entry_with_binder(
-            pool, "TST", "1", "EN", false, "user1", 4, 400, at, None,
-        )
-        .await;
+        for (quantity, price, binder) in [
+            (2, 100, Some("Staples")),
+            (1, 300, Some("Trades")),
+            (4, 400, None),
+        ] {
+            insert_collection_entry_with_binder(
+                pool, "TST", "1", "EN", false, "user1", quantity, price, at, binder,
+            )
+            .await;
+        }
         insert_price(pool, CardMarketPriceEntity::simple(1, 200)).await;
         refresh_view(pool).await;
+    }
+
+    /// The quantity and purchase price of a card of the player's collection.
+    fn quantity_and_price(card: &Card) -> (u8, Option<u32>) {
+        let CollectionEntry::Mine {
+            quantity,
+            purchase_price,
+            ..
+        } = card.collection_entry
+        else {
+            panic!("expected CollectionEntry::Mine");
+        };
+        (quantity, purchase_price)
     }
 
     #[sqlx::test]
@@ -1009,17 +1017,211 @@ mod tests {
 
         assert_eq!(result.items.len(), 1);
         assert_eq!(result.total, 1);
-        let CollectionEntry::Mine {
-            quantity,
-            purchase_price,
-            ..
-        } = result.items[0].collection_entry
-        else {
-            panic!("expected CollectionEntry::Mine");
-        };
-        assert_eq!(quantity, 9);
-        // (2*100 + 3*200 + 4*400) / 9 = 2400 / 9 = 266, truncated
-        assert_eq!(purchase_price, Some(266));
+        // (2*100 + 1*300 + 4*400) / 7 = 2100 / 7 = 300
+        assert_eq!(quantity_and_price(&result.items[0]), (7, Some(300)));
+    }
+
+    struct BinderFixture {
+        staples: BinderId,
+        trades: BinderId,
+    }
+
+    /// The copies of [`insert_card_in_two_binders_and_none`], plus Mana Crypt, pricier: 5 copies in
+    /// Trades only.
+    async fn insert_binder_filter_fixture(pool: &PgPool) -> BinderFixture {
+        insert_card_in_two_binders_and_none(pool).await;
+        insert_card(pool, "TST", "2", "EN", "Mana Crypt", 2).await;
+        insert_collection_entry_with_binder(
+            pool,
+            "TST",
+            "2",
+            "EN",
+            false,
+            "user1",
+            5,
+            100,
+            Utc::now(),
+            Some("Trades"),
+        )
+        .await;
+        insert_price(pool, CardMarketPriceEntity::simple(2, 5000)).await;
+        refresh_view(pool).await;
+        BinderFixture {
+            staples: BinderId(insert_binder(pool, "user1", "Staples").await),
+            trades: BinderId(insert_binder(pool, "user1", "Trades").await),
+        }
+    }
+
+    /// A filter keeping the copies of one binder.
+    fn only(binder: BinderId) -> BinderFilter {
+        BinderFilter {
+            binders: vec![binder],
+            without_binder: false,
+        }
+    }
+
+    /// The `(name, quantity)` of the listed cards, and the total, for a binder filter.
+    async fn list_with_binders(pool: PgPool, binder: BinderFilter) -> (Vec<(String, u8)>, u64) {
+        let result = CardPricesViewRepositoryAdapter::new(pool)
+            .get_paginated(
+                &UserId::new("user1"),
+                CollectionQuery {
+                    binder,
+                    ..CollectionQuery::default()
+                },
+            )
+            .await
+            .unwrap();
+        let items = result
+            .items
+            .iter()
+            .map(|card| (card.name.clone(), quantity_and_price(card).0))
+            .collect();
+        (items, result.total)
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_filters_by_one_binder_and_restricts_the_quantity_to_it(pool: PgPool) {
+        let binders = insert_binder_filter_fixture(&pool).await;
+
+        let (items, total) = list_with_binders(pool, only(binders.trades)).await;
+
+        // Mana Crypt is pricier, so it comes first under the default trend sort.
+        assert_eq!(
+            items,
+            vec![("Mana Crypt".to_string(), 5), ("Sol Ring".to_string(), 1)]
+        );
+        assert_eq!(total, 2);
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_restricts_the_purchase_price_to_the_filtered_binder(pool: PgPool) {
+        let binders = insert_binder_filter_fixture(&pool).await;
+
+        let result = CardPricesViewRepositoryAdapter::new(pool)
+            .get_paginated(
+                &UserId::new("user1"),
+                CollectionQuery {
+                    binder: only(binders.staples),
+                    ..CollectionQuery::default()
+                },
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(result.items.len(), 1);
+        assert_eq!(quantity_and_price(&result.items[0]), (2, Some(100)));
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_filters_by_several_binders(pool: PgPool) {
+        let binders = insert_binder_filter_fixture(&pool).await;
+
+        let (items, total) = list_with_binders(
+            pool,
+            BinderFilter {
+                binders: vec![binders.staples, binders.trades],
+                without_binder: false,
+            },
+        )
+        .await;
+
+        assert_eq!(
+            items,
+            vec![("Mana Crypt".to_string(), 5), ("Sol Ring".to_string(), 3)]
+        );
+        assert_eq!(total, 2);
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_filters_on_the_copies_without_binder(pool: PgPool) {
+        insert_binder_filter_fixture(&pool).await;
+
+        let (items, total) = list_with_binders(
+            pool,
+            BinderFilter {
+                binders: vec![],
+                without_binder: true,
+            },
+        )
+        .await;
+
+        assert_eq!(items, vec![("Sol Ring".to_string(), 4)]);
+        assert_eq!(total, 1);
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_combines_the_copies_without_binder_with_a_binder(pool: PgPool) {
+        let binders = insert_binder_filter_fixture(&pool).await;
+
+        let (items, total) = list_with_binders(
+            pool,
+            BinderFilter {
+                binders: vec![binders.staples],
+                without_binder: true,
+            },
+        )
+        .await;
+
+        assert_eq!(items, vec![("Sol Ring".to_string(), 6)]);
+        assert_eq!(total, 1);
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_sorts_by_value_and_counts_under_a_binder_filter(pool: PgPool) {
+        let binders = insert_binder_filter_fixture(&pool).await;
+
+        let result = CardPricesViewRepositoryAdapter::new(pool)
+            .get_paginated(
+                &UserId::new("user1"),
+                CollectionQuery {
+                    binder: only(binders.trades),
+                    sort_dir: SortDirection::Asc,
+                    pagination: Pagination::try_new(0, 1, 10).unwrap(),
+                    ..CollectionQuery::default()
+                },
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(result.items.len(), 1);
+        assert_eq!(result.items[0].name, "Sol Ring");
+        assert_eq!(result.total, 2);
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_keeps_nothing_for_an_unknown_binder(pool: PgPool) {
+        insert_binder_filter_fixture(&pool).await;
+
+        let (items, total) = list_with_binders(pool, only(BinderId(uuid::Uuid::new_v4()))).await;
+
+        assert!(items.is_empty());
+        assert_eq!(total, 0);
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_keeps_nothing_for_the_binder_of_another_player(pool: PgPool) {
+        insert_binder_filter_fixture(&pool).await;
+        insert_user(&pool, "user2", "User2").await;
+        let other = BinderId(insert_binder(&pool, "user2", "Staples").await);
+
+        let (items, total) = list_with_binders(pool, only(other)).await;
+
+        assert!(items.is_empty());
+        assert_eq!(total, 0);
+    }
+
+    #[sqlx::test]
+    async fn get_paginated_without_a_binder_filter_sums_every_copy(pool: PgPool) {
+        insert_binder_filter_fixture(&pool).await;
+
+        let (items, total) = list_with_binders(pool, BinderFilter::default()).await;
+
+        assert_eq!(
+            items,
+            vec![("Mana Crypt".to_string(), 5), ("Sol Ring".to_string(), 7)]
+        );
+        assert_eq!(total, 2);
     }
 
     #[sqlx::test]
@@ -1058,18 +1260,9 @@ mod tests {
             .await
             .unwrap();
 
-        let CollectionEntry::Mine {
-            quantity,
-            purchase_price,
-            ..
-        } = result.items[0].collection_entry
-        else {
-            panic!("expected CollectionEntry::Mine");
-        };
-        assert_eq!(quantity, 5);
         assert_eq!(
-            purchase_price,
-            Some(1000),
+            quantity_and_price(&result.items[0]),
+            (5, Some(1000)),
             "the 3 unpriced copies do not count as 0"
         );
     }
@@ -1098,16 +1291,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(result.items.len(), 1);
-        let CollectionEntry::Mine {
-            quantity,
-            purchase_price,
-            ..
-        } = result.items[0].collection_entry
-        else {
-            panic!("expected CollectionEntry::Mine");
-        };
-        assert_eq!(quantity, 4);
-        assert_eq!(purchase_price, None);
+        assert_eq!(quantity_and_price(&result.items[0]), (4, None));
     }
 
     #[sqlx::test]
@@ -1632,16 +1816,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(result.items.len(), 1);
-        let CollectionEntry::Mine {
-            quantity,
-            purchase_price,
-            ..
-        } = &result.items[0].collection_entry
-        else {
-            panic!("expected CollectionEntry::Mine");
-        };
-        assert_eq!(*quantity, 7);
-        assert_eq!(*purchase_price, Some(1234));
+        assert_eq!(quantity_and_price(&result.items[0]), (7, Some(1234)));
     }
 
     #[sqlx::test]

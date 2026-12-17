@@ -697,6 +697,13 @@ public struct Client: APIProtocol {
                     in: &request,
                     style: .form,
                     explode: true,
+                    name: "binders",
+                    value: input.query.binders
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
                     name: "price_min",
                     value: input.query.price_min
                 )

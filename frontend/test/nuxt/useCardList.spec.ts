@@ -324,6 +324,54 @@ describe('useCardList', () => {
       await expectUrl({});
     });
 
+    it('sends the binders of the URL to the API, and keeps them in the URL', async () => {
+      const id = '11111111-1111-1111-1111-111111111111';
+      await openAt({ binders: `${id},none` });
+      const { list, fetchPage } = await openList(3);
+
+      expect(fetchPage).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ binders: `${id},none` }),
+      );
+
+      list.toggleBinder('none');
+      await flushPromises();
+      expect(list.criteria.binders).toEqual([id]);
+      expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ binders: id }));
+      await expectUrl({ binders: id });
+
+      list.toggleBinder(id);
+      await flushPromises();
+      expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ binders: undefined }));
+      await expectUrl({});
+    });
+
+    it('drops the binders that are not offered any more', async () => {
+      const [a, b] = [
+        '11111111-1111-1111-1111-111111111111',
+        '22222222-2222-2222-2222-222222222222',
+      ];
+      await openAt({ binders: `${a},${b},none` });
+      const { list, fetchPage } = await openList(3);
+
+      list.keepBinders([b]);
+      await flushPromises();
+
+      expect(list.criteria.binders).toEqual([b, 'none']);
+      expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ binders: `${b},none` }));
+      await expectUrl({ binders: `${b},none` });
+    });
+
+    it('drops none too when the player has no binder', async () => {
+      await openAt({ binders: 'none' });
+      const { list } = await openList(3);
+
+      list.keepBinders([]);
+      await flushPromises();
+
+      expect(list.criteria.binders).toEqual([]);
+      await expectUrl({});
+    });
+
     it('lists the cards of the latest request when an older one answers late', async () => {
       const { fetchPage, answer } = deferredAdapter();
       const list = mountList({ fetchPage });

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { CardOffer } from '~/bindings/CardOffer';
 import type { CollectionCard } from '~/bindings/CollectionCard';
+import type { CollectionEntryDetail } from '~/bindings/CollectionEntryDetail';
 import type { PriceHistoryEntry } from '~/bindings/PriceHistoryEntry';
 import type { RarityCode } from '~/bindings/RarityCode';
+import { NO_BINDER_LABEL } from '~/utils/card-criteria-url';
 import { RARITY_COLOR_CLASS } from '~/utils/rarity';
 
 const NEUTRAL_ICON_COLOR_CLASS = 'text-[var(--ink-2)]';
@@ -32,6 +34,7 @@ const emit = defineEmits<{
 }>();
 
 const { getCardPriceHistory, getCardOffers } = useCardsService();
+const { getCardEntries } = useCollectionService();
 const { createTrade, addCard } = useTradeService();
 const { showError } = useToast();
 
@@ -66,9 +69,30 @@ const cardOffers = ref<CardOffer[]>([]);
 const cardOffersTotal = ref(0);
 const cardOffersPending = ref(false);
 
+const copies = ref<CollectionEntryDetail[]>([]);
+
+// Apart from the price history and the offers: the copies only exist for a card of the
+// collection, and their failure must not hide the rest.
+const loadCopies = async (card: DetailCard) => {
+  copies.value = [];
+  if (!card.collection_entry) return;
+  try {
+    const { entries } = await getCardEntries(
+      card.set_code,
+      card.collector_number,
+      card.language_code,
+    );
+    if (props.card === card) copies.value = entries;
+  } catch (e) {
+    if (props.card !== card) return;
+    showError('Impossible de charger les binders', readApiError(e).message);
+  }
+};
+
 watch(
   () => props.card,
   async (card) => {
+    void loadCopies(card);
     cardHistoryData.value = [];
     cardOffers.value = [];
     cardOffersTotal.value = 0;
@@ -114,8 +138,23 @@ watch(
 );
 
 const cardVariation = computed(() => priceTrend(cardHistoryData.value).variation);
+
+// The summary covers every copy of the finish, whatever binder the list the card comes from is
+// filtered on; the list item stands in while the copies load, or when they could not.
+const owned = computed(() => {
+  const sameFinish = copies.value.filter((c) => c.foil === props.card.foil);
+  if (sameFinish.length === 0) return props.card.collection_entry;
+  const quantity = sameFinish.reduce((sum, c) => sum + c.quantity, 0);
+  const priced = sameFinish.filter((c) => c.purchase_price != null);
+  const pricedQuantity = priced.reduce((sum, c) => sum + c.quantity, 0);
+  const paid = priced.reduce((sum, c) => sum + c.purchase_price! * c.quantity, 0);
+  return {
+    quantity,
+    purchase_price: pricedQuantity > 0 ? Math.floor(paid / pricedQuantity) : null,
+  };
+});
 const ownedSpread = computed(() =>
-  computePurchaseSpread(props.card.collection_entry?.purchase_price, props.card.price_guide?.trend),
+  computePurchaseSpread(owned.value?.purchase_price, props.card.price_guide?.trend),
 );
 
 const onKeydown = (e: KeyboardEvent) => {
@@ -219,15 +258,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <dl class="mt-2 flex flex-col gap-1.5 text-sm">
               <div class="flex items-center justify-between gap-3">
                 <dt class="text-slate-500 dark:text-slate-400">Exemplaires</dt>
-                <dd class="font-mono font-semibold">×{{ card.collection_entry.quantity }}</dd>
+                <dd class="font-mono font-semibold">×{{ owned?.quantity }}</dd>
               </div>
               <div
-                v-if="card.collection_entry.purchase_price != null"
+                v-if="owned?.purchase_price != null"
                 class="flex items-center justify-between gap-3"
               >
                 <dt class="text-slate-500 dark:text-slate-400">Prix d'achat</dt>
                 <dd class="font-mono font-semibold" data-testid="purchase-price">
-                  {{ formatPrice(card.collection_entry.purchase_price) }}
+                  {{ formatPrice(owned.purchase_price) }}
                 </dd>
               </div>
               <div v-if="ownedSpread" class="flex items-center justify-between gap-3">
@@ -243,6 +282,27 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 </dd>
               </div>
             </dl>
+            <ul v-if="copies.length > 0" class="mt-3 flex flex-col gap-1.5 text-sm">
+              <li
+                v-for="copy in copies"
+                :key="copy.id"
+                data-testid="binder-entry"
+                class="flex items-center justify-between gap-3"
+              >
+                <span class="flex min-w-0 items-center gap-2">
+                  <Icon
+                    name="lucide:folder"
+                    :size="14"
+                    class="flex-none text-slate-400 dark:text-slate-500"
+                  />
+                  <span class="min-w-0 truncate text-slate-500 dark:text-slate-400">{{
+                    copy.binder?.name ?? NO_BINDER_LABEL
+                  }}</span>
+                  <CardFoilBadge v-if="copy.foil" />
+                </span>
+                <span class="font-mono font-semibold">×{{ copy.quantity }}</span>
+              </li>
+            </ul>
           </div>
 
           <div class="mt-auto flex flex-col gap-2.5">

@@ -1,4 +1,5 @@
 import type { Binders } from '~/bindings/Binders';
+import type { CardEntries } from '~/bindings/CardEntries';
 import type { CardImport } from '~/bindings/CardImport';
 import type { CardImportStarted } from '~/bindings/CardImportStarted';
 import type { CollectionParams } from '~/bindings/CollectionParams';
@@ -30,6 +31,12 @@ export const useCollectionService = () => {
   /** The player's binders, empty ones included. */
   const getBinders = () => apiCall<Binders>('/collection/binders');
 
+  /** The copies of a card in both finishes, one entry per finish and binder. */
+  const getCardEntries = (setCode: string, collectorNumber: string, languageCode: string) =>
+    apiCall<CardEntries>(
+      `/collection/cards/${encodeURIComponent(setCode)}/${encodeURIComponent(collectorNumber)}/${encodeURIComponent(languageCode)}/entries`,
+    );
+
   const getPriceHistory = (params: PriceHistoryParams) =>
     apiCall<PriceHistoryEntry[]>('/collection/price-history', { query: params });
 
@@ -40,6 +47,7 @@ export const useCollectionService = () => {
     listCardImports,
     getCollectionStats,
     getBinders,
+    getCardEntries,
     getPriceHistory,
   };
 };
