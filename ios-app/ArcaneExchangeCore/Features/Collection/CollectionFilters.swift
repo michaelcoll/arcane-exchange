@@ -15,23 +15,41 @@ package typealias SortDirection = Components.Schemas.SortDirParam
 package struct CollectionFilters: Hashable, Codable {
     package var rarities: Set<RarityCode> = []
     package var sets: Set<String> = []
+    /// Binder ids, plus `noBinder` for the copies sitting in none. Only the Collection tab
+    /// narrows by binder: a search never fills it.
+    package var binders: Set<String> = []
     package var sortBy: SortField = .trend
     package var sortDir: SortDirection = .desc
+
+    /// What the `binders` query parameter calls "the copies without a binder".
+    package static let noBinder = "none"
 
     package init(
         rarities: Set<RarityCode> = [],
         sets: Set<String> = [],
+        binders: Set<String> = [],
         sortBy: SortField = .trend,
         sortDir: SortDirection = .desc
     ) {
         self.rarities = rarities
         self.sets = sets
+        self.binders = binders
         self.sortBy = sortBy
         self.sortDir = sortDir
     }
 
+    /// Filters saved before the binders existed have no `binders` key: they are still restored.
+    package init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        rarities = try container.decode(Set<RarityCode>.self, forKey: .rarities)
+        sets = try container.decode(Set<String>.self, forKey: .sets)
+        binders = try container.decodeIfPresent(Set<String>.self, forKey: .binders) ?? []
+        sortBy = try container.decode(SortField.self, forKey: .sortBy)
+        sortDir = try container.decode(SortDirection.self, forKey: .sortDir)
+    }
+
     package var activeCount: Int {
-        rarities.count + sets.count
+        rarities.count + sets.count + binders.count
     }
 
     /// The `rarity` query parameter, in the schema's own order so the same selection always gives
@@ -45,9 +63,26 @@ package struct CollectionFilters: Hashable, Codable {
         sets.isEmpty ? nil : sets.sorted().joined(separator: ",")
     }
 
+    /// The `binders` query parameter: the ids sorted, comma-joined, `none` included. `nil` when
+    /// nothing narrows.
+    package var bindersQuery: String? {
+        binders.isEmpty ? nil : binders.sorted().joined(separator: ",")
+    }
+
     package mutating func clearAll() {
         rarities = []
         sets = []
+        binders = []
+    }
+
+    /// Forgets the binders the player no longer has, and "no binder" when they have none left:
+    /// a remembered binder can have been deleted since, and would blank the grid.
+    package mutating func dropBinders(notIn owned: [Binder]) {
+        var kept = Set(owned.map(\.id))
+        if !owned.isEmpty {
+            kept.insert(Self.noBinder)
+        }
+        binders.formIntersection(kept)
     }
 
     /// Forgets the sets the collection no longer holds — a remembered set can outlive a
@@ -152,6 +187,11 @@ package enum CollectionCopy {
     /// so it reads "Toutes" rather than "0".
     package static func raritySelection(selected: Int) -> String {
         selected > 0 ? "\(selected) sur \(RarityCode.allCases.count)" : "Toutes"
+    }
+
+    /// The value on the "Binders…" row of the filter menu.
+    package static func binderFilterValue(selected: Int) -> String {
+        selected > 1 ? "\(selected) choisis" : selected == 1 ? "1 choisi" : "Tous"
     }
 }
 

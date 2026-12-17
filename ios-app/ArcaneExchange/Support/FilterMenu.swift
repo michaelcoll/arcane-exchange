@@ -8,10 +8,13 @@ private struct FilterMenu: View {
     @Binding var filters: CollectionFilters
     let sortOptions: [SortField]
     let sets: [SetInfo]
+    /// The player's binders: empty on a screen without the filter, which hides the entry.
+    let binders: [Binder]
     /// The axes of the screen: `nil` when it has none.
     let possession: Binding<PossessionAxis>?
     let offer: Binding<OfferAxis>?
     @Binding var isShowingSets: Bool
+    @Binding var isShowingBinders: Bool
 
     var body: some View {
         Menu {
@@ -34,6 +37,14 @@ private struct FilterMenu: View {
                 raritiesMenu
                 Button("Sets…", systemImage: "square.stack.3d.up") { isShowingSets = true }
                     .disabled(sets.isEmpty)
+                if !binders.isEmpty {
+                    Button {
+                        isShowingBinders = true
+                    } label: {
+                        Label("Binders…", systemImage: "books.vertical")
+                        Text(CollectionCopy.binderFilterValue(selected: filters.binders.count))
+                    }
+                }
             }
 
             if filters.activeCount > 0 {
@@ -106,11 +117,13 @@ private struct FilterMenuModifier: ViewModifier {
     @Binding var filters: CollectionFilters
     let sortOptions: [SortField]
     let sets: [SetInfo]
+    let binders: [Binder]
     let possession: Binding<PossessionAxis>?
     let offer: Binding<OfferAxis>?
     let isHidden: Bool
 
     @State private var isShowingSets = false
+    @State private var isShowingBinders = false
 
     func body(content: Content) -> some View {
         content
@@ -121,9 +134,11 @@ private struct FilterMenuModifier: ViewModifier {
                             filters: $filters,
                             sortOptions: sortOptions,
                             sets: sets,
+                            binders: binders,
                             possession: possession,
                             offer: offer,
-                            isShowingSets: $isShowingSets
+                            isShowingSets: $isShowingSets,
+                            isShowingBinders: $isShowingBinders
                         )
                     }
                 }
@@ -131,18 +146,27 @@ private struct FilterMenuModifier: ViewModifier {
             .sheet(isPresented: $isShowingSets) {
                 SetsSheet(selection: $filters.sets, sets: sets)
             }
+            .sheet(isPresented: $isShowingBinders) {
+                BindersSheet(selection: $filters.binders, binders: binders)
+            }
     }
 }
 
 /// Both go on the screen, not on its grid: the menu stays in the bar while loading, on an error
 /// and on an empty grid, so a filter can still be corrected.
 extension View {
-    /// The filter menu of a screen without axes.
-    func filterMenu(filters: Binding<CollectionFilters>, sortOptions: [SortField], sets: [SetInfo]) -> some View {
+    /// The filter menu of My Collection, a screen without axes. The player's binders get an entry.
+    func filterMenu(
+        filters: Binding<CollectionFilters>,
+        sortOptions: [SortField],
+        sets: [SetInfo],
+        binders: [Binder]
+    ) -> some View {
         modifier(FilterMenuModifier(
             filters: filters,
             sortOptions: sortOptions,
             sets: sets,
+            binders: binders,
             possession: nil,
             offer: nil,
             isHidden: false
@@ -156,6 +180,7 @@ extension View {
             filters: model.filters,
             sortOptions: results.target.sortOptions,
             sets: results.sets,
+            binders: [],
             possession: model.axes.possession,
             offer: results.target.offersOfferAxis ? model.axes.offer : nil,
             isHidden: isHidden

@@ -18,13 +18,19 @@ package final class CollectionViewModel {
 
     package private(set) var sets: [SetInfo] = []
 
-    /// True while the first load waits for the set list, so the grid shows its spinner rather
+    /// The player's binders, for the filter menu. Empty until loaded: the entry stays hidden.
+    package private(set) var binders: [Binder] = []
+
+    /// True while the first load waits for the set list or the binder list, so the grid shows its spinner rather
     /// than the "no match" screen.
     package private(set) var isWaitingForSets = false
 
     /// The set-list request in flight. The first load and the view's own `.task` both ask for
     /// the sets: the second caller joins the first request instead of racing it.
-    private var setsLoad: Task<Void, Never>?
+    private let setsLoad = SharedLoad()
+
+    /// Same as `setsLoad`, for the binder list.
+    private let bindersLoad = SharedLoad()
 
     private let api: any APIProtocol
     private let store: CollectionFiltersStore
@@ -42,23 +48,30 @@ package final class CollectionViewModel {
     /// popping a card detail); without this guard that would reload page 0 and throw away both
     /// the already-loaded pages and the user's scroll position.
     ///
-    /// A restored set filter waits for the set list first, so a set no longer owned is dropped
-    /// before the grid is asked for — not after an empty first page.
+    /// A restored set or binder filter waits for its list first, so a set no longer owned or a
+    /// binder since deleted is dropped before the grid is asked for — not after an empty first page.
     package func loadInitiallyIfNeeded() async {
         guard paginator.items.isEmpty, paginator.state == .idle, !isWaitingForSets else { return }
-        if !filters.sets.isEmpty {
+        if !filters.sets.isEmpty || !filters.binders.isEmpty {
             isWaitingForSets = true
-            await loadSetsIfNeeded()
+            if !filters.sets.isEmpty {
+                await loadSetsIfNeeded()
+            }
+            if !filters.binders.isEmpty {
+                await refreshBinders()
+            }
             isWaitingForSets = false
         }
         await paginator.reload()
     }
 
-    /// The import may have replaced the whole collection: its sets included.
+    /// The import may have replaced the whole collection: its sets and binders included.
     package func reloadAfterImport() async {
         // A list requested before the import finished is stale: wait it out, then ask again.
-        await setsLoad?.value
-        await loadSets()
+        await setsLoad.wait()
+        await bindersLoad.wait()
+        await setsLoad.run(fetchSets)
+        await bindersLoad.run(fetchBinders)
         await paginator.reload()
     }
 
@@ -66,17 +79,22 @@ package final class CollectionViewModel {
     /// live without the list (rarities still work), so a failure here must not blank the grid.
     package func loadSetsIfNeeded() async {
         guard sets.isEmpty else { return }
-        await loadSets()
+        await setsLoad.run(fetchSets)
     }
 
-    private func loadSets() async {
-        if let setsLoad {
-            return await setsLoad.value
-        }
-        let load = Task { await fetchSets() }
-        setsLoad = load
-        await load.value
-        setsLoad = nil
+    /// Binders of the player, for the filter menu. Asked each time the screen appears, since they
+    /// are renamed, created and deleted from the Settings; the grid does not wait for it, and
+    /// reloads only if a binder filter had to be dropped. Silent like the sets: a failure keeps
+    /// the menu and the binder filter as they were.
+    package func refreshBinders() async {
+        await bindersLoad.run(fetchBinders)
+    }
+
+    /// Only a list that actually came back prunes the binder filter.
+    private func fetchBinders() async {
+        guard let owned = try? await api.list_binders().ok.body.json.binders else { return }
+        binders = owned
+        filters.dropBinders(notIn: binders)
     }
 
     /// Keeps the API order: most recent set first, sets without a date last. Only a list that
@@ -97,9 +115,30 @@ package final class CollectionViewModel {
             sort_by: filters.sortBy,
             sort_dir: filters.sortDir,
             rarity: filters.rarityQuery,
-            sets: filters.setsQuery
+            sets: filters.setsQuery,
+            binders: filters.bindersQuery
         )
         let response = try await api.get_collection(query: query).ok.body.json
         return PaginatorPage(items: response.items, total: Int(response.total))
+    }
+}
+
+/// A request several callers may ask for at once: the later ones join the one in flight.
+@MainActor
+private final class SharedLoad {
+    private var task: Task<Void, Never>?
+
+    func run(_ work: @escaping @MainActor () async -> Void) async {
+        if let task {
+            return await task.value
+        }
+        let load = Task { await work() }
+        task = load
+        await load.value
+        task = nil
+    }
+
+    func wait() async {
+        await task?.value
     }
 }

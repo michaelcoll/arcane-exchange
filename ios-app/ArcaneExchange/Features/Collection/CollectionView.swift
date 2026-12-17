@@ -24,7 +24,12 @@ struct CollectionView: View {
                 .navigationTitle("Ma collection")
                 .navigationBarTitleDisplayMode(.inline)
                 .accountToolbar()
-                .filterMenu(filters: $model.filters, sortOptions: SortField.collectionOptions, sets: model.sets)
+                .filterMenu(
+                    filters: $model.filters,
+                    sortOptions: SortField.collectionOptions,
+                    sets: model.sets,
+                    binders: model.binders
+                )
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink(value: PurchasesRoute()) {
@@ -35,6 +40,7 @@ struct CollectionView: View {
                 .refreshableToCompletion { await model.paginator.reload() }
                 .task { await model.loadInitiallyIfNeeded() }
                 .task { await model.loadSetsIfNeeded() }
+                .task { await model.refreshBinders() }
                 // The import has replaced the whole collection (it runs from the Settings, on any tab).
                 .onChange(of: importSignal.collectionChanges) {
                     Task { await model.reloadAfterImport() }
