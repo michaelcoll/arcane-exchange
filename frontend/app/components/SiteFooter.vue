@@ -2,7 +2,7 @@
 /* Site footer, after the mockup's `SiteFooter`. Below 860px the navigation, attributions and
  * source link are hidden (`data-desktop-only`): only the brand, the Fan Content Policy notice, the
  * Discord card and the copyright remain. */
-const DISCORD_URL = 'https://discord.gg/kd2Wwgc2w';
+const DISCORD_URL = 'https://discord.gg/QHD3F8TnQE';
 const FCP_URL = 'https://company.wizards.com/fr/legal/fancontentpolicy';
 const SOURCE_URL = 'https://github.com/michaelcoll/arcane-exchange';
 

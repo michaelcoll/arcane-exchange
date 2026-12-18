@@ -160,7 +160,7 @@ describe('SiteFooter', () => {
   });
 
   it.each([
-    ['Rejoindre le Discord', 'https://discord.gg/kd2Wwgc2w'],
+    ['Rejoindre le Discord', 'https://discord.gg/QHD3F8TnQE'],
     ['Fan Content Policy', 'https://company.wizards.com/fr/legal/fancontentpolicy'],
     ['Code source', 'https://github.com/michaelcoll/arcane-exchange'],
   ])('opens « %s » in a new tab', async (text, href) => {
