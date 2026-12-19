@@ -5,6 +5,7 @@ pub mod card_prices_refresher;
 pub(crate) mod date_range;
 pub mod enrichment_queue;
 pub mod error;
+pub mod exported_card;
 pub mod imported_card;
 mod manabox_csv;
 pub mod repository;

@@ -21,7 +21,7 @@ use crate::infrastructure::adapter_in::card::dto::{PriceHistoryEntryResponse, Pr
 use crate::infrastructure::adapter_in::{parse_binder_id, parse_entry_id, parse_purchase_id};
 use axum::body::to_bytes;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::routing::{delete, get, patch, post};
 use axum_extra::extract::Query;
 
@@ -30,6 +30,7 @@ pub fn create_collection_router() -> axum::Router<AppState> {
         .route("/", get(get_collection))
         .route("/import", post(import_cards).get(list_card_imports))
         .route("/import/{id}", get(get_card_import))
+        .route("/export", get(export_collection))
         .route("/stats", get(get_collection_stats))
         .route("/price-history", get(get_collection_price_history))
         .route(
@@ -131,6 +132,29 @@ pub(crate) async fn list_card_imports(
     Ok(axum::Json(
         imports.into_iter().map(CardImportResponse::from).collect(),
     ))
+}
+
+#[utoipa::path(
+    get,
+    path = "/collection/export",
+    responses(
+        (status = 200, description = "The whole collection of the caller as a ManaBox collection CSV, one line per card, finish and binder; the header alone when it is empty", body = String, content_type = "text/csv"),
+        (status = 401, description = "Missing or invalid token"),
+        (status = 409, description = "An import is in progress for this user (`import_already_running`)"),
+    ),
+    security(("bearer_auth" = [])),
+    tag = "collection",
+)]
+pub(crate) async fn export_collection(
+    AuthenticatedUser(user): AuthenticatedUser,
+    State(state): State<AppState>,
+) -> Result<([(header::HeaderName, &'static str); 1], String), AppError> {
+    let csv = state
+        .export_collection_use_case
+        .export_collection(&user)
+        .await?;
+
+    Ok(([(header::CONTENT_TYPE, "text/csv; charset=utf-8")], csv))
 }
 
 #[utoipa::path(

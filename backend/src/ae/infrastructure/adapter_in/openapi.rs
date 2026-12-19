@@ -48,6 +48,7 @@ use utoipa::OpenApi;
         super::collection::controller::import_cards,
         super::collection::controller::list_card_imports,
         super::collection::controller::get_card_import,
+        super::collection::controller::export_collection,
         super::collection::controller::get_collection_stats,
         super::collection::controller::get_collection_price_history,
         super::collection::controller::get_collection_entries,

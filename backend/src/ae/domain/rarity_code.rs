@@ -26,6 +26,19 @@ impl RarityCode {
     }
 }
 
+impl RarityCode {
+    /// The word ManaBox writes in its `Rarity` column, inverse of [`RarityCode::try_new`].
+    pub fn manabox_word(&self) -> &'static str {
+        match self {
+            RarityCode::C => "common",
+            RarityCode::U => "uncommon",
+            RarityCode::R => "rare",
+            RarityCode::M => "mythic",
+            RarityCode::S => "special",
+        }
+    }
+}
+
 impl Display for RarityCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -41,6 +54,19 @@ impl Display for RarityCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manabox_word_round_trips_through_try_new() {
+        for code in [
+            RarityCode::C,
+            RarityCode::U,
+            RarityCode::R,
+            RarityCode::M,
+            RarityCode::S,
+        ] {
+            assert_eq!(RarityCode::try_new(code.manabox_word()), Ok(code));
+        }
+    }
 
     #[test]
     fn try_new_returns_common_for_common_string() {

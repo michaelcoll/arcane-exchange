@@ -1,5 +1,6 @@
 import type { PriceHistoryEntry } from '~/bindings/PriceHistoryEntry';
 import type { GraphRange } from './display-prefs';
+import { localIsoDate } from './local-date';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -80,9 +81,6 @@ export const priceTrend = (entries: PriceHistoryEntry[]) => {
   };
 };
 
-const toIsoDate = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
 /** `YYYY-MM-DD` date range of a period, in local time, ending today. */
 export const periodDateRange = (period: GraphRange) => {
   const end = new Date();
@@ -93,5 +91,5 @@ export const periodDateRange = (period: GraphRange) => {
   else if (period === '1 an') start.setFullYear(start.getFullYear() - 1);
   // 'Max' has no real lower bound yet: ten years back.
   else start.setFullYear(start.getFullYear() - 10);
-  return { start_date: toIsoDate(start), end_date: toIsoDate(end) };
+  return { start_date: localIsoDate(start), end_date: localIsoDate(end) };
 };

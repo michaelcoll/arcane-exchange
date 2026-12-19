@@ -1,4 +1,5 @@
 use crate::application::error::{AppError, InfraError};
+use crate::application::exported_card::ExportedCard;
 use crate::application::repository::CollectionEntryRepository;
 use crate::domain::binder::BinderId;
 use crate::domain::card::CardId;
@@ -10,8 +11,9 @@ use crate::domain::error::FunctionalError;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::purchase::{NewSingleCardPurchase, PurchaseId};
 use crate::domain::scan_batch::{ScanBatchCopies, ScanBatchId, ScanBatchOutcome};
+use crate::domain::set_name::SetCode;
 use crate::domain::user::UserId;
-use crate::infrastructure::adapter_out::repository::entities::invalid_db_value;
+use crate::infrastructure::adapter_out::repository::entities::{from_db_rarity, invalid_db_value};
 use crate::infrastructure::adapter_out::repository::sealed_product_content::{
     add_content_line, ensure_sealed_product, lock_sealed_product,
 };
@@ -790,12 +792,64 @@ impl CollectionEntryRepository for CollectionEntryRepositoryAdapter {
         tx.commit().await?;
         Ok(())
     }
+
+    async fn find_all_for_export(&self, user_id: &UserId) -> Result<Vec<ExportedCard>, AppError> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT b.name AS "binder_name?",
+                   c.name,
+                   ce.set_code,
+                   sn.name AS set_name,
+                   ce.collector_number,
+                   ce.language_code,
+                   ce.foil,
+                   c.rarity,
+                   ce.quantity,
+                   c.scryfall_id,
+                   ce.purchase_price,
+                   COALESCE(ce.added_at, NOW()) AS "added_at!"
+            FROM collection_entry ce
+                     JOIN card c ON (c.set_code, c.collector_number, c.language_code) =
+                                    (ce.set_code, ce.collector_number, ce.language_code)
+                     JOIN set_name sn ON sn.set_code = ce.set_code
+                     LEFT JOIN binder b ON b.id = ce.binder_id
+            WHERE ce.user_id = $1
+            ORDER BY b.name NULLS FIRST, ce.set_code, ce.collector_number, ce.language_code,
+                     ce.foil
+            "#,
+            user_id.as_str(),
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                Ok(ExportedCard {
+                    binder_name: row.binder_name,
+                    name: row.name,
+                    set_code: SetCode::try_new(&row.set_code)
+                        .map_err(|_| invalid_db_value("set code", &row.set_code))?,
+                    set_name: row.set_name,
+                    collector_number: row.collector_number,
+                    language_code: LanguageCode::try_new(&row.language_code)
+                        .map_err(|_| invalid_db_value("language code", &row.language_code))?,
+                    foil: row.foil,
+                    rarity_code: from_db_rarity(&row.rarity)?,
+                    quantity: u8::try_from(row.quantity).map_err(|_| corrupt("quantity"))?,
+                    scryfall_id: row.scryfall_id,
+                    purchase_price: purchase_price_from_column(row.purchase_price)?,
+                    added_at: row.added_at,
+                })
+            })
+            .collect()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::domain::purchase::PurchaseAmount;
+    use crate::domain::rarity_code::RarityCode;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
         insert_binder, insert_card, insert_set, insert_trade, insert_trade_card, insert_user,
     };
@@ -2301,5 +2355,70 @@ mod tests {
                 .unwrap_err();
             assert_eq!(error.code(), "binder_not_found");
         }
+    }
+
+    #[sqlx::test]
+    async fn find_all_for_export_gives_a_line_per_binder_and_finish_binderless_first(pool: PgPool) {
+        seed(&pool).await;
+        insert_entry(&pool, USER, false, 2, Some(150), day(3), Some("B")).await;
+        insert_entry(&pool, USER, true, 1, None, day(2), Some("A")).await;
+        insert_entry(&pool, USER, false, 4, None, day(1), Some("A")).await;
+        insert_entry(&pool, USER, false, 5, Some(8), day(4), None).await;
+
+        let exported = adapter(pool).find_all_for_export(&user()).await.unwrap();
+
+        let lines: Vec<_> = exported
+            .iter()
+            .map(|card| {
+                (
+                    card.binder_name.as_deref(),
+                    card.foil,
+                    card.quantity,
+                    card.purchase_price,
+                )
+            })
+            .collect();
+        assert_eq!(
+            lines,
+            vec![
+                (None, false, 5, Some(8)),
+                (Some("A"), false, 4, None),
+                (Some("A"), true, 1, None),
+                (Some("B"), false, 2, Some(150)),
+            ]
+        );
+        assert_eq!(exported[1].name, "Test Card");
+        assert_eq!(exported[1].set_code, SetCode::new("TST"));
+        assert_eq!(exported[1].set_name, "Set TST");
+        assert_eq!(exported[1].collector_number, "1");
+        assert_eq!(exported[1].language_code, LanguageCode::EN);
+        assert_eq!(exported[1].rarity_code, RarityCode::C);
+        assert_eq!(exported[1].added_at, day(1));
+    }
+
+    #[sqlx::test]
+    async fn find_all_for_export_reads_an_unknown_added_at_as_now(pool: PgPool) {
+        seed(&pool).await;
+        insert_entry(&pool, USER, false, 1, None, day(1), None).await;
+        sqlx::query("UPDATE collection_entry SET added_at = NULL")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let before = Utc::now();
+
+        let exported = adapter(pool).find_all_for_export(&user()).await.unwrap();
+
+        assert_eq!(exported.len(), 1);
+        assert!(exported[0].added_at >= before - chrono::Duration::minutes(1));
+    }
+
+    #[sqlx::test]
+    async fn find_all_for_export_leaves_out_the_other_players(pool: PgPool) {
+        seed(&pool).await;
+        insert_entry(&pool, OTHER, false, 9, None, day(1), Some("Bob's")).await;
+
+        let exported = adapter(pool).find_all_for_export(&user()).await.unwrap();
+
+        assert!(exported.is_empty());
     }
 }

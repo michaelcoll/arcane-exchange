@@ -1,4 +1,5 @@
 use crate::application::error::AppError;
+use crate::application::exported_card::ExportedCard;
 use crate::application::imported_card::ImportedCard;
 use crate::domain::binder::{Binder, BinderId, BinderName, ReceivingBinder};
 use crate::domain::card::{Card, CardId, CollectionEntry, CopyId, ImpressionId};
@@ -732,4 +733,9 @@ pub trait CollectionEntryRepository: Send + Sync {
     ///
     /// `CollectionEntryNotFound` and `ReservedQuantityExceeded`, as for [`Self::update`].
     async fn remove(&self, user_id: &UserId, id: CollectionEntryId) -> Result<(), AppError>;
+
+    /// Every entry of the player, one line per card, finish and binder, ordered by binder (none
+    /// first), set, collector number, language and finish. Read from the tables, not from the
+    /// prices view, which may lag. An unknown `added_at` reads as now.
+    async fn find_all_for_export(&self, user_id: &UserId) -> Result<Vec<ExportedCard>, AppError>;
 }
