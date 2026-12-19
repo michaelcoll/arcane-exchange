@@ -22,12 +22,7 @@ package struct CollectionSnapshot: Codable, Equatable {
         calendar: Calendar = .current
     ) -> (start: String, end: String) {
         let start = calendar.date(byAdding: .day, value: -29, to: now)!
-        return (isoDay(start, calendar), isoDay(now, calendar))
-    }
-
-    private static func isoDay(_ date: Date, _ calendar: Calendar) -> String {
-        let day = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", day.year!, day.month!, day.day!)
+        return (calendar.isoDay(start), calendar.isoDay(now))
     }
 
     /// Today's collection value: the trend of the most recent day, like the web tile.
