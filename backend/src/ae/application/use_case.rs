@@ -583,6 +583,19 @@ pub trait GetCollectionEntriesUseCase: Send + Sync {
 
 #[async_trait]
 #[cfg_attr(test, automock)]
+pub trait GetImpressionCollectionEntriesUseCase: Send + Sync {
+    /// What the player owns of an Impression, in every language and both finishes, and what the
+    /// accepted Trades committed of each finish, all languages together. Empty entries for an
+    /// Impression the player does not own.
+    async fn get_impression_collection_entries(
+        &self,
+        user_id: &UserId,
+        impression: ImpressionId,
+    ) -> Result<CardEntries, AppError>;
+}
+
+#[async_trait]
+#[cfg_attr(test, automock)]
 pub trait AddCollectionEntryUseCase: Send + Sync {
     /// Adds `quantity` copies of a card to the collection, in a finish and a binder (or none),
     /// and returns the entries of the card, then asks for a refresh of the card prices views

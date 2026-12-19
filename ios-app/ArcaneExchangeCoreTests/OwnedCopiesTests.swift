@@ -14,6 +14,7 @@ struct OwnedCopiesFiguresTests {
             added_at: "2026-01-05T10:00:00Z",
             foil: foil,
             id: id,
+            language_code: "FR",
             purchase_price: price,
             quantity: quantity
         )
@@ -49,17 +50,19 @@ struct OwnedEntryLabelTests {
             added_at: "2026-01-05T10:00:00Z",
             foil: false,
             id: "a",
+            language_code: "FR",
             purchase_price: price,
             quantity: 2
         )
     }
 
-    @Test func labelsAnEntryByItsBinderAndFinish() {
+    @Test func labelsAnEntryByItsBinderLanguageAndFinish() {
         let inBinder = CollectionEntryDetail(
             added_at: "2026-01-05T10:00:00Z",
             binder: .init(id: "b-Trade", name: "Trade"),
             foil: false,
             id: "e",
+            language_code: "FR",
             purchase_price: nil,
             quantity: 2
         )
@@ -67,12 +70,13 @@ struct OwnedEntryLabelTests {
             added_at: "2026-01-05T10:00:00Z",
             foil: true,
             id: "e",
+            language_code: "JA",
             purchase_price: nil,
             quantity: 2
         )
 
-        #expect(OwnedEntryLabel.text(for: inBinder) == "Trade")
-        #expect(OwnedEntryLabel.text(for: foilOutOfBinder) == "Sans binder · Foil")
+        #expect(OwnedEntryLabel.text(for: inBinder) == "Trade · FR")
+        #expect(OwnedEntryLabel.text(for: foilOutOfBinder) == "Sans binder · JA · Foil")
     }
 
     @Test func showsThePurchasePriceOfTheEntry() {

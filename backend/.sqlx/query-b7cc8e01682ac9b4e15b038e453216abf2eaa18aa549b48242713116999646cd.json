@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT ce.id,\n               ce.foil,\n               b.id AS \"binder_id?\",\n               b.name AS \"binder_name?\",\n               ce.quantity,\n               ce.purchase_price,\n               COALESCE(ce.added_at, NOW()) AS \"added_at!\"\n        FROM collection_entry ce\n                 LEFT JOIN binder b ON b.id = ce.binder_id\n        WHERE ce.user_id = $1 AND ce.set_code = $2 AND ce.collector_number = $3\n          AND ce.language_code = $4\n        ORDER BY ce.foil, b.name NULLS FIRST, ce.id\n        ",
+  "query": "\n        SELECT ce.id,\n               ce.language_code,\n               ce.foil,\n               b.id AS \"binder_id?\",\n               b.name AS \"binder_name?\",\n               ce.quantity,\n               ce.purchase_price,\n               COALESCE(ce.added_at, NOW()) AS \"added_at!\"\n        FROM collection_entry ce\n                 LEFT JOIN binder b ON b.id = ce.binder_id\n        WHERE ce.user_id = $1 AND ce.set_code = $2 AND ce.collector_number = $3\n          AND ($4::TEXT IS NULL OR ce.language_code = $4)\n        ORDER BY ce.foil, ce.language_code, b.name NULLS FIRST, ce.id\n        ",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "language_code",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "collection_entry",
+            "name": "language_code"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "foil",
         "type_info": "Bool",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "binder_id?",
         "type_info": "Uuid",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "binder_name?",
         "type_info": "Varchar",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "quantity",
         "type_info": "Int4",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "purchase_price",
         "type_info": "Int4",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "added_at!",
         "type_info": "Timestamptz",
         "origin": "Expression"
@@ -90,9 +101,10 @@
       false,
       false,
       false,
+      false,
       true,
       null
     ]
   },
-  "hash": "430ba7e6cbc8afb7abbccb482c9d22603ffe44cf5891370c746f4309c0a3f608"
+  "hash": "b7cc8e01682ac9b4e15b038e453216abf2eaa18aa549b48242713116999646cd"
 }

@@ -1,0 +1,16 @@
+meta {
+  name: impression entries
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/collection/cards/ECL/166/entries
+  body: none
+  auth: inherit
+}
+
+docs {
+  The player's entries of one Impression, in every language (one per binder, finish and language),
+  each with its `language_code`.
+}

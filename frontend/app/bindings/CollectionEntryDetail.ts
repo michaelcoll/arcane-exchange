@@ -2,13 +2,17 @@
 import type { EntryBinder } from './EntryBinder';
 
 /**
- * One Collection entry of the caller: the copies of a card in one finish and one binder.
+ * One Collection entry of the caller: the copies of a card in one language, finish and binder.
  */
 export type CollectionEntryDetail = {
   /**
    * Designates the entry in `PATCH` and `DELETE /collection/entries/{id}`.
    */
   id: string;
+  /**
+   * Language of the copies (`FR`, `EN`...).
+   */
+  language_code: string;
   foil: boolean;
   /**
    * Absent for an entry stored in no binder.

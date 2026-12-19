@@ -2,7 +2,7 @@ use crate::application::error::{AppError, InfraError};
 use crate::application::exported_card::ExportedCard;
 use crate::application::repository::CollectionEntryRepository;
 use crate::domain::binder::BinderId;
-use crate::domain::card::CardId;
+use crate::domain::card::{CardId, ImpressionId};
 use crate::domain::collection_entry::{
     CardEntries, CollectionEntryDetail, CollectionEntryId, EntryBinder, EntryCopies, EntryUpdate,
     ReservedQuantities, ensure_covers_reserved,
@@ -229,21 +229,38 @@ async fn reserved_quantities(
     user_id: &UserId,
     card_id: &CardId,
 ) -> Result<ReservedQuantities, AppError> {
-    let (set_code, collector_number, language_code) = card_columns(card_id);
+    reserved_quantities_in_language_or_all(
+        conn,
+        user_id,
+        &card_id.impression,
+        Some(&card_id.language_code),
+    )
+    .await
+}
+
+/// [`reserved_quantities`] of one language of the Impression, or of all its languages together
+/// when `language_code` is `None`.
+async fn reserved_quantities_in_language_or_all(
+    conn: &mut PgConnection,
+    user_id: &UserId,
+    impression: &ImpressionId,
+    language_code: Option<&LanguageCode>,
+) -> Result<ReservedQuantities, AppError> {
     let rows = sqlx::query!(
         r#"
         SELECT tc.foil, SUM(tc.quantity)::BIGINT AS "reserved!"
         FROM trade_card tc
                  JOIN trade t ON t.id = tc.trade_id
         WHERE tc.owner_user_id = $1
-          AND tc.set_code = $2 AND tc.collector_number = $3 AND tc.language_code = $4
+          AND tc.set_code = $2 AND tc.collector_number = $3
+          AND ($4::TEXT IS NULL OR tc.language_code = $4)
           AND t.status IN ('ONE_ACCEPTED', 'FULLY_ACCEPTED')
         GROUP BY tc.foil
         "#,
         user_id.as_str(),
-        set_code,
-        collector_number,
-        language_code,
+        impression.set_code.to_string(),
+        impression.collector_number,
+        language_code.map(ToString::to_string),
     )
     .fetch_all(conn)
     .await?;
@@ -265,10 +282,27 @@ async fn find_card_entries(
     user_id: &UserId,
     card_id: &CardId,
 ) -> Result<CardEntries, AppError> {
-    let (set_code, collector_number, language_code) = card_columns(card_id);
+    find_entries_in_language_or_all(
+        conn,
+        user_id,
+        &card_id.impression,
+        Some(&card_id.language_code),
+    )
+    .await
+}
+
+/// The entries of one language of the Impression, or of all its languages together when
+/// `language_code` is `None`, with their reservations.
+async fn find_entries_in_language_or_all(
+    conn: &mut PgConnection,
+    user_id: &UserId,
+    impression: &ImpressionId,
+    language_code: Option<&LanguageCode>,
+) -> Result<CardEntries, AppError> {
     let rows = sqlx::query!(
         r#"
         SELECT ce.id,
+               ce.language_code,
                ce.foil,
                b.id AS "binder_id?",
                b.name AS "binder_name?",
@@ -278,13 +312,13 @@ async fn find_card_entries(
         FROM collection_entry ce
                  LEFT JOIN binder b ON b.id = ce.binder_id
         WHERE ce.user_id = $1 AND ce.set_code = $2 AND ce.collector_number = $3
-          AND ce.language_code = $4
-        ORDER BY ce.foil, b.name NULLS FIRST, ce.id
+          AND ($4::TEXT IS NULL OR ce.language_code = $4)
+        ORDER BY ce.foil, ce.language_code, b.name NULLS FIRST, ce.id
         "#,
         user_id.as_str(),
-        set_code,
-        collector_number,
-        language_code,
+        impression.set_code.to_string(),
+        impression.collector_number,
+        language_code.map(ToString::to_string),
     )
     .fetch_all(&mut *conn)
     .await?;
@@ -301,6 +335,8 @@ async fn find_card_entries(
             };
             Ok(CollectionEntryDetail {
                 id: CollectionEntryId(row.id),
+                language_code: LanguageCode::try_new(&row.language_code)
+                    .map_err(|_| corrupt("language code"))?,
                 foil: row.foil,
                 binder,
                 quantity: u8::try_from(row.quantity).map_err(|_| corrupt("quantity"))?,
@@ -310,7 +346,8 @@ async fn find_card_entries(
         })
         .collect::<Result<Vec<_>, AppError>>()?;
 
-    let reserved = reserved_quantities(conn, user_id, card_id).await?;
+    let reserved =
+        reserved_quantities_in_language_or_all(conn, user_id, impression, language_code).await?;
     Ok(CardEntries {
         entries,
         reserved_normal: reserved.normal,
@@ -483,6 +520,20 @@ impl CollectionEntryRepository for CollectionEntryRepositoryAdapter {
     ) -> Result<CardEntries, AppError> {
         let mut conn = self.pool.acquire().await?;
         find_card_entries(&mut conn, user_id, card_id).await
+    }
+
+    #[tracing::instrument(
+        name = "collection_entry_repo.find_by_impression",
+        skip_all,
+        fields(sentry.op = "db")
+    )]
+    async fn find_by_impression(
+        &self,
+        user_id: &UserId,
+        impression: &ImpressionId,
+    ) -> Result<CardEntries, AppError> {
+        let mut conn = self.pool.acquire().await?;
+        find_entries_in_language_or_all(&mut conn, user_id, impression, None).await
     }
 
     #[tracing::instrument(name = "collection_entry_repo.add", skip_all, fields(sentry.op = "db"))]
@@ -874,6 +925,17 @@ mod tests {
         insert_user(pool, OTHER, "bob").await;
     }
 
+    /// The columns of a `collection_entry` row a test sets; the Impression is always `TST` 1.
+    struct EntryFixture<'a> {
+        language_code: &'a str,
+        user_id: &'a str,
+        foil: bool,
+        quantity: i32,
+        purchase_price: Option<i32>,
+        added_at: DateTime<Utc>,
+        binder: Option<&'a str>,
+    }
+
     async fn insert_entry(
         pool: &PgPool,
         user_id: &str,
@@ -883,6 +945,55 @@ mod tests {
         added_at: DateTime<Utc>,
         binder: Option<&str>,
     ) -> CollectionEntryId {
+        insert_entry_from(
+            pool,
+            EntryFixture {
+                language_code: "EN",
+                user_id,
+                foil,
+                quantity,
+                purchase_price,
+                added_at,
+                binder,
+            },
+        )
+        .await
+    }
+
+    /// An entry in `language_code`, with no purchase price, added on day 1.
+    async fn insert_entry_in(
+        pool: &PgPool,
+        language_code: &str,
+        user_id: &str,
+        foil: bool,
+        quantity: i32,
+        binder: Option<&str>,
+    ) -> CollectionEntryId {
+        insert_entry_from(
+            pool,
+            EntryFixture {
+                language_code,
+                user_id,
+                foil,
+                quantity,
+                purchase_price: None,
+                added_at: day(1),
+                binder,
+            },
+        )
+        .await
+    }
+
+    async fn insert_entry_from(pool: &PgPool, entry: EntryFixture<'_>) -> CollectionEntryId {
+        let EntryFixture {
+            language_code,
+            user_id,
+            foil,
+            quantity,
+            purchase_price,
+            added_at,
+            binder,
+        } = entry;
         let binder_id = match binder {
             Some(name) => Some(insert_binder(pool, user_id, name).await),
             None => None,
@@ -891,7 +1002,7 @@ mod tests {
             r#"INSERT INTO collection_entry
                    (set_code, collector_number, language_code, foil, user_id, quantity,
                     purchase_price, added_at, binder_id)
-               VALUES ('TST', '1', 'EN', $1, $2, $3, $4, $5, $6)
+               VALUES ('TST', '1', $7, $1, $2, $3, $4, $5, $6)
                RETURNING id"#,
         )
         .bind(foil)
@@ -900,6 +1011,7 @@ mod tests {
         .bind(purchase_price)
         .bind(added_at)
         .bind(binder_id)
+        .bind(language_code)
         .fetch_one(pool)
         .await
         .unwrap();
@@ -909,11 +1021,35 @@ mod tests {
     /// Puts `quantity` copies of the finish from `USER` into a trade in `status`, with a
     /// counterpart of its own: a pair of players has one active trade at most.
     async fn commit(pool: &PgPool, status: &str, foil: bool, quantity: i32) {
+        commit_in(pool, status, "EN", foil, quantity).await;
+    }
+
+    async fn commit_in(
+        pool: &PgPool,
+        status: &str,
+        language_code: &str,
+        foil: bool,
+        quantity: i32,
+    ) {
         let trade_id = Uuid::new_v4();
         let counterpart = format!("counterpart_{trade_id}");
         insert_user(pool, &counterpart, &counterpart).await;
         insert_trade(pool, trade_id, &counterpart, USER, status).await;
-        insert_trade_card(pool, trade_id, "TST", "1", "EN", foil, USER, quantity).await;
+        insert_trade_card(
+            pool,
+            trade_id,
+            "TST",
+            "1",
+            language_code,
+            foil,
+            USER,
+            quantity,
+        )
+        .await;
+    }
+
+    fn impression() -> ImpressionId {
+        ImpressionId::new("TST", "1")
     }
 
     fn adapter(pool: PgPool) -> CollectionEntryRepositoryAdapter {
@@ -1384,6 +1520,103 @@ mod tests {
         let found = adapter(pool).find_by_card(&user(), &card()).await.unwrap();
 
         assert!(found.entries.is_empty());
+    }
+
+    #[sqlx::test]
+    async fn find_by_card_gives_each_entry_its_language_and_only_its_own(pool: PgPool) {
+        seed(&pool).await;
+        insert_card(&pool, "TST", "1", "FR", "Carte test", 1).await;
+        insert_entry(&pool, USER, false, 1, None, day(1), None).await;
+        insert_entry_in(&pool, "FR", USER, false, 2, None).await;
+
+        let found = adapter(pool).find_by_card(&user(), &card()).await.unwrap();
+
+        assert_eq!(found.entries.len(), 1);
+        assert_eq!(found.entries[0].language_code, LanguageCode::EN);
+    }
+
+    #[sqlx::test]
+    async fn find_by_impression_lists_every_language_and_finish_in_a_stable_order(pool: PgPool) {
+        seed(&pool).await;
+        insert_card(&pool, "TST", "1", "FR", "Carte test", 1).await;
+        insert_card(&pool, "TST", "1", "JA", "Test card", 1).await;
+        let foil_en = insert_entry(&pool, USER, true, 1, None, day(1), None).await;
+        let normal_ja = insert_entry_in(&pool, "JA", USER, false, 1, None).await;
+        let normal_fr_binder = insert_entry_in(&pool, "FR", USER, false, 1, Some("Trade")).await;
+        let normal_fr = insert_entry_in(&pool, "FR", USER, false, 1, None).await;
+        let normal_en = insert_entry(&pool, USER, false, 1, None, day(1), None).await;
+
+        let found = adapter(pool)
+            .find_by_impression(&user(), &impression())
+            .await
+            .unwrap();
+
+        let order: Vec<_> = found.entries.iter().map(|entry| entry.id).collect();
+        assert_eq!(
+            order,
+            vec![normal_en, normal_fr, normal_fr_binder, normal_ja, foil_en]
+        );
+        let languages: Vec<_> = found
+            .entries
+            .iter()
+            .map(|entry| entry.language_code.clone())
+            .collect();
+        assert_eq!(
+            languages,
+            vec![
+                LanguageCode::EN,
+                LanguageCode::FR,
+                LanguageCode::FR,
+                LanguageCode::JA,
+                LanguageCode::EN
+            ]
+        );
+    }
+
+    #[sqlx::test]
+    async fn find_by_impression_adds_up_the_reservations_of_every_language_per_finish(
+        pool: PgPool,
+    ) {
+        seed(&pool).await;
+        insert_card(&pool, "TST", "1", "FR", "Carte test", 1).await;
+        insert_entry(&pool, USER, false, 5, None, day(1), None).await;
+        insert_entry_in(&pool, "FR", USER, false, 5, None).await;
+        commit_in(&pool, "ONE_ACCEPTED", "EN", false, 2).await;
+        commit_in(&pool, "FULLY_ACCEPTED", "FR", false, 1).await;
+        commit_in(&pool, "FULLY_ACCEPTED", "FR", true, 4).await;
+        commit_in(&pool, "PENDING", "FR", false, 3).await;
+
+        let found = adapter(pool)
+            .find_by_impression(&user(), &impression())
+            .await
+            .unwrap();
+
+        assert_eq!((found.reserved_normal, found.reserved_foil), (3, 4));
+    }
+
+    #[sqlx::test]
+    async fn find_by_impression_leaves_out_another_players_entries(pool: PgPool) {
+        seed(&pool).await;
+        insert_entry(&pool, OTHER, false, 4, None, day(1), None).await;
+
+        let found = adapter(pool)
+            .find_by_impression(&user(), &impression())
+            .await
+            .unwrap();
+
+        assert!(found.entries.is_empty());
+    }
+
+    #[sqlx::test]
+    async fn find_by_impression_is_empty_for_an_unknown_impression(pool: PgPool) {
+        seed(&pool).await;
+
+        let found = adapter(pool)
+            .find_by_impression(&user(), &ImpressionId::new("ZZZ", "99"))
+            .await
+            .unwrap();
+
+        assert_eq!(found, CardEntries::default());
     }
 
     #[sqlx::test]

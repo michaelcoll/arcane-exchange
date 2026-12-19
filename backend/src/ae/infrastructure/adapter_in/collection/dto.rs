@@ -303,13 +303,15 @@ impl From<EntryBinder> for EntryBinderResponse {
     }
 }
 
-/// One Collection entry of the caller: the copies of a card in one finish and one binder.
+/// One Collection entry of the caller: the copies of a card in one language, finish and binder.
 #[derive(Serialize, Debug, TS, ToSchema)]
 #[serde(rename = "CollectionEntryDetail")]
 #[ts(export)]
 pub struct CollectionEntryDetailResponse {
     /// Designates the entry in `PATCH` and `DELETE /collection/entries/{id}`.
     pub id: String,
+    /// Language of the copies (`FR`, `EN`...).
+    pub language_code: String,
     pub foil: bool,
     /// Absent for an entry stored in no binder.
     #[schema(value_type = EntryBinderResponse, required = false)]
@@ -325,6 +327,7 @@ impl From<CollectionEntryDetail> for CollectionEntryDetailResponse {
     fn from(e: CollectionEntryDetail) -> Self {
         Self {
             id: e.id.to_string(),
+            language_code: e.language_code.to_string(),
             foil: e.foil,
             binder: e.binder.map(EntryBinderResponse::from),
             quantity: e.quantity,
@@ -343,7 +346,8 @@ pub struct ReservedQuantityResponse {
     pub foil: u32,
 }
 
-/// What the caller owns of a card in both finishes, with what the accepted Trades committed.
+/// What the caller owns of a card, or of an Impression in every language, in both finishes, with
+/// what the accepted Trades committed.
 #[derive(Serialize, Debug, TS, ToSchema)]
 #[serde(rename = "CardEntries")]
 #[ts(export)]

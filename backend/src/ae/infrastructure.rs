@@ -21,6 +21,7 @@ use crate::application::service::collection::export::ExportCollectionService;
 use crate::application::service::collection::get::CollectionService;
 use crate::application::service::collection::get_card_import::CardImportQueryService;
 use crate::application::service::collection::get_entries::GetCollectionEntriesService;
+use crate::application::service::collection::get_impression_entries::GetImpressionCollectionEntriesService;
 use crate::application::service::collection::get_price_history::CollectionPriceHistoryService;
 use crate::application::service::collection::get_stats::CollectionStatsService;
 use crate::application::service::collection::import_card::ImportCardService;
@@ -77,15 +78,16 @@ use crate::application::use_case::{
     EnqueueCardImageUpdateUseCase, EnqueueInclusionRateUpdateUseCase, ExportCollectionUseCase,
     GetCardImportUseCase, GetCardOffersUseCase, GetCardPriceHistoryUseCase,
     GetCollectionEntriesUseCase, GetCollectionPriceHistoryUseCase, GetCollectionStatsUseCase,
-    GetCollectionUseCase, GetCollectionVisibilityUseCase, GetRarityTradeFiltersUseCase,
-    GetReceivingBinderUseCase, GetSetUseCase, GetShowcaseUseCase, GetTradeBindersUseCase,
-    GetTradeUseCase, GetUserProfileUseCase, ImportCardUseCase, ImportPriceUseCase,
-    ListBindersUseCase, ListSetsUseCase, ListTradesUseCase, MoveCollectionEntryUseCase,
-    RateTradeUseCase, RegisterUserUseCase, RemoveCollectionEntryUseCase, RemoveTradeBinderUseCase,
-    RemoveTradeCardUseCase, RenameBinderUseCase, RunCardImportUseCase, ScanIndexUseCase,
-    SearchCardsUseCase, SearchSetsUseCase, SetCollectionVisibilityUseCase,
-    SetRarityTradeFilterUseCase, SetReceivingBinderUseCase, StatsUseCase, TrendPricesUseCase,
-    UpdateCatalogUseCase, UpdateCollectionEntryUseCase,
+    GetCollectionUseCase, GetCollectionVisibilityUseCase, GetImpressionCollectionEntriesUseCase,
+    GetRarityTradeFiltersUseCase, GetReceivingBinderUseCase, GetSetUseCase, GetShowcaseUseCase,
+    GetTradeBindersUseCase, GetTradeUseCase, GetUserProfileUseCase, ImportCardUseCase,
+    ImportPriceUseCase, ListBindersUseCase, ListSetsUseCase, ListTradesUseCase,
+    MoveCollectionEntryUseCase, RateTradeUseCase, RegisterUserUseCase,
+    RemoveCollectionEntryUseCase, RemoveTradeBinderUseCase, RemoveTradeCardUseCase,
+    RenameBinderUseCase, RunCardImportUseCase, ScanIndexUseCase, SearchCardsUseCase,
+    SearchSetsUseCase, SetCollectionVisibilityUseCase, SetRarityTradeFilterUseCase,
+    SetReceivingBinderUseCase, StatsUseCase, TrendPricesUseCase, UpdateCatalogUseCase,
+    UpdateCollectionEntryUseCase,
 };
 use crate::application::use_case::{
     AttachCardToSealedProductUseCase, CreateSealedProductUseCase, DeletePurchaseUseCase,
@@ -186,6 +188,7 @@ pub struct AppState {
     pub get_collection_visibility_use_case: Arc<dyn GetCollectionVisibilityUseCase>,
     pub set_collection_visibility_use_case: Arc<dyn SetCollectionVisibilityUseCase>,
     pub get_collection_entries_use_case: Arc<dyn GetCollectionEntriesUseCase>,
+    pub get_impression_collection_entries_use_case: Arc<dyn GetImpressionCollectionEntriesUseCase>,
     pub add_collection_entry_use_case: Arc<dyn AddCollectionEntryUseCase>,
     pub validate_scan_batch_use_case: Arc<dyn ValidateScanBatchUseCase>,
     pub update_collection_entry_use_case: Arc<dyn UpdateCollectionEntryUseCase>,
@@ -398,6 +401,10 @@ fn create_app_state(
     let get_collection_entries_service: Arc<dyn GetCollectionEntriesUseCase> = Arc::new(
         GetCollectionEntriesService::new(repos.collection_entry.clone()),
     );
+    let get_impression_collection_entries_service: Arc<dyn GetImpressionCollectionEntriesUseCase> =
+        Arc::new(GetImpressionCollectionEntriesService::new(
+            repos.collection_entry.clone(),
+        ));
     let create_card_service: Arc<dyn CreateCardUseCase> = Arc::new(CreateCardService::new(
         repos.card_prices_view.clone(),
         repos.catalog.clone(),
@@ -560,6 +567,7 @@ fn create_app_state(
         get_collection_visibility_use_case: get_collection_visibility_service,
         set_collection_visibility_use_case: set_collection_visibility_service,
         get_collection_entries_use_case: get_collection_entries_service,
+        get_impression_collection_entries_use_case: get_impression_collection_entries_service,
         add_collection_entry_use_case: add_collection_entry_service,
         validate_scan_batch_use_case: validate_scan_batch_service,
         update_collection_entry_use_case: update_collection_entry_service,

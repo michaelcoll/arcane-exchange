@@ -2563,6 +2563,245 @@ public enum Operations {
             }
         }
     }
+    /// - Remark: HTTP `GET /collection/cards/{set_code}/{collector_number}/entries`.
+    /// - Remark: Generated from `#/paths//collection/cards/{set_code}/{collector_number}/entries/get(get_impression_collection_entries)`.
+    public enum get_impression_collection_entries {
+        public static let id: Swift.String = "get_impression_collection_entries"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// Set code of the Impression
+                ///
+                /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/path/set_code`.
+                public var set_code: Swift.String
+                /// Collector number of the Impression
+                ///
+                /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/path/collector_number`.
+                public var collector_number: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - set_code: Set code of the Impression
+                ///   - collector_number: Collector number of the Impression
+                public init(
+                    set_code: Swift.String,
+                    collector_number: Swift.String
+                ) {
+                    self.set_code = set_code
+                    self.collector_number = collector_number
+                }
+            }
+            public var path: Operations.get_impression_collection_entries.Input.Path
+            /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.get_impression_collection_entries.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.get_impression_collection_entries.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.get_impression_collection_entries.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.get_impression_collection_entries.Input.Path,
+                headers: Operations.get_impression_collection_entries.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.CardEntriesResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.CardEntriesResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.get_impression_collection_entries.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.get_impression_collection_entries.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// What the caller owns of the Impression in every language and both finishes, each entry with its language. The reserved quantity of a finish adds up the quantities committed by accepted trades in all languages. Entries are ordered by finish (normal first), language, binder (none first), then id. An empty list when the caller owns none of it
+            ///
+            /// - Remark: Generated from `#/paths//collection/cards/{set_code}/{collector_number}/entries/get(get_impression_collection_entries)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.get_impression_collection_entries.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.get_impression_collection_entries.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas.ErrorResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ErrorResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.get_impression_collection_entries.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.get_impression_collection_entries.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Invalid set code or collector number
+            ///
+            /// - Remark: Generated from `#/paths//collection/cards/{set_code}/{collector_number}/entries/get(get_impression_collection_entries)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.get_impression_collection_entries.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.get_impression_collection_entries.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/collection/cards/{set_code}/{collector_number}/entries/GET/responses/401/content/application\/json`.
+                    case json(Components.Schemas.ErrorResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ErrorResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.get_impression_collection_entries.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.get_impression_collection_entries.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Missing or invalid token
+            ///
+            /// - Remark: Generated from `#/paths//collection/cards/{set_code}/{collector_number}/entries/get(get_impression_collection_entries)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.get_impression_collection_entries.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.get_impression_collection_entries.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// - Remark: HTTP `GET /collection/cards/{set_code}/{collector_number}/{language_code}/entries`.
     /// - Remark: Generated from `#/paths//collection/cards/{set_code}/{collector_number}/{language_code}/entries/get(get_collection_entries)`.
     public enum get_collection_entries {

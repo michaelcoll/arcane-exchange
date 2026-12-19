@@ -137,13 +137,18 @@ struct CardDetailViewModelTests {
         #expect(model.history == .failed)
     }
 
-    private func entry(_ id: String, foil: Bool = false, quantity: Int32 = 2, purchase: Int32? = nil)
-        -> CollectionEntryDetail
-    {
+    private func entry(
+        _ id: String,
+        foil: Bool = false,
+        quantity: Int32 = 2,
+        purchase: Int32? = nil,
+        language: String = "FR"
+    ) -> CollectionEntryDetail {
         CollectionEntryDetail(
             added_at: "2026-01-05T10:00:00Z",
             foil: foil,
             id: id,
+            language_code: language,
             purchase_price: purchase,
             quantity: quantity
         )
@@ -155,7 +160,7 @@ struct CardDetailViewModelTests {
         reservedNormal: Int32 = 0,
         reservedFoil: Int32 = 0
     ) {
-        api.onGetCollectionEntries = { _ in
+        api.onGetImpressionCollectionEntries = { _ in
             .ok(.init(body: .json(.init(
                 entries: entries,
                 reserved_quantity: .init(foil: reservedFoil, normal: reservedNormal)
@@ -188,15 +193,48 @@ struct CardDetailViewModelTests {
         #expect(model.showsCollection)
     }
 
-    @Test func proposesNoAdditionWhenTheDisplayedFinishHasAnEntry() async {
+    @Test func stillProposesTheAdditionWhenTheDisplayedFinishHasAnEntry() async {
         let api = FakeAPI()
         answer(api, [entry("n")])
         let model = CardDetailViewModel(card: testCard(foil: false), api: api)
 
         await model.loadCollection()
 
-        #expect(!model.proposesAddition)
+        #expect(model.proposesAddition)
         #expect(!model.showsNotInCollection)
+    }
+
+    @Test func showsTheEntryOfAnotherLanguageThanTheCardWithoutSayingItIsMissing() async {
+        let api = FakeAPI()
+        answer(api, [entry("ja", language: "JA")])
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadCollection()
+
+        #expect(model.showsCollection)
+        #expect(!model.showsNotInCollection)
+        #expect(model.collection.entries.map(\.language_code) == ["JA"])
+    }
+
+    @Test func figuresAndReservationCoverEveryLanguageOfTheDisplayedFinish() async {
+        let api = FakeAPI()
+        answer(
+            api,
+            [
+                entry("fr", quantity: 1, purchase: 1000, language: "FR"),
+                entry("en", quantity: 3, purchase: 400, language: "EN"),
+                entry("ja-foil", foil: true, quantity: 5, purchase: 9000, language: "JA"),
+            ],
+            reservedNormal: 2
+        )
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+
+        await model.loadCollection()
+
+        #expect(model.ownedFigures?.quantity == 4)
+        // (1 × 1000 + 3 × 400) / 4
+        #expect(model.ownedFigures?.purchaseCents == 550)
+        #expect(model.isReserved)
     }
 
     @Test func showsNotInCollectionOnlyWithoutAnyEntryOnceRead() async {
@@ -214,7 +252,7 @@ struct CardDetailViewModelTests {
 
     @Test func proposesNothingWhenTheEntriesCouldNotBeRead() async {
         let api = FakeAPI()
-        api.onGetCollectionEntries = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
+        api.onGetImpressionCollectionEntries = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
         let model = CardDetailViewModel(card: testCard(), api: api)
 
         await model.loadCollection()
@@ -234,7 +272,7 @@ struct CardDetailViewModelTests {
         await model.loadCollection()
 
         #expect(model.showsCollection)
-        #expect(!model.proposesAddition)
+        #expect(model.proposesAddition)
         #expect(!model.showsNotInCollection)
     }
 
@@ -306,7 +344,7 @@ struct CardDetailViewModelTests {
 
     @Test func hidesTheCollectionWhenTheReadFails() async {
         let api = FakeAPI()
-        api.onGetCollectionEntries = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
+        api.onGetImpressionCollectionEntries = { _ in throw APIError(code: nil, status: nil, isNetworkFailure: true) }
         let model = CardDetailViewModel(card: testCard(), api: api)
 
         await model.loadCollection()
@@ -355,7 +393,7 @@ struct CardDetailViewModelTests {
 
     @Test func aFailingSectionLeavesTheOthersIntact() async {
         let api = FakeAPI()
-        api.onGetCollectionEntries = { _ in throw APIError(code: "internal", status: 500) }
+        api.onGetImpressionCollectionEntries = { _ in throw APIError(code: "internal", status: 500) }
         api.onGetCardOffers = { _ in offersPage([offer("a")], total: 1, pageSize: 3) }
         let model = CardDetailViewModel(card: testCard(), api: api)
 

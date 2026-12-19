@@ -52,6 +52,7 @@ use utoipa::OpenApi;
         super::collection::controller::get_collection_stats,
         super::collection::controller::get_collection_price_history,
         super::collection::controller::get_collection_entries,
+        super::collection::controller::get_impression_collection_entries,
         super::collection::controller::add_collection_entry,
         super::collection::controller::validate_scan_batch,
         super::collection::controller::update_collection_entry,

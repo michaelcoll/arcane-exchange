@@ -39,6 +39,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /collection/binders/{id}`.
     /// - Remark: Generated from `#/paths//collection/binders/{id}/delete(delete_binder)`.
     func delete_binder(_ input: Operations.delete_binder.Input) async throws -> Operations.delete_binder.Output
+    /// - Remark: HTTP `GET /collection/cards/{set_code}/{collector_number}/entries`.
+    /// - Remark: Generated from `#/paths//collection/cards/{set_code}/{collector_number}/entries/get(get_impression_collection_entries)`.
+    func get_impression_collection_entries(_ input: Operations.get_impression_collection_entries.Input) async throws -> Operations.get_impression_collection_entries.Output
     /// - Remark: HTTP `GET /collection/cards/{set_code}/{collector_number}/{language_code}/entries`.
     /// - Remark: Generated from `#/paths//collection/cards/{set_code}/{collector_number}/{language_code}/entries/get(get_collection_entries)`.
     func get_collection_entries(_ input: Operations.get_collection_entries.Input) async throws -> Operations.get_collection_entries.Output
@@ -288,6 +291,17 @@ extension APIProtocol {
         headers: Operations.delete_binder.Input.Headers = .init()
     ) async throws -> Operations.delete_binder.Output {
         try await delete_binder(Operations.delete_binder.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /collection/cards/{set_code}/{collector_number}/entries`.
+    /// - Remark: Generated from `#/paths//collection/cards/{set_code}/{collector_number}/entries/get(get_impression_collection_entries)`.
+    public func get_impression_collection_entries(
+        path: Operations.get_impression_collection_entries.Input.Path,
+        headers: Operations.get_impression_collection_entries.Input.Headers = .init()
+    ) async throws -> Operations.get_impression_collection_entries.Output {
+        try await get_impression_collection_entries(Operations.get_impression_collection_entries.Input(
             path: path,
             headers: headers
         ))

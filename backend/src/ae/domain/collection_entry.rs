@@ -1,5 +1,6 @@
 use crate::domain::binder::BinderId;
 use crate::domain::error::FunctionalError;
+use crate::domain::language_code::LanguageCode;
 use chrono::{DateTime, Utc};
 use std::fmt::{Display, Formatter};
 use uuid::Uuid;
@@ -32,6 +33,7 @@ pub struct EntryBinder {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CollectionEntryDetail {
     pub id: CollectionEntryId,
+    pub language_code: LanguageCode,
     pub foil: bool,
     /// `None` for an entry stored in no binder.
     pub binder: Option<EntryBinder>,
@@ -41,7 +43,8 @@ pub struct CollectionEntryDetail {
     pub added_at: DateTime<Utc>,
 }
 
-/// What a player owns of one Card, in both finishes, with what Trades have committed of it.
+/// What a player owns of one Card, or of one Impression in every language, in both finishes,
+/// with what Trades have committed of it.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct CardEntries {
     pub entries: Vec<CollectionEntryDetail>,

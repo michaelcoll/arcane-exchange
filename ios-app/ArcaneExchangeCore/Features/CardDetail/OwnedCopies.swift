@@ -6,7 +6,7 @@ package struct OwnedCopiesFigures: Equatable {
     package let spread: PurchaseSpread?
 
     /// From the entries read, so an edit, a move or a removal shows at once: the copies of the
-    /// finish all binders together, at the average of the prices present weighted by quantity
+    /// finish all binders and languages together, at the average of the prices present weighted by quantity
     /// (the server's merge rule). `nil` when the player has none of the finish.
     package init?(entries: [CollectionEntryDetail], foil: Bool, trendCents: Int?) {
         let ofFinish = entries.filter { $0.foil == foil }
@@ -24,11 +24,12 @@ package struct OwnedCopiesFigures: Equatable {
     }
 }
 
-/// The words of an entry row: its binder and finish, and what was paid for its copies.
+/// The words of an entry row: its binder, language and finish, and what was paid for its copies.
 package enum OwnedEntryLabel {
     package static func text(for entry: CollectionEntryDetail) -> String {
         let binder = entry.binder?.name ?? BinderCopy.noBinder
-        return entry.foil ? "\(binder) · Foil" : binder
+        let located = "\(binder) · \(entry.language_code.uppercased())"
+        return entry.foil ? "\(located) · Foil" : located
     }
 
     /// The purchase price of the copies of the entry, `nil` when they have none (PDR-0009).

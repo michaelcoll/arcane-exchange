@@ -6,7 +6,7 @@ use super::dto::{
 };
 use crate::application::error::AppError;
 use crate::domain::binder::BinderId;
-use crate::domain::card::CardId;
+use crate::domain::card::{CardId, ImpressionId};
 use crate::domain::card_import::CardImportId;
 use crate::domain::collection::{BinderFilter, CollectionQuery};
 use crate::domain::error::FunctionalError;
@@ -36,6 +36,10 @@ pub fn create_collection_router() -> axum::Router<AppState> {
         .route(
             "/cards/{set_code}/{collector_number}/{language_code}/entries",
             get(get_collection_entries),
+        )
+        .route(
+            "/cards/{set_code}/{collector_number}/entries",
+            get(get_impression_collection_entries),
         )
         .route("/entries", post(add_collection_entry))
         .route("/scan-batches", post(validate_scan_batch))
@@ -341,6 +345,36 @@ pub(crate) async fn get_collection_entries(
     let entries = state
         .get_collection_entries_use_case
         .get_collection_entries(&user.id, card_id)
+        .await?;
+
+    Ok(axum::Json(CardEntriesResponse::from(entries)))
+}
+
+#[utoipa::path(
+    get,
+    path = "/collection/cards/{set_code}/{collector_number}/entries",
+    params(
+        ("set_code" = String, Path, description = "Set code of the Impression"),
+        ("collector_number" = String, Path, description = "Collector number of the Impression"),
+    ),
+    responses(
+        (status = 200, description = "What the caller owns of the Impression in every language and both finishes, each entry with its language. The reserved quantity of a finish adds up the quantities committed by accepted trades in all languages. Entries are ordered by finish (normal first), language, binder (none first), then id. An empty list when the caller owns none of it", body = CardEntriesResponse),
+        (status = 400, description = "Invalid set code or collector number"),
+        (status = 401, description = "Missing or invalid token"),
+    ),
+    security(("bearer_auth" = [])),
+    tag = "collection",
+)]
+pub(crate) async fn get_impression_collection_entries(
+    AuthenticatedUser(user): AuthenticatedUser,
+    State(state): State<AppState>,
+    Path((set_code, collector_number)): Path<(String, String)>,
+) -> Result<axum::Json<CardEntriesResponse>, AppError> {
+    let impression = ImpressionId::try_new(SetCode::try_new(set_code)?, collector_number)?;
+
+    let entries = state
+        .get_impression_collection_entries_use_case
+        .get_impression_collection_entries(&user.id, impression)
         .await?;
 
     Ok(axum::Json(CardEntriesResponse::from(entries)))

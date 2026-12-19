@@ -212,6 +212,15 @@ final class FakeAPI: APIProtocol, @unchecked Sendable {
         return try await onGetCollectionEntries(input)
     }
 
+    var onGetImpressionCollectionEntries: (Operations.get_impression_collection_entries.Input) async throws -> Operations.get_impression_collection_entries.Output = { _ in
+        throw NotStubbed(operation: "get_impression_collection_entries")
+    }
+
+    func get_impression_collection_entries(_ input: Operations.get_impression_collection_entries.Input) async throws -> Operations.get_impression_collection_entries.Output {
+        record("get_impression_collection_entries")
+        return try await onGetImpressionCollectionEntries(input)
+    }
+
     var onUpdateCollectionEntry: (Operations.update_collection_entry.Input) async throws -> Operations.update_collection_entry.Output = { _ in
         throw NotStubbed(operation: "update_collection_entry")
     }

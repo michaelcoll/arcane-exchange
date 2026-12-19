@@ -240,7 +240,8 @@ extension Components {
                 case binders
             }
         }
-        /// What the caller owns of a card in both finishes, with what the accepted Trades committed.
+        /// What the caller owns of a card, or of an Impression in every language, in both finishes, with
+        /// what the accepted Trades committed.
         ///
         /// - Remark: Generated from `#/components/schemas/CardEntriesResponse`.
         public struct CardEntriesResponse: Codable, Hashable, Sendable {
@@ -562,7 +563,7 @@ extension Components {
                 case set_code
             }
         }
-        /// One Collection entry of the caller: the copies of a card in one finish and one binder.
+        /// One Collection entry of the caller: the copies of a card in one language, finish and binder.
         ///
         /// - Remark: Generated from `#/components/schemas/CollectionEntryDetailResponse`.
         public struct CollectionEntryDetailResponse: Codable, Hashable, Sendable {
@@ -580,6 +581,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/CollectionEntryDetailResponse/id`.
             public var id: Swift.String
+            /// Language of the copies (`FR`, `EN`...).
+            ///
+            /// - Remark: Generated from `#/components/schemas/CollectionEntryDetailResponse/language_code`.
+            public var language_code: Swift.String
             /// Price in cents; `null` when the copies have no purchase price.
             ///
             /// - Remark: Generated from `#/components/schemas/CollectionEntryDetailResponse/purchase_price`.
@@ -593,6 +598,7 @@ extension Components {
             ///   - binder: Absent for an entry stored in no binder.
             ///   - foil:
             ///   - id: Designates the entry in `PATCH` and `DELETE /collection/entries/{id}`.
+            ///   - language_code: Language of the copies (`FR`, `EN`...).
             ///   - purchase_price: Price in cents; `null` when the copies have no purchase price.
             ///   - quantity:
             public init(
@@ -600,6 +606,7 @@ extension Components {
                 binder: Components.Schemas.EntryBinderResponse? = nil,
                 foil: Swift.Bool,
                 id: Swift.String,
+                language_code: Swift.String,
                 purchase_price: Swift.Int32? = nil,
                 quantity: Swift.Int32
             ) {
@@ -607,6 +614,7 @@ extension Components {
                 self.binder = binder
                 self.foil = foil
                 self.id = id
+                self.language_code = language_code
                 self.purchase_price = purchase_price
                 self.quantity = quantity
             }
@@ -615,6 +623,7 @@ extension Components {
                 case binder
                 case foil
                 case id
+                case language_code
                 case purchase_price
                 case quantity
             }

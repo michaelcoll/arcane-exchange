@@ -469,6 +469,7 @@ describe('CardDetailModal', () => {
     };
     const entry = (overrides: Partial<CollectionEntryDetail> = {}): CollectionEntryDetail => ({
       id: 'entry-1',
+      language_code: 'FR',
       foil: false,
       binder: { id: 'b1', name: 'Staples' },
       quantity: 2,

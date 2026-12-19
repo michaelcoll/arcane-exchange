@@ -483,6 +483,45 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
+  /collection/cards/{set_code}/{collector_number}/entries:
+    get:
+      tags:
+      - collection
+      operationId: get_impression_collection_entries
+      parameters:
+      - name: set_code
+        in: path
+        description: Set code of the Impression
+        required: true
+        schema:
+          type: string
+      - name: collector_number
+        in: path
+        description: Collector number of the Impression
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: What the caller owns of the Impression in every language and both finishes, each entry with its language. The reserved quantity of a finish adds up the quantities committed by accepted trades in all languages. Entries are ordered by finish (normal first), language, binder (none first), then id. An empty list when the caller owns none of it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardEntriesResponse'
+        '400':
+          description: Invalid set code or collector number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearer_auth: []
   /collection/cards/{set_code}/{collector_number}/{language_code}/entries:
     get:
       tags:
@@ -2311,7 +2350,9 @@ components:
             $ref: '#/components/schemas/BinderResponse'
     CardEntriesResponse:
       type: object
-      description: What the caller owns of a card in both finishes, with what the accepted Trades committed.
+      description: |-
+        What the caller owns of a card, or of an Impression in every language, in both finishes, with
+        what the accepted Trades committed.
       required:
       - entries
       - reserved_quantity
@@ -2498,9 +2539,10 @@ components:
           type: string
     CollectionEntryDetailResponse:
       type: object
-      description: 'One Collection entry of the caller: the copies of a card in one finish and one binder.'
+      description: 'One Collection entry of the caller: the copies of a card in one language, finish and binder.'
       required:
       - id
+      - language_code
       - foil
       - quantity
       - added_at
@@ -2516,6 +2558,9 @@ components:
         id:
           type: string
           description: Designates the entry in `PATCH` and `DELETE /collection/entries/{id}`.
+        language_code:
+          type: string
+          description: Language of the copies (`FR`, `EN`...).
         purchase_price:
           type:
           - integer
