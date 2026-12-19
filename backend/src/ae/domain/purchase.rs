@@ -1,6 +1,7 @@
-use crate::domain::card::CardId;
+use crate::domain::card::{CardId, ImpressionId};
 use crate::domain::card_image::CardImage;
 use crate::domain::error::FunctionalError;
+use crate::domain::language_code::LanguageCode;
 use crate::domain::product_reference::ProductReference;
 use crate::domain::rarity_code::RarityCode;
 use crate::domain::set_name::{SetCode, SetName};
@@ -83,6 +84,14 @@ pub struct PurchasedCard {
     pub set: SetName,
     /// `None` while the card's image is pending.
     pub image: Option<CardImage>,
+}
+
+/// The Card a list of Purchases is narrowed to: an Impression, in one language or, without
+/// `language_code`, in any.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PurchaseImpressionFilter {
+    pub impression: ImpressionId,
+    pub language_code: Option<LanguageCode>,
 }
 
 /// The kind of Purchase a list is narrowed to.
@@ -403,7 +412,6 @@ impl PurchaseDetail {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::language_code::LanguageCode;
     use uuid::Uuid;
 
     fn line(quantity: u32, trend_cents: Option<u32>) -> PurchaseContentLine {

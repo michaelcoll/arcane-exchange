@@ -98,7 +98,8 @@ package final class CardDetailViewModel {
         !openedIn.isEmpty
     }
 
-    /// Reads the first page only: a card is hardly in more than a hundred products.
+    /// In every language: the card may be opened in one the sheet was not opened with. Reads the first
+    /// page only: a card is hardly in more than a hundred products.
     package func loadOpenedIn() async {
         do {
             openedIn = try await api.list_purchases(
@@ -107,8 +108,7 @@ package final class CardDetailViewModel {
                     page_size: 100,
                     kind: .sealed_product,
                     set_code: card.setCode,
-                    collector_number: card.collectorNumber,
-                    language_code: card.languageCode
+                    collector_number: card.collectorNumber
                 )
             ).ok.body.json.items
         } catch {

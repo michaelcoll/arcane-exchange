@@ -1291,7 +1291,7 @@ paths:
           $ref: '#/components/schemas/PurchaseKindFilterParam'
       - name: set_code
         in: query
-        description: 'With `collector_number` and `language_code`: only the Purchases whose content has a line for this Card, normal or foil, in the page and in the total'
+        description: 'With `collector_number`: only the Purchases whose content has a line for this Impression, normal or foil, in the page and in the total, in the language of `language_code` or, without it, in any language'
         required: false
         schema:
           type: string
@@ -1303,7 +1303,7 @@ paths:
           type: string
       - name: language_code
         in: query
-        description: See `set_code`
+        description: 'With `set_code` and `collector_number`: only the lines in this language (default: every language)'
         required: false
         schema:
           type: string
@@ -1315,7 +1315,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPurchasesResponse'
         '400':
-          description: Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`, or the Card given in part or invalid
+          description: Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`, `set_code` and `collector_number` not given together, `language_code` given without them, or one of them invalid
           content:
             application/json:
               schema:

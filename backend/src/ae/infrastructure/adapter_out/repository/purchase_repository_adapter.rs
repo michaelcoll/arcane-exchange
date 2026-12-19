@@ -7,8 +7,8 @@ use crate::domain::error::FunctionalError;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::purchase::{
     NewSealedProduct, Purchase, PurchaseAmount, PurchaseChanges, PurchaseContentLine, PurchaseId,
-    PurchaseKind, PurchaseKindFilter, PurchaseListItem, PurchaseSummary, PurchasedCard,
-    SealedProductType,
+    PurchaseImpressionFilter, PurchaseKind, PurchaseKindFilter, PurchaseListItem, PurchaseSummary,
+    PurchasedCard, SealedProductType,
 };
 use crate::domain::set_name::{SetCode, SetName};
 use crate::domain::user::UserId;
@@ -207,13 +207,14 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
         &self,
         user_id: &UserId,
         kind: Option<PurchaseKindFilter>,
-        card: Option<&CardId>,
+        impression: Option<&PurchaseImpressionFilter>,
         pagination: Pagination,
     ) -> Result<Paginated<PurchaseListItem>, AppError> {
         let kind = kind.map(PurchaseKindFilter::as_str);
-        let card_set_code = card.map(|card| card.impression.set_code.to_string());
-        let card_collector_number = card.map(|card| card.impression.collector_number.as_str());
-        let card_language_code = card.map(|card| card.language_code.to_string());
+        let set_code = impression.map(|filter| filter.impression.set_code.to_string());
+        let collector_number = impression.map(|filter| filter.impression.collector_number.as_str());
+        let language_code =
+            impression.and_then(|filter| filter.language_code.as_ref().map(ToString::to_string));
 
         let rows = select_purchases!(
             r#"
@@ -222,16 +223,16 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
               AND ($3::text IS NULL OR EXISTS (
                   SELECT 1 FROM purchase_content x
                   WHERE x.purchase_id = p.id
-                    AND (x.set_code, x.collector_number, x.language_code) =
-                        ($3::text, $4::text, $5::text)))
+                    AND (x.set_code, x.collector_number) = ($3::text, $4::text)
+                    AND ($5::text IS NULL OR x.language_code = $5)))
             ORDER BY p.purchased_on DESC, p.created_at DESC, p.id DESC
             LIMIT $6 OFFSET $7
             "#,
             user_id.as_str(),
             kind,
-            card_set_code.as_deref(),
-            card_collector_number,
-            card_language_code.as_deref(),
+            set_code.as_deref(),
+            collector_number,
+            language_code.as_deref(),
             i64::from(pagination.limit()),
             i64::from(pagination.offset())
         )
@@ -247,14 +248,14 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
               AND ($3::text IS NULL OR EXISTS (
                   SELECT 1 FROM purchase_content x
                   WHERE x.purchase_id = purchase.id
-                    AND (x.set_code, x.collector_number, x.language_code) =
-                        ($3::text, $4::text, $5::text)))
+                    AND (x.set_code, x.collector_number) = ($3::text, $4::text)
+                    AND ($5::text IS NULL OR x.language_code = $5)))
             "#,
             user_id.as_str(),
             kind,
-            card_set_code.as_deref(),
-            card_collector_number,
-            card_language_code.as_deref()
+            set_code.as_deref(),
+            collector_number,
+            language_code.as_deref()
         )
         .fetch_one(&self.pool)
         .await?;
@@ -538,7 +539,7 @@ mod tests {
     use crate::application::repository::{
         CardRepository, CollectionEntryRepository, TradeRepository,
     };
-    use crate::domain::card::Card;
+    use crate::domain::card::{Card, ImpressionId};
     use crate::domain::card_image::{CardImage, CardImageSource};
     use crate::domain::collection_entry::EntryUpdate;
     use crate::domain::language_code::LanguageCode;
@@ -1801,7 +1802,7 @@ mod tests {
     }
 
     #[sqlx::test]
-    async fn list_narrowed_to_a_card_keeps_the_purchases_with_a_line_for_it_in_either_finish(
+    async fn list_narrowed_to_an_impression_keeps_the_purchases_with_a_line_for_it_in_either_finish(
         pool: PgPool,
     ) {
         let repository = setup(&pool).await;
@@ -1829,37 +1830,31 @@ mod tests {
             (other.id, "2", false),
             (theirs.id, "1", false),
         ] {
-            sqlx::query(
-                r#"INSERT INTO purchase_content (purchase_id, set_code, collector_number, language_code, foil, quantity)
-                   VALUES ($1, 'FDN', $2, 'FR', $3, 1)"#,
-            )
-            .bind(purchase.0)
-            .bind(number)
-            .bind(foil_finish)
-            .execute(&pool)
-            .await
-            .unwrap();
+            insert_content_line(&pool, purchase, number, "FR", foil_finish).await;
         }
-        let card = CardId::new("FDN", "1", LanguageCode::FR);
+        let impression = PurchaseImpressionFilter {
+            impression: ImpressionId::new("FDN", "1"),
+            language_code: Some(LanguageCode::FR),
+        };
 
         let listed = repository
             .list(
                 &user("user-1"),
                 Some(PurchaseKindFilter::SealedProduct),
-                Some(&card),
+                Some(&impression),
                 page(0, 1),
             )
             .await
             .unwrap();
         let second_page = repository
-            .list(&user("user-1"), None, Some(&card), page(1, 1))
+            .list(&user("user-1"), None, Some(&impression), page(1, 1))
             .await
             .unwrap();
         let singles = repository
             .list(
                 &user("user-1"),
                 Some(PurchaseKindFilter::SingleCard),
-                Some(&card),
+                Some(&impression),
                 page(0, 10),
             )
             .await
@@ -1884,5 +1879,124 @@ mod tests {
         );
         assert!(singles.items.is_empty());
         assert_eq!(singles.total, 0);
+    }
+
+    #[sqlx::test]
+    async fn list_narrowed_to_an_impression_keeps_the_lines_in_every_language_and_in_one_when_given(
+        pool: PgPool,
+    ) {
+        let repository = setup(&pool).await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "EN", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "2", "FR", "Other").await;
+        let french = repository
+            .create_sealed_product(&user("user-1"), booster(day(1), 499))
+            .await
+            .unwrap();
+        let english = repository
+            .create_sealed_product(&user("user-1"), booster(day(2), 499))
+            .await
+            .unwrap();
+        let other = repository
+            .create_sealed_product(&user("user-1"), booster(day(3), 499))
+            .await
+            .unwrap();
+        let theirs = repository
+            .create_sealed_product(&user("user-2"), booster(day(4), 499))
+            .await
+            .unwrap();
+        for (purchase, number, language) in [
+            (french.id, "1", "FR"),
+            (english.id, "1", "EN"),
+            (other.id, "2", "FR"),
+            (theirs.id, "1", "FR"),
+        ] {
+            insert_content_line(&pool, purchase, number, language, false).await;
+        }
+        let any_language = PurchaseImpressionFilter {
+            impression: ImpressionId::new("FDN", "1"),
+            language_code: None,
+        };
+        let french_only = PurchaseImpressionFilter {
+            language_code: Some(LanguageCode::FR),
+            ..any_language.clone()
+        };
+
+        let all = repository
+            .list(&user("user-1"), None, Some(&any_language), page(0, 10))
+            .await
+            .unwrap();
+        let only_french = repository
+            .list(&user("user-1"), None, Some(&french_only), page(0, 10))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            all.items.iter().map(|p| p.purchase.id).collect::<Vec<_>>(),
+            vec![english.id, french.id]
+        );
+        assert_eq!(all.total, 2);
+        assert_eq!(
+            only_french
+                .items
+                .iter()
+                .map(|p| p.purchase.id)
+                .collect::<Vec<_>>(),
+            vec![french.id]
+        );
+        assert_eq!(only_french.total, 1);
+    }
+
+    #[sqlx::test]
+    async fn list_narrowed_to_an_impression_in_any_language_returns_a_purchase_once(pool: PgPool) {
+        let repository = setup(&pool).await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
+        insert_card_without_catalog(&pool, "FDN", "1", "EN", "Card").await;
+        let everything = repository
+            .create_sealed_product(&user("user-1"), booster(day(1), 499))
+            .await
+            .unwrap();
+        for (language, foil) in [("FR", false), ("FR", true), ("EN", false), ("EN", true)] {
+            insert_content_line(&pool, everything.id, "1", language, foil).await;
+        }
+        let any_language = PurchaseImpressionFilter {
+            impression: ImpressionId::new("FDN", "1"),
+            language_code: None,
+        };
+
+        let listed = repository
+            .list(&user("user-1"), None, Some(&any_language), page(0, 10))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            listed
+                .items
+                .iter()
+                .map(|p| p.purchase.id)
+                .collect::<Vec<_>>(),
+            vec![everything.id]
+        );
+        assert_eq!(listed.total, 1);
+    }
+
+    async fn insert_content_line(
+        pool: &PgPool,
+        purchase: PurchaseId,
+        collector_number: &str,
+        language_code: &str,
+        foil: bool,
+    ) {
+        sqlx::query(
+            r#"INSERT INTO purchase_content (purchase_id, set_code, collector_number, language_code, foil, quantity)
+               VALUES ($1, 'FDN', $2, $3, $4, 1)"#,
+        )
+        .bind(purchase.0)
+        .bind(collector_number)
+        .bind(language_code)
+        .bind(foil)
+        .execute(pool)
+        .await
+        .unwrap();
     }
 }

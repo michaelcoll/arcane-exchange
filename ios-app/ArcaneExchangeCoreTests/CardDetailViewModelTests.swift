@@ -375,7 +375,7 @@ struct CardDetailViewModelTests {
         #expect(query?.kind == .sealed_product)
         #expect(query?.set_code == "FIN")
         #expect(query?.collector_number == "243")
-        #expect(query?.language_code == "fr")
+        #expect(query?.language_code == nil)
     }
 
     @Test func hidesOpenedInWithoutAnyProductOrWhenTheReadFails() async {

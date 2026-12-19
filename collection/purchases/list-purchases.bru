@@ -22,7 +22,7 @@ params:query {
 docs {
   The player's purchases, most recent purchase date first, then most recent creation.
   Enable `kind` (`sealed_product` or `single_card`) to list only that kind.
-  Enable `set_code`, `collector_number` and `language_code` together to list only the purchases whose content
-  has a line for that card.
+  Enable `set_code` and `collector_number` to list only the purchases whose content has a line for that
+  impression, in every language. Add `language_code` to keep the lines in that language only.
   Copy an `id` into the `purchaseId` variable.
 }
