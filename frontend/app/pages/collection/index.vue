@@ -20,17 +20,14 @@ const isDesktop = useMediaQuery('(min-width: 768px)');
 const pageSize = useCardPageSize(size, isDesktop);
 
 // Same key and options as every other reader of the stats, so they share one cache entry.
-const { data: statsData, refresh: refreshStats } = await useAsyncData(
-  'collection-stats',
-  () => getCollectionStats(),
-  { lazy: true },
-);
+const { data: statsData } = await useAsyncData('collection-stats', () => getCollectionStats(), {
+  lazy: true,
+});
 
-const { data: setList, refresh: refreshSets } = await useAsyncData(
-  'collection-owned-sets',
-  () => getOwnedSets(),
-  { lazy: true, default: () => [] },
-);
+const { data: setList } = await useAsyncData('collection-owned-sets', () => getOwnedSets(), {
+  lazy: true,
+  default: () => [],
+});
 
 // The binders to filter on, under their current name. Once loaded, the ones of the URL that no
 // longer exist are dropped from the criteria.
@@ -87,15 +84,7 @@ watch(graphRange, () => refreshPriceHistory());
 const priceHistory = computed(() => priceHistoryData.value ?? []);
 const trend = computed(() => priceTrend(priceHistory.value));
 
-const importOpen = ref(false);
-// Unknown stats count as a non-empty collection: better one confirmation too many than a
-// silent overwrite.
-const hasCollection = computed(() => statsData.value?.total_cards !== 0);
-const onImportCompleted = () => {
-  void list.reload();
-  void refreshStats();
-  void refreshSets();
-};
+const statsSayCollectionHasCards = computed(() => (statsData.value?.total_cards ?? 0) > 0);
 const detail = ref<CollectionCard | null>(null);
 
 const graphOptions = [
@@ -258,14 +247,6 @@ const sizeOptions = [
       />
     </div>
 
-    <button
-      class="bg-primary hover:bg-primary-soft mb-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-2.5 text-sm leading-none font-bold whitespace-nowrap text-[var(--on-primary)] shadow-lg transition-all duration-150 hover:-translate-y-px active:translate-y-0 md:hidden"
-      @click="importOpen = true"
-    >
-      <Icon name="lucide:upload" :size="16" />
-      Importer ManaBox
-    </button>
-
     <CardListShell
       :list="list"
       :set-list="setList"
@@ -273,18 +254,8 @@ const sizeOptions = [
       :price-min="priceMin"
       :price-max="priceMax"
       :size="size"
-      :overlay-open="!!detail || importOpen"
+      :overlay-open="!!detail"
     >
-      <template #sidebar>
-        <button
-          class="bg-primary hover:bg-primary-soft inline-flex w-full items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-2.5 text-sm leading-none font-bold whitespace-nowrap text-[var(--on-primary)] shadow-lg transition-all duration-150 hover:-translate-y-px active:translate-y-0"
-          @click="importOpen = true"
-        >
-          <Icon name="lucide:upload" :size="16" />
-          Importer ManaBox
-        </button>
-      </template>
-
       <template #toolbar="{ openFilters }">
         <button
           class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-slate-600 transition-all duration-150 select-none hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 md:hidden dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-white/15 dark:hover:bg-zinc-800 dark:hover:text-slate-100"
@@ -306,13 +277,14 @@ const sizeOptions = [
       <template #empty>
         <Icon name="lucide:inbox" :size="48" class="opacity-40" />
         <p class="text-center font-mono text-base">Aucune carte dans la collection.</p>
-        <button
+        <NuxtLink
+          v-if="!statsSayCollectionHasCards"
+          to="/profile"
           class="mt-1 flex cursor-pointer items-center gap-2 rounded-xl bg-slate-100 px-4 py-2 font-mono text-sm transition-colors hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700"
-          @click="importOpen = true"
         >
           <Icon name="lucide:upload" :size="14" />
           Importer depuis ManaBox
-        </button>
+        </NuxtLink>
       </template>
 
       <template #cell="{ card }">
@@ -337,12 +309,5 @@ const sizeOptions = [
     </CardListShell>
 
     <CardDetailModal v-if="detail" :card="detail" @close="detail = null" />
-
-    <CollectionImportModal
-      v-if="importOpen"
-      :has-collection="hasCollection"
-      @close="importOpen = false"
-      @completed="onImportCompleted"
-    />
   </div>
 </template>
