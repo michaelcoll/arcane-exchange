@@ -25,13 +25,11 @@ const props = defineProps<{
   priceMin: number;
   priceMax: number;
   size: CardSize;
-  /** An overlay of the page is open (card detail, import): the body does not scroll behind it. */
+  /** An overlay of the page is open (card detail): the body does not scroll behind it. */
   overlayOpen?: boolean;
 }>();
 
 defineSlots<{
-  /** Above the filters, in their desktop column. */
-  sidebar?(): unknown;
   /** The row above the list; `openFilters` opens the filter sheet (mobile). */
   toolbar(props: { openFilters: () => void }): unknown;
   empty(): unknown;
@@ -96,7 +94,6 @@ watch(
 <template>
   <div class="flex items-start gap-6">
     <div class="sticky top-[86px] flex w-[210px] flex-none flex-col gap-3.5 max-md:hidden">
-      <slot name="sidebar" />
       <aside
         class="rounded-2xl border border-slate-200 bg-white/60 p-4 shadow-lg backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/60"
       >
