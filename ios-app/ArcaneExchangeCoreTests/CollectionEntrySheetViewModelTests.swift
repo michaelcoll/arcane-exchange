@@ -30,6 +30,7 @@ private func entry(
         binder: binder.map { .init(id: "b-\($0)", name: $0) },
         foil: foil,
         id: id,
+        language_code: "FR",
         purchase_price: purchase,
         quantity: quantity
     )

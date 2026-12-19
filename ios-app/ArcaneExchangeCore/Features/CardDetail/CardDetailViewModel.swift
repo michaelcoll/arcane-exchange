@@ -37,7 +37,8 @@ package final class CardDetailViewModel {
     package private(set) var priceGuide: PriceGuide?
     /// Opens a trade from an offer row; the view reads its spinner and error from here.
     package let tradeOpener: CardOfferTrade
-    /// The player's copies of the card, both finishes, read again after each write of the entry sheet.
+    /// The player's copies of the Impression, in every language and both finishes, read again after
+    /// each write of the entry sheet.
     package let collection: CollectionEntriesViewModel
 
     /// The sealed products the card came out of, most recent first; empty while they load, when
@@ -64,10 +65,11 @@ package final class CardDetailViewModel {
         !collection.entries.isEmpty
     }
 
-    /// The "+" of the navigation bar: the player has no copy of the displayed finish. False until
+    /// The "+" of the navigation bar: there as soon as the entries are read, even when the player
+    /// already has copies of the displayed finish (they may add another language). False until
     /// the entries are read, and when their read failed.
     package var proposesAddition: Bool {
-        collection.isLoaded && !collection.entries.contains { $0.foil == card.foil }
+        collection.isLoaded
     }
 
     /// "Pas encore dans ta collection" replaces "Dans ma collection" when the player has no copy

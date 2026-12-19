@@ -3,7 +3,8 @@ import type { CollectionEntryDetail } from './CollectionEntryDetail';
 import type { ReservedQuantity } from './ReservedQuantity';
 
 /**
- * What the caller owns of a card in both finishes, with what the accepted Trades committed.
+ * What the caller owns of a card, or of an Impression in every language, in both finishes, with
+ * what the accepted Trades committed.
  */
 export type CardEntries = {
   entries: Array<CollectionEntryDetail>;

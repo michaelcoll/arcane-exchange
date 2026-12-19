@@ -5,6 +5,7 @@ pub mod export;
 pub mod get;
 pub mod get_card_import;
 pub mod get_entries;
+pub mod get_impression_entries;
 pub mod get_price_history;
 pub mod get_stats;
 pub mod import_card;

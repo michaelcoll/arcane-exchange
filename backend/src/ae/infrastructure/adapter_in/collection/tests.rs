@@ -1071,13 +1071,15 @@ mod entries {
     use super::*;
     use crate::application::use_case::{
         MockAddCollectionEntryUseCase, MockClearPurchasePriceUseCase,
-        MockGetCollectionEntriesUseCase, MockMoveCollectionEntryUseCase,
-        MockRemoveCollectionEntryUseCase, MockUpdateCollectionEntryUseCase,
+        MockGetCollectionEntriesUseCase, MockGetImpressionCollectionEntriesUseCase,
+        MockMoveCollectionEntryUseCase, MockRemoveCollectionEntryUseCase,
+        MockUpdateCollectionEntryUseCase,
     };
     use crate::domain::binder::BinderId;
     use crate::domain::collection_entry::{
         CardEntries, CollectionEntryDetail, CollectionEntryId, EntryBinder,
     };
+    use crate::domain::language_code::LanguageCode;
     use crate::infrastructure::testing::authed_json;
     use chrono::{TimeZone, Utc};
     use uuid::Uuid;
@@ -1089,6 +1091,7 @@ mod entries {
             entries: vec![
                 CollectionEntryDetail {
                     id: CollectionEntryId(ENTRY_ID.parse().unwrap()),
+                    language_code: LanguageCode::FR,
                     foil: false,
                     binder: Some(EntryBinder {
                         id: BinderId(Uuid::nil()),
@@ -1100,6 +1103,7 @@ mod entries {
                 },
                 CollectionEntryDetail {
                     id: CollectionEntryId(Uuid::nil()),
+                    language_code: LanguageCode::EN,
                     foil: true,
                     binder: None,
                     quantity: 1,
@@ -1140,6 +1144,97 @@ mod entries {
         assert_eq!(body["entries"][0]["purchase_price"], 500);
         assert!(body["entries"][1].get("binder").is_none_or(|b| b.is_null()));
         assert!(body["entries"][1]["purchase_price"].is_null());
+    }
+
+    #[tokio::test]
+    async fn get_by_card_still_answers_and_gives_the_language_of_each_entry() {
+        let mut mock = MockGetCollectionEntriesUseCase::new();
+        mock.expect_get_collection_entries()
+            .times(1)
+            .returning(|_, _| Box::pin(async { Ok(card_entries()) }));
+        let app = create_router(AppState {
+            get_collection_entries_use_case: Arc::new(mock),
+            ..AppState::for_testing()
+        });
+
+        let response = authed(app, Method::GET, "/collection/cards/FDN/1/FR/entries").await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = json_of(response).await;
+        assert_eq!(body["entries"][0]["language_code"], "FR");
+        assert_eq!(body["entries"][1]["language_code"], "EN");
+    }
+
+    fn impression_app(mock: MockGetImpressionCollectionEntriesUseCase) -> axum::Router {
+        create_router(AppState {
+            get_impression_collection_entries_use_case: Arc::new(mock),
+            ..AppState::for_testing()
+        })
+    }
+
+    #[tokio::test]
+    async fn get_by_impression_returns_the_entries_of_every_language() {
+        let mut mock = MockGetImpressionCollectionEntriesUseCase::new();
+        mock.expect_get_impression_collection_entries()
+            .times(1)
+            .withf(|user_id, impression| {
+                user_id.as_str() == "test-user-id"
+                    && impression.collector_number == "1"
+                    && impression.set_code.to_string() == "FDN"
+            })
+            .returning(|_, _| Box::pin(async { Ok(card_entries()) }));
+
+        let response = authed(
+            impression_app(mock),
+            Method::GET,
+            "/collection/cards/FDN/1/entries",
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = json_of(response).await;
+        assert_eq!(body["reserved_quantity"], json!({ "normal": 1, "foil": 0 }));
+        assert_eq!(body["entries"][0]["language_code"], "FR");
+        assert_eq!(body["entries"][1]["language_code"], "EN");
+    }
+
+    #[tokio::test]
+    async fn get_by_impression_refuses_an_invalid_collector_number() {
+        let response = authed(
+            create_router(AppState::for_testing()),
+            Method::GET,
+            "/collection/cards/FDN/12345678901/entries",
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn get_by_impression_refuses_an_invalid_set_code() {
+        let response = authed(
+            create_router(AppState::for_testing()),
+            Method::GET,
+            "/collection/cards/X/1/entries",
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn get_by_impression_requires_a_token() {
+        let request = axum::http::Request::builder()
+            .method(Method::GET)
+            .uri("/collection/cards/FDN/1/entries")
+            .body(axum::body::Body::empty())
+            .unwrap();
+
+        let response =
+            crate::infrastructure::testing::send(create_router(AppState::for_testing()), request)
+                .await;
+
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]

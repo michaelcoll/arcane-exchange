@@ -38,6 +38,7 @@
             added_at: "2026-01-05T10:00:00Z",
             foil: false,
             id: "preview-entry",
+            language_code: "FR",
             purchase_price: 980,
             quantity: 3
         )

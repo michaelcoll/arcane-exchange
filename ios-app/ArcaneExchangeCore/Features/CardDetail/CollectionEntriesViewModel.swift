@@ -3,8 +3,8 @@ import Foundation
 
 package typealias CollectionEntryDetail = Components.Schemas.CollectionEntryDetailResponse
 
-/// Backs the entries of a card in "Dans ma collection": what the player owns of the card in each
-/// finish and binder, and the copies committed to accepted trades. It only reads: the writes go
+/// Backs the entries of a card in "Dans ma collection": what the player owns of its Impression in
+/// every language, finish and binder, and the copies committed to accepted trades. It only reads: the writes go
 /// through `CollectionEntrySheetViewModel`, after which the screen reads again.
 @MainActor
 @Observable
@@ -26,10 +26,9 @@ package final class CollectionEntriesViewModel {
 
     package func load() async {
         do {
-            let output = try await api.get_collection_entries(path: .init(
+            let output = try await api.get_impression_collection_entries(path: .init(
                 set_code: card.setCode,
-                collector_number: card.collectorNumber,
-                language_code: card.languageCode
+                collector_number: card.collectorNumber
             ))
             let response = try output.ok.body.json
             entries = response.entries

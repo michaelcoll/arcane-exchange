@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT tc.foil, SUM(tc.quantity)::BIGINT AS \"reserved!\"\n        FROM trade_card tc\n                 JOIN trade t ON t.id = tc.trade_id\n        WHERE tc.owner_user_id = $1\n          AND tc.set_code = $2 AND tc.collector_number = $3 AND tc.language_code = $4\n          AND t.status IN ('ONE_ACCEPTED', 'FULLY_ACCEPTED')\n        GROUP BY tc.foil\n        ",
+  "query": "\n        SELECT tc.foil, SUM(tc.quantity)::BIGINT AS \"reserved!\"\n        FROM trade_card tc\n                 JOIN trade t ON t.id = tc.trade_id\n        WHERE tc.owner_user_id = $1\n          AND tc.set_code = $2 AND tc.collector_number = $3\n          AND ($4::TEXT IS NULL OR tc.language_code = $4)\n          AND t.status IN ('ONE_ACCEPTED', 'FULLY_ACCEPTED')\n        GROUP BY tc.foil\n        ",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       null
     ]
   },
-  "hash": "35de9e8684fc67a9fd23e53df6df7343ab3bab53f248153eda39f242a162f90f"
+  "hash": "a20cea4a91b355b8363c558567f99b298b218eba87d328956842093fa79ab80c"
 }

@@ -611,6 +611,15 @@ pub trait CollectionEntryRepository: Send + Sync {
         card_id: &CardId,
     ) -> Result<CardEntries, AppError>;
 
+    /// What `user_id` owns of the Impression, in every language and both finishes, and what the
+    /// accepted Trades committed of each finish, all languages together. Empty for an Impression
+    /// the player does not own, known or not.
+    async fn find_by_impression(
+        &self,
+        user_id: &UserId,
+        impression: &ImpressionId,
+    ) -> Result<CardEntries, AppError>;
+
     /// Adds `quantity` copies of the card in the finish, stored in `binder_id` (or in no binder).
     /// The card must exist. An entry of the same card, finish and binder absorbs them
     /// ([`EntryCopies::merge`](crate::domain::collection_entry::EntryCopies::merge)), otherwise a new
