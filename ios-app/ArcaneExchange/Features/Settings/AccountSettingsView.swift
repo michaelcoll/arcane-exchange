@@ -77,6 +77,7 @@ struct AccountSettingsView: View {
                     value: "",
                     drawer: .importCollection
                 )
+                ExportRow(api: api)
             } header: {
                 Text("Ma collection")
                     .sectionCaptionStyle()

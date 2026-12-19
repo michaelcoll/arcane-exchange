@@ -140,6 +140,15 @@ final class FakeAPI: APIProtocol, @unchecked Sendable {
         return try await onGetScanIndex(input)
     }
 
+    var onExportCollection: (Operations.export_collection.Input) async throws -> Operations.export_collection.Output = { _ in
+        throw NotStubbed(operation: "export_collection")
+    }
+
+    func export_collection(_ input: Operations.export_collection.Input) async throws -> Operations.export_collection.Output {
+        record("export_collection")
+        return try await onExportCollection(input)
+    }
+
     var onGetCollectionStats:(Operations.get_collection_stats.Input) async throws -> Operations.get_collection_stats.Output = { _ in
         throw NotStubbed(operation: "get_collection_stats")
     }
