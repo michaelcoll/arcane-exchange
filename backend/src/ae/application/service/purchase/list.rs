@@ -1,9 +1,8 @@
 use crate::application::error::AppError;
 use crate::application::repository::PurchaseRepository;
 use crate::application::use_case::ListPurchasesUseCase;
-use crate::domain::card::CardId;
 use crate::domain::pagination::{PageRequest, Paginated};
-use crate::domain::purchase::{PurchaseKindFilter, PurchaseListItem};
+use crate::domain::purchase::{PurchaseImpressionFilter, PurchaseKindFilter, PurchaseListItem};
 use crate::domain::user::UserId;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -27,13 +26,13 @@ impl ListPurchasesUseCase for ListPurchasesService {
         &self,
         user_id: UserId,
         kind: Option<PurchaseKindFilter>,
-        card: Option<CardId>,
+        impression: Option<PurchaseImpressionFilter>,
         page: PageRequest,
     ) -> Result<Paginated<PurchaseListItem>, AppError> {
         let pagination = page.paginate(PURCHASES_MAX_OFFSET)?;
 
         self.repository
-            .list(&user_id, kind, card.as_ref(), pagination)
+            .list(&user_id, kind, impression.as_ref(), pagination)
             .await
     }
 }
@@ -43,8 +42,16 @@ mod tests {
     use super::*;
     use crate::application::repository::MockPurchaseRepository;
     use crate::application::service::purchase::test_fixtures::booster;
+    use crate::domain::card::ImpressionId;
     use crate::domain::error::FunctionalError;
     use crate::domain::language_code::LanguageCode;
+
+    fn impression_filter() -> PurchaseImpressionFilter {
+        PurchaseImpressionFilter {
+            impression: ImpressionId::new("FDN", "87"),
+            language_code: Some(LanguageCode::FR),
+        }
+    }
 
     fn item() -> PurchaseListItem {
         PurchaseListItem {
@@ -58,10 +65,10 @@ mod tests {
         let mut mock_repository = MockPurchaseRepository::new();
         mock_repository
             .expect_list()
-            .withf(|user, kind, card, pagination| {
+            .withf(|user, kind, impression, pagination| {
                 user.as_str() == "user_1"
                     && *kind == Some(PurchaseKindFilter::SealedProduct)
-                    && *card == Some(&CardId::new("FDN", "87", LanguageCode::FR))
+                    && *impression == Some(&impression_filter())
                     && pagination.page() == 1
                     && pagination.limit() == 10
             })
@@ -81,7 +88,7 @@ mod tests {
             .list_purchases(
                 UserId::new("user_1"),
                 Some(PurchaseKindFilter::SealedProduct),
-                Some(CardId::new("FDN", "87", LanguageCode::FR)),
+                Some(impression_filter()),
                 PageRequest {
                     page: 1,
                     page_size: 10,

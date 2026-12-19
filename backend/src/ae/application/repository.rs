@@ -16,7 +16,7 @@ use crate::domain::price::{FullPriceGuide, PriceHistoryEntry};
 use crate::domain::product_reference::ProductReference;
 use crate::domain::purchase::{
     NewSealedProduct, NewSingleCardPurchase, Purchase, PurchaseChanges, PurchaseContentLine,
-    PurchaseId, PurchaseKindFilter, PurchaseListItem,
+    PurchaseId, PurchaseImpressionFilter, PurchaseKindFilter, PurchaseListItem,
 };
 use crate::domain::rarity_trade_filter::{RarityTradeFilter, RarityTradeFilterRule};
 use crate::domain::scan_batch::{ScanBatchCopies, ScanBatchId, ScanBatchOutcome};
@@ -398,14 +398,15 @@ pub trait BinderRepository: Send + Sync {
 #[cfg_attr(test, automock)]
 pub trait PurchaseRepository: Send + Sync {
     /// `user_id`'s Purchases, by purchase date then creation date, both most recent first,
-    /// narrowed to one kind when `kind` is given and to those whose content has a line for `card`
-    /// (either finish) when it is given: the page and the total both are. A sealed
-    /// product comes with its summary: its cards, the value of its content and its Sealed value.
+    /// narrowed to one kind when `kind` is given and to those whose content has a line for
+    /// `impression` (either finish, in its language or in any) when it is given: the page and the
+    /// total both are. A sealed product comes with its summary: its cards, the value of its
+    /// content and its Sealed value.
     async fn list(
         &self,
         user_id: &UserId,
         kind: Option<PurchaseKindFilter>,
-        card: Option<&CardId>,
+        impression: Option<&PurchaseImpressionFilter>,
         pagination: Pagination,
     ) -> Result<Paginated<PurchaseListItem>, AppError>;
 

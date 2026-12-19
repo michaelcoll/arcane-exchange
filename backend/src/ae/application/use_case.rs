@@ -14,8 +14,8 @@ use crate::domain::pagination::{PageRequest, Paginated};
 use crate::domain::price::PriceHistoryEntry;
 use crate::domain::product_reference::ProductReference;
 use crate::domain::purchase::{
-    Purchase, PurchaseAmount, PurchaseDetail, PurchaseEditRequest, PurchaseId, PurchaseKindFilter,
-    PurchaseListItem, SealedProductRequest,
+    Purchase, PurchaseAmount, PurchaseDetail, PurchaseEditRequest, PurchaseId,
+    PurchaseImpressionFilter, PurchaseKindFilter, PurchaseListItem, SealedProductRequest,
 };
 use crate::domain::rarity_trade_filter::{RarityTradeFilter, RarityTradeFilterRule};
 use crate::domain::scan_batch::{ScanBatchId, ScanBatchLine, ScanBatchOutcome};
@@ -169,13 +169,14 @@ pub trait DeleteBinderUseCase: Send + Sync {
 #[cfg_attr(test, automock)]
 pub trait ListPurchasesUseCase: Send + Sync {
     /// The player's Purchases, by purchase date then creation date, both most recent first,
-    /// narrowed to one kind when `kind` is given and to those whose content has a line for `card`
-    /// (either finish) when it is given, each with its summary when it is a sealed product.
+    /// narrowed to one kind when `kind` is given and to those whose content has a line for
+    /// `impression` (either finish, in its language or in any) when it is given, each with its
+    /// summary when it is a sealed product.
     async fn list_purchases(
         &self,
         user_id: UserId,
         kind: Option<PurchaseKindFilter>,
-        card: Option<CardId>,
+        impression: Option<PurchaseImpressionFilter>,
         page: PageRequest,
     ) -> Result<Paginated<PurchaseListItem>, AppError>;
 }

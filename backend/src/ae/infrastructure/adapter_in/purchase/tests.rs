@@ -3,15 +3,15 @@ use crate::application::use_case::{
     MockCreateSealedProductUseCase, MockDeletePurchaseUseCase, MockGetPurchaseUseCase,
     MockListPurchasesUseCase, MockUpdatePurchaseUseCase,
 };
-use crate::domain::card::CardId;
+use crate::domain::card::{CardId, ImpressionId};
 use crate::domain::card_image::{CardImage, CardImageSource};
 use crate::domain::error::FunctionalError;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::{Paginated, Pagination};
 use crate::domain::purchase::{
-    Purchase, PurchaseAmount, PurchaseContentLine, PurchaseDetail, PurchaseId, PurchaseKind,
-    PurchaseKindFilter, PurchaseListItem, PurchaseSummary, PurchasedCard, SealedProductSource,
-    SealedProductType,
+    Purchase, PurchaseAmount, PurchaseContentLine, PurchaseDetail, PurchaseId,
+    PurchaseImpressionFilter, PurchaseKind, PurchaseKindFilter, PurchaseListItem, PurchaseSummary,
+    PurchasedCard, SealedProductSource, SealedProductType,
 };
 use crate::domain::rarity_code::RarityCode;
 use crate::domain::set_name::{SetCode, SetName};
@@ -312,15 +312,15 @@ async fn list_purchases_passes_the_kind_filter() {
     assert_eq!(response.status(), StatusCode::OK);
 }
 
-#[tokio::test]
-async fn list_purchases_passes_the_card_filter_with_the_kind() {
+/// A router whose list use case expects exactly one call, with `kind` and `impression`.
+fn router_expecting_the_impression_filter(
+    kind: Option<PurchaseKindFilter>,
+    impression: PurchaseImpressionFilter,
+) -> axum::Router {
     let mut mock_uc = MockListPurchasesUseCase::new();
     mock_uc
         .expect_list_purchases()
-        .withf(|_, kind, card, _| {
-            *kind == Some(PurchaseKindFilter::SealedProduct)
-                && *card == Some(CardId::new("FDN", "87", LanguageCode::FR))
-        })
+        .withf(move |_, k, i, _| *k == kind && *i == Some(impression.clone()))
         .times(1)
         .returning(|_, _, _, page| {
             Box::pin(async move {
@@ -331,10 +331,21 @@ async fn list_purchases_passes_the_card_filter_with_the_kind() {
                 })
             })
         });
-    let app = create_router(AppState {
+    create_router(AppState {
         list_purchases_use_case: Arc::new(mock_uc),
         ..AppState::for_testing()
-    });
+    })
+}
+
+#[tokio::test]
+async fn list_purchases_passes_the_impression_filter_with_the_kind() {
+    let app = router_expecting_the_impression_filter(
+        Some(PurchaseKindFilter::SealedProduct),
+        PurchaseImpressionFilter {
+            impression: ImpressionId::new("FDN", "87"),
+            language_code: Some(LanguageCode::FR),
+        },
+    );
 
     let response = authed(
         app,
@@ -347,21 +358,49 @@ async fn list_purchases_passes_the_card_filter_with_the_kind() {
 }
 
 #[tokio::test]
-async fn list_purchases_refuses_a_card_filter_given_in_part() {
-    let mut mock_uc = MockListPurchasesUseCase::new();
-    mock_uc.expect_list_purchases().never();
-    let app = create_router(AppState {
-        list_purchases_use_case: Arc::new(mock_uc),
-        ..AppState::for_testing()
-    });
+async fn list_purchases_passes_the_impression_filter_without_a_language() {
+    let app = router_expecting_the_impression_filter(
+        Some(PurchaseKindFilter::SealedProduct),
+        PurchaseImpressionFilter {
+            impression: ImpressionId::new("FDN", "87"),
+            language_code: None,
+        },
+    );
 
-    let response = authed(app, Method::GET, "/purchases?set_code=FDN").await;
+    let response = authed(
+        app,
+        Method::GET,
+        "/purchases?kind=sealed_product&set_code=FDN&collector_number=87",
+    )
+    .await;
 
-    assert_error(response, StatusCode::BAD_REQUEST, "invalid_request").await;
+    assert_eq!(response.status(), StatusCode::OK);
 }
 
 #[tokio::test]
-async fn list_purchases_refuses_an_unknown_language_in_the_card_filter() {
+async fn list_purchases_refuses_an_impression_filter_given_in_part() {
+    for query in [
+        "set_code=FDN",
+        "collector_number=87",
+        "language_code=FR",
+        "language_code=FR&set_code=FDN",
+        "language_code=FR&collector_number=87",
+    ] {
+        let mut mock_uc = MockListPurchasesUseCase::new();
+        mock_uc.expect_list_purchases().never();
+        let app = create_router(AppState {
+            list_purchases_use_case: Arc::new(mock_uc),
+            ..AppState::for_testing()
+        });
+
+        let response = authed(app, Method::GET, &format!("/purchases?{query}")).await;
+
+        assert_error(response, StatusCode::BAD_REQUEST, "invalid_request").await;
+    }
+}
+
+#[tokio::test]
+async fn list_purchases_refuses_an_unknown_language_in_the_impression_filter() {
     let mut mock_uc = MockListPurchasesUseCase::new();
     mock_uc.expect_list_purchases().never();
     let app = create_router(AppState {

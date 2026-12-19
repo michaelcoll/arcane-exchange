@@ -1,11 +1,11 @@
 use crate::application::error::AppError;
-use crate::domain::card::CardId;
+use crate::domain::card::ImpressionId;
 use crate::domain::error::FunctionalError;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::purchase::{
     ProfitabilityBasis, Purchase, PurchaseContentLine, PurchaseDetail, PurchaseEditRequest,
-    PurchaseKind, PurchaseKindFilter, PurchaseListItem, PurchasedCard, SealedProductRequest,
-    SealedProductSource, SealedProductType,
+    PurchaseImpressionFilter, PurchaseKind, PurchaseKindFilter, PurchaseListItem, PurchasedCard,
+    SealedProductRequest, SealedProductSource, SealedProductType,
 };
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::adapter_in::collection::dto::card_image_urls;
@@ -344,19 +344,26 @@ pub(crate) struct PurchasesParams {
 }
 
 impl PurchasesParams {
-    /// The Card the list is narrowed to: all three of its parts, or none of them.
-    pub(crate) fn card(&self) -> Result<Option<CardId>, AppError> {
+    /// The Impression the list is narrowed to (`set_code` and `collector_number`, which go
+    /// together), in the given language or in any.
+    pub(crate) fn impression(&self) -> Result<Option<PurchaseImpressionFilter>, AppError> {
         match (&self.set_code, &self.collector_number, &self.language_code) {
             (None, None, None) => Ok(None),
-            (Some(set_code), Some(collector_number), Some(language_code)) => {
-                Ok(Some(CardId::try_new(
-                    SetCode::try_new(set_code.as_str())?,
-                    collector_number.as_str(),
-                    LanguageCode::try_new(language_code)?,
-                )?))
+            (Some(set_code), Some(collector_number), language_code) => {
+                Ok(Some(PurchaseImpressionFilter {
+                    impression: ImpressionId::try_new(
+                        SetCode::try_new(set_code.as_str())?,
+                        collector_number.as_str(),
+                    )?,
+                    language_code: language_code
+                        .as_deref()
+                        .map(LanguageCode::try_new)
+                        .transpose()?,
+                }))
             }
             _ => Err(FunctionalError::InvalidRequest(
-                "`set_code`, `collector_number` and `language_code` go together".to_string(),
+                "`set_code` and `collector_number` go together, `language_code` only comes with them"
+                    .to_string(),
             )
             .into()),
         }

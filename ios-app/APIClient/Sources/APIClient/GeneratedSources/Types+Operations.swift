@@ -8109,7 +8109,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/purchases/GET/query/kind`.
                 public var kind: Components.Schemas.PurchaseKindFilterParam?
-                /// With `collector_number` and `language_code`: only the Purchases whose content has a line for this Card, normal or foil, in the page and in the total
+                /// With `collector_number`: only the Purchases whose content has a line for this Impression, normal or foil, in the page and in the total, in the language of `language_code` or, without it, in any language
                 ///
                 /// - Remark: Generated from `#/paths/purchases/GET/query/set_code`.
                 public var set_code: Swift.String?
@@ -8117,7 +8117,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/purchases/GET/query/collector_number`.
                 public var collector_number: Swift.String?
-                /// See `set_code`
+                /// With `set_code` and `collector_number`: only the lines in this language (default: every language)
                 ///
                 /// - Remark: Generated from `#/paths/purchases/GET/query/language_code`.
                 public var language_code: Swift.String?
@@ -8127,9 +8127,9 @@ public enum Operations {
                 ///   - page: Page number, 0-based (default 0). `page * page_size` must not exceed 2000
                 ///   - page_size: Items per page, 1 to 100 (default 20)
                 ///   - kind: Only the Purchases of this kind, in the page and in the total (default: all kinds)
-                ///   - set_code: With `collector_number` and `language_code`: only the Purchases whose content has a line for this Card, normal or foil, in the page and in the total
+                ///   - set_code: With `collector_number`: only the Purchases whose content has a line for this Impression, normal or foil, in the page and in the total, in the language of `language_code` or, without it, in any language
                 ///   - collector_number: See `set_code`
-                ///   - language_code: See `set_code`
+                ///   - language_code: With `set_code` and `collector_number`: only the lines in this language (default: every language)
                 public init(
                     page: Swift.Int32? = nil,
                     page_size: Swift.Int32? = nil,
@@ -8252,7 +8252,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`, or the Card given in part or invalid
+            /// Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`, `set_code` and `collector_number` not given together, `language_code` given without them, or one of them invalid
             ///
             /// - Remark: Generated from `#/paths//purchases/get(list_purchases)/responses/400`.
             ///
