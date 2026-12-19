@@ -14,7 +14,7 @@ const {
   createTradeMock,
   addCardMock,
   showErrorMock,
-  getCardEntriesMock,
+  getImpressionEntriesMock,
 } = vi.hoisted(() => ({
   getCardPriceHistoryMock: vi.fn(),
   getCardOffersMock: vi.fn(),
@@ -22,12 +22,12 @@ const {
   createTradeMock: vi.fn(),
   addCardMock: vi.fn(),
   showErrorMock: vi.fn(),
-  getCardEntriesMock: vi.fn(),
+  getImpressionEntriesMock: vi.fn(),
 }));
 
 vi.mock('~/composables/useCollectionService', () => ({
   useCollectionService: () => ({
-    getCardEntries: getCardEntriesMock,
+    getImpressionEntries: getImpressionEntriesMock,
   }),
 }));
 
@@ -109,7 +109,7 @@ describe('CardDetailModal', () => {
     createTradeMock.mockReset();
     addCardMock.mockReset();
     showErrorMock.mockReset();
-    getCardEntriesMock.mockReset().mockResolvedValue({ entries: [] });
+    getImpressionEntriesMock.mockReset().mockResolvedValue({ entries: [] });
   });
 
   afterEach(() => {
@@ -307,6 +307,19 @@ describe('CardDetailModal', () => {
   });
 
   it('shows neither the purchase price nor the spread when the copies have no purchase price', async () => {
+    getImpressionEntriesMock.mockResolvedValue({
+      entries: [
+        {
+          id: 'entry-1',
+          language_code: 'FR',
+          foil: false,
+          binder: null,
+          quantity: 2,
+          purchase_price: null,
+          added_at: '2026-01-05T10:00:00Z',
+        },
+      ],
+    });
     wrapper = mount(CardDetailModal, {
       props: {
         card: {
@@ -324,6 +337,19 @@ describe('CardDetailModal', () => {
   });
 
   it('shows the purchase price and the spread when there is one', async () => {
+    getImpressionEntriesMock.mockResolvedValue({
+      entries: [
+        {
+          id: 'entry-1',
+          language_code: 'FR',
+          foil: false,
+          binder: null,
+          quantity: 2,
+          purchase_price: 100,
+          added_at: '2026-01-05T10:00:00Z',
+        },
+      ],
+    });
     wrapper = mount(CardDetailModal, {
       props: {
         card: {
@@ -479,20 +505,92 @@ describe('CardDetailModal', () => {
     });
     const rows = () => wrapper!.findAll('[data-testid="binder-entry"]');
 
-    it('reads the copies of the card in its language on the entries endpoint', async () => {
+    it('reads the copies of the impression, whatever their language', async () => {
       wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
       await flushPromises();
-      expect(getCardEntriesMock).toHaveBeenCalledExactlyOnceWith('neo', '123', 'en');
+      expect(getImpressionEntriesMock).toHaveBeenCalledExactlyOnceWith('neo', '123');
     });
 
-    it('does not read the copies of a card that is not in the collection', async () => {
+    it('shows the copies of a card opened from a search result, with their language', async () => {
+      getImpressionEntriesMock.mockResolvedValue({
+        entries: [
+          entry({ id: 'e1', language_code: 'FR', quantity: 1, purchase_price: 100 }),
+          entry({ id: 'e2', language_code: 'JA', quantity: 2, purchase_price: 400 }),
+        ],
+      });
       wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
       await flushPromises();
-      expect(getCardEntriesMock).not.toHaveBeenCalled();
+
+      expect(wrapper.text()).toContain('Dans ma collection');
+      expect(rows()).toHaveLength(2);
+      expect(rows()[0]!.text()).toContain('FR');
+      expect(rows()[1]!.text()).toContain('JA');
+      // every language of the finish: (1 * 100 + 2 * 400) / 3
+      expect(wrapper.find('dl').text()).toContain('×3');
+      expect(wrapper.find('[data-testid="purchase-price"]').text()).toBe(formatPrice(300));
+    });
+
+    it('hides the section when the player has no copy of the impression', async () => {
+      wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain('Dans ma collection');
+    });
+
+    it('lists the copies of the other finish without the figures', async () => {
+      getImpressionEntriesMock.mockResolvedValue({
+        entries: [entry({ foil: true, quantity: 2, purchase_price: 500 })],
+      });
+      wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+      await flushPromises();
+
+      expect(rows()).toHaveLength(1);
+      expect(wrapper.find('dl').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="purchase-price"]').exists()).toBe(false);
+    });
+
+    it('keeps the prices and the offers when the copies cannot be read', async () => {
+      getImpressionEntriesMock.mockRejectedValue(new Error('boom'));
+      getCardOffersMock.mockResolvedValue({ items: [offer()], total: 1 });
+      wrapper = mount(CardDetailModal, {
+        props: {
+          card: { ...baseCard, price_guide: { trend: 1234 } as CollectionCard['price_guide'] },
+        },
+        global: { stubs },
+      });
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="card-trend-price"]').text()).toBe(formatPrice(1234));
+      expect(wrapper.findAll('[data-testid="card-offer"]')).toHaveLength(1);
+      expect(wrapper.text()).not.toContain('Dans ma collection');
+    });
+
+    it('shows the figures of the list item while the copies are being read', async () => {
+      getImpressionEntriesMock.mockReturnValue(new Promise(() => {}));
+      wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('Dans ma collection');
+      expect(wrapper.find('dl').text()).toContain('×4');
+    });
+
+    it('keeps the figures of the list item when the copies cannot be read', async () => {
+      getImpressionEntriesMock.mockRejectedValue(new Error('boom'));
+      wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
+      await flushPromises();
+
+      expect(wrapper.find('dl').text()).toContain('×4');
+    });
+
+    it('hides the section when the copies are read and there are none, whatever the list item says', async () => {
+      wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
+      await flushPromises();
+
+      expect(wrapper.text()).not.toContain('Dans ma collection');
     });
 
     it('lists each copy with the name of its binder, its finish and its quantity', async () => {
-      getCardEntriesMock.mockResolvedValue({
+      getImpressionEntriesMock.mockResolvedValue({
         entries: [
           entry(),
           entry({ id: 'entry-2', foil: true, binder: { id: 'b2', name: 'Trades' }, quantity: 1 }),
@@ -514,7 +612,7 @@ describe('CardDetailModal', () => {
     });
 
     it('says "Sans binder" for a copy stored in no binder', async () => {
-      getCardEntriesMock.mockResolvedValue({ entries: [entry({ binder: null })] });
+      getImpressionEntriesMock.mockResolvedValue({ entries: [entry({ binder: null })] });
       wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
       await flushPromises();
 
@@ -528,7 +626,7 @@ describe('CardDetailModal', () => {
         ...baseCard,
         collection_entry: { quantity: 1, purchase_price: 300, added_at: '2026-01-05T10:00:00Z' },
       };
-      getCardEntriesMock.mockResolvedValue({
+      getImpressionEntriesMock.mockResolvedValue({
         entries: [
           entry({ id: 'e1', quantity: 2, purchase_price: 100 }),
           entry({
@@ -550,7 +648,7 @@ describe('CardDetailModal', () => {
     });
 
     it('reports a failure to read the copies, and keeps the rest of the block', async () => {
-      getCardEntriesMock.mockRejectedValue(new Error('boom'));
+      getImpressionEntriesMock.mockRejectedValue(new Error('boom'));
       wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
       await flushPromises();
 

@@ -10,8 +10,8 @@ import { RARITY_COLOR_CLASS } from '~/utils/rarity';
 const NEUTRAL_ICON_COLOR_CLASS = 'text-[var(--ink-2)]';
 
 /** A collection or search card, or a card of a Trade, which has no rarity and no collection
- * entry: the set icon then stays neutral and the "in my collection" block is hidden. A search
- * card has no collection entry either. */
+ * entry: the set icon then stays neutral. The "in my collection" block follows the copies read
+ * for the impression. */
 type DetailCard = Omit<CollectionCard, 'rarity_code' | 'collection_entry' | 'reserved'> &
   Partial<Pick<CollectionCard, 'rarity_code' | 'collection_entry'>>;
 
@@ -34,7 +34,7 @@ const emit = defineEmits<{
 }>();
 
 const { getCardPriceHistory, getCardOffers } = useCardsService();
-const { getCardEntries } = useCollectionService();
+const { getImpressionEntries } = useCollectionService();
 const { createTrade, addCard } = useTradeService();
 const { showError } = useToast();
 
@@ -70,21 +70,22 @@ const cardOffersTotal = ref(0);
 const cardOffersPending = ref(false);
 
 const copies = ref<CollectionEntryDetail[]>([]);
+// Whether the copies are still being read, were read, or could not be: the list item stands in for
+// them only while pending or after a failure, never after a read that found none.
+const copiesRead = ref<'pending' | 'read' | 'failed'>('pending');
 
-// Apart from the price history and the offers: the copies only exist for a card of the
-// collection, and their failure must not hide the rest.
+// Apart from the price history and the offers: their failure must not hide the rest.
 const loadCopies = async (card: DetailCard) => {
   copies.value = [];
-  if (!card.collection_entry) return;
+  copiesRead.value = 'pending';
   try {
-    const { entries } = await getCardEntries(
-      card.set_code,
-      card.collector_number,
-      card.language_code,
-    );
-    if (props.card === card) copies.value = entries;
+    const { entries } = await getImpressionEntries(card.set_code, card.collector_number);
+    if (props.card !== card) return;
+    copies.value = entries;
+    copiesRead.value = 'read';
   } catch (e) {
     if (props.card !== card) return;
+    copiesRead.value = 'failed';
     showError('Impossible de charger les binders', readApiError(e).message);
   }
 };
@@ -140,10 +141,14 @@ watch(
 const cardVariation = computed(() => priceTrend(cardHistoryData.value).variation);
 
 // The summary covers every copy of the finish, whatever binder the list the card comes from is
-// filtered on; the list item stands in while the copies load, or when they could not.
+// filtered on, in every language; the list item stands in while the copies load, or when they
+// could not. A player who only has the other finish gets no figures.
+const listItemStandsIn = computed(() => copiesRead.value !== 'read');
 const owned = computed(() => {
   const sameFinish = copies.value.filter((c) => c.foil === props.card.foil);
-  if (sameFinish.length === 0) return props.card.collection_entry;
+  if (sameFinish.length === 0) {
+    return copies.value.length === 0 && listItemStandsIn.value ? props.card.collection_entry : null;
+  }
   const quantity = sameFinish.reduce((sum, c) => sum + c.quantity, 0);
   const priced = sameFinish.filter((c) => c.purchase_price != null);
   const pricedQuantity = priced.reduce((sum, c) => sum + c.quantity, 0);
@@ -248,20 +253,20 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
           </div>
 
           <div
-            v-if="card.collection_entry"
+            v-if="(listItemStandsIn && card.collection_entry) || copies.length > 0"
             class="rounded-xl border border-slate-300 bg-black/5 px-3.5 py-3 dark:border-white/10 dark:bg-zinc-900/60"
           >
             <span
               class="text-2xs font-mono font-medium tracking-widest whitespace-nowrap text-slate-400 uppercase dark:text-slate-500"
               >Dans ma collection</span
             >
-            <dl class="mt-2 flex flex-col gap-1.5 text-sm">
+            <dl v-if="owned" class="mt-2 flex flex-col gap-1.5 text-sm">
               <div class="flex items-center justify-between gap-3">
                 <dt class="text-slate-500 dark:text-slate-400">Exemplaires</dt>
-                <dd class="font-mono font-semibold">×{{ owned?.quantity }}</dd>
+                <dd class="font-mono font-semibold">×{{ owned.quantity }}</dd>
               </div>
               <div
-                v-if="owned?.purchase_price != null"
+                v-if="owned.purchase_price != null"
                 class="flex items-center justify-between gap-3"
               >
                 <dt class="text-slate-500 dark:text-slate-400">Prix d'achat</dt>
@@ -297,6 +302,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                   />
                   <span class="min-w-0 truncate text-slate-500 dark:text-slate-400">{{
                     copy.binder?.name ?? NO_BINDER_LABEL
+                  }}</span>
+                  <span class="font-mono text-slate-400 dark:text-slate-500">{{
+                    copy.language_code.toUpperCase()
                   }}</span>
                   <CardFoilBadge v-if="copy.foil" />
                 </span>

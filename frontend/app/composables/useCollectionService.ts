@@ -34,10 +34,10 @@ export const useCollectionService = () => {
   /** The player's binders, empty ones included. */
   const getBinders = () => apiCall<Binders>('/collection/binders');
 
-  /** The copies of a card in both finishes, one entry per finish and binder. */
-  const getCardEntries = (setCode: string, collectorNumber: string, languageCode: string) =>
+  /** The copies of an impression in every language and both finishes, one entry per language, finish and binder. */
+  const getImpressionEntries = (setCode: string, collectorNumber: string) =>
     apiCall<CardEntries>(
-      `/collection/cards/${encodeURIComponent(setCode)}/${encodeURIComponent(collectorNumber)}/${encodeURIComponent(languageCode)}/entries`,
+      `/collection/cards/${encodeURIComponent(setCode)}/${encodeURIComponent(collectorNumber)}/entries`,
     );
 
   const getPriceHistory = (params: PriceHistoryParams) =>
@@ -51,7 +51,7 @@ export const useCollectionService = () => {
     listCardImports,
     getCollectionStats,
     getBinders,
-    getCardEntries,
+    getImpressionEntries,
     getPriceHistory,
   };
 };
