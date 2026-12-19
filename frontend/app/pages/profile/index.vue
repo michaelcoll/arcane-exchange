@@ -5,6 +5,7 @@ definePageMeta({ middleware: 'auth' });
 
 const { user } = useUser();
 const { getVisibility, setVisibility } = useTradeSettingsService();
+const { getCollectionStats } = useCollectionService();
 const { showError } = useToast();
 
 const initials = computed(() => {
@@ -54,11 +55,34 @@ watch(vis, async (newValue, oldValue) => {
   }
 });
 
+// Same key and options as every other reader of the stats, so they share one cache entry.
+const {
+  data: statsData,
+  status: statsStatus,
+  refresh: refreshStats,
+} = await useAsyncData('collection-stats', () => getCollectionStats(), { lazy: true });
+// Stats that are loading, failed or stale count as a non-empty collection: Nuxt keeps the old
+// value during a refresh, and better one confirmation too many than a silent overwrite.
+const hasCollection = computed(
+  () => statsStatus.value !== 'success' || statsData.value?.total_cards !== 0,
+);
+
+const importOpen = ref(false);
+// An import can finish after the modal closed, so the stats are read again at each opening.
+watch(importOpen, (open) => {
+  if (open) void refreshStats();
+});
+const tradeSettings = ref<{ reload: () => Promise<void> } | null>(null);
+const onImportCompleted = () => {
+  void refreshStats();
+  void tradeSettings.value?.reload();
+};
+
 const manageOpen = ref(false);
 
 const bodyScrollLocked = useScrollLock(document.body);
-watch(manageOpen, (open) => {
-  bodyScrollLocked.value = open;
+watch([manageOpen, importOpen], ([manage, importing]) => {
+  bodyScrollLocked.value = manage || importing;
 });
 
 const visOptions = [
@@ -141,6 +165,36 @@ const visHelp = [
     <section class="mb-6">
       <span
         class="text-2xs mb-3 block font-mono font-medium tracking-widest whitespace-nowrap text-slate-400 uppercase dark:text-slate-500"
+        >Ma collection</span
+      >
+      <div
+        class="rounded-2xl border border-slate-200 bg-white/60 p-1.5 shadow-lg backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/60"
+      >
+        <button
+          class="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-slate-100 dark:hover:bg-white/5"
+          @click="importOpen = true"
+        >
+          <span class="flex flex-col gap-0.5">
+            <span class="text-sm font-semibold">Importer depuis ManaBox</span>
+            <span class="text-xs text-slate-400 dark:text-slate-500"
+              >Charge ta collection au départ, ou remets-la à zéro</span
+            >
+          </span>
+          <Icon name="lucide:upload" size="16" class="text-slate-400 dark:text-slate-500" />
+        </button>
+      </div>
+    </section>
+
+    <CollectionImportModal
+      v-if="importOpen"
+      :has-collection="hasCollection"
+      @close="importOpen = false"
+      @completed="onImportCompleted"
+    />
+
+    <section class="mb-6">
+      <span
+        class="text-2xs mb-3 block font-mono font-medium tracking-widest whitespace-nowrap text-slate-400 uppercase dark:text-slate-500"
         >Confidentialité de la collection</span
       >
       <div
@@ -203,6 +257,6 @@ const visHelp = [
       </div>
     </section>
 
-    <ProfileTradeSettings v-if="vis === 'trade'" />
+    <ProfileTradeSettings v-if="vis === 'trade'" ref="tradeSettings" />
   </div>
 </template>

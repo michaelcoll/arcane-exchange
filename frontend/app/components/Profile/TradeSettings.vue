@@ -14,6 +14,7 @@ const {
   data: bindersData,
   pending: bindersPending,
   error: bindersError,
+  refresh: refreshBinders,
 } = useAsyncData('collection-binders', () => getBinders(), { lazy: true });
 const binders = computed(() => bindersData.value?.binders ?? []);
 
@@ -39,7 +40,7 @@ const bindersLoading = computed(() => bindersPending.value || selectionLoading.v
 const binderBusy = ref<string | null>(null);
 const rarityBusy = ref<string | null>(null);
 
-onMounted(async () => {
+const loadSelection = async () => {
   try {
     const tradeBinders = await getTradeBinders();
     selectedBinders.value = tradeBinders.binders;
@@ -48,7 +49,15 @@ onMounted(async () => {
   } finally {
     selectionLoading.value = false;
   }
-});
+};
+
+onMounted(loadSelection);
+
+/** Reads everything again: the binders, which of them are open, and the rarity rules. */
+const reload = async () => {
+  await Promise.all([refreshBinders(), loadSelection(), refreshFilters()]);
+};
+defineExpose({ reload });
 
 const toggleBinder = async (name: string) => {
   const previous = selectedBinders.value;
