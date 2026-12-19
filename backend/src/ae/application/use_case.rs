@@ -443,6 +443,15 @@ pub trait GetCardPriceHistoryUseCase: Send + Sync {
 
 #[async_trait]
 #[cfg_attr(test, automock)]
+pub trait ExportCollectionUseCase: Send + Sync {
+    /// The whole Collection of the player as a ManaBox collection CSV, one line per card, finish
+    /// and binder. A Collection without any entry gives the header alone. Refused with
+    /// `ImportAlreadyRunning` (`409`) while an import runs: it would be read half-written.
+    async fn export_collection(&self, user: &User) -> Result<String, AppError>;
+}
+
+#[async_trait]
+#[cfg_attr(test, automock)]
 pub trait GetCollectionStatsUseCase: Send + Sync {
     async fn get_collection_stats(&self, user_id: &UserId) -> Result<CollectionStats, AppError>;
 }

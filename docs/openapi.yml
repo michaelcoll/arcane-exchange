@@ -729,6 +729,32 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
+  /collection/export:
+    get:
+      tags:
+      - collection
+      operationId: export_collection
+      responses:
+        '200':
+          description: The whole collection of the caller as a ManaBox collection CSV, one line per card, finish and binder; the header alone when it is empty
+          content:
+            text/csv:
+              schema:
+                type: string
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: An import is in progress for this user (`import_already_running`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearer_auth: []
   /collection/import:
     get:
       tags:

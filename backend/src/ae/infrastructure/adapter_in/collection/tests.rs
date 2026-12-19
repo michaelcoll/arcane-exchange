@@ -1,8 +1,8 @@
 use super::dto::*;
 use crate::application::error::{AppError, InfraError};
 use crate::application::use_case::{
-    MockGetCardImportUseCase, MockGetCollectionPriceHistoryUseCase, MockGetCollectionStatsUseCase,
-    MockGetCollectionUseCase, MockImportCardUseCase,
+    MockExportCollectionUseCase, MockGetCardImportUseCase, MockGetCollectionPriceHistoryUseCase,
+    MockGetCollectionStatsUseCase, MockGetCollectionUseCase, MockImportCardUseCase,
 };
 use crate::domain::card::{Card, CollectionEntry};
 use crate::domain::card_import::{CardImport, CardImportId, CardImportStatus};
@@ -51,6 +51,13 @@ fn import_card_app(mock: MockImportCardUseCase) -> axum::Router {
 fn card_import_query_app(mock: MockGetCardImportUseCase) -> axum::Router {
     create_router(AppState {
         card_import_query_use_case: Arc::new(mock),
+        ..AppState::for_testing()
+    })
+}
+
+fn export_app(mock: MockExportCollectionUseCase) -> axum::Router {
+    create_router(AppState {
+        export_collection_use_case: Arc::new(mock),
         ..AppState::for_testing()
     })
 }
@@ -109,6 +116,7 @@ async fn every_route_refuses_an_anonymous_request() {
             Method::GET,
             "/collection/import/6f2f0e5e-6b52-4b3e-9f0c-0d2c3f1d9a11",
         ),
+        (Method::GET, "/collection/export"),
         (Method::GET, "/collection/stats"),
         (Method::GET, "/collection/price-history"),
         (Method::GET, "/collection/cards/FDN/1/EN/entries"),
@@ -2086,4 +2094,37 @@ mod binders_filter {
 
         assert_error(response, StatusCode::BAD_REQUEST, "invalid_request").await;
     }
+}
+
+#[tokio::test]
+async fn export_collection_answers_the_csv_of_the_caller() {
+    let mut mock = MockExportCollectionUseCase::new();
+    mock.expect_export_collection()
+        .withf(|user| *user == User::for_testing())
+        .times(1)
+        .returning(|_| Box::pin(async { Ok(format!("{CSV_HEADER}\r\n")) }));
+
+    let response = authed(export_app(mock), Method::GET, "/collection/export").await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "text/csv; charset=utf-8"
+    );
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(body, format!("{CSV_HEADER}\r\n").as_bytes());
+}
+
+#[tokio::test]
+async fn export_collection_returns_conflict_while_an_import_is_running() {
+    let mut mock = MockExportCollectionUseCase::new();
+    mock.expect_export_collection().times(1).returning(|_| {
+        Box::pin(async { Err(AppError::Functional(FunctionalError::ImportAlreadyRunning)) })
+    });
+
+    let response = authed(export_app(mock), Method::GET, "/collection/export").await;
+
+    assert_error(response, StatusCode::CONFLICT, "import_already_running").await;
 }

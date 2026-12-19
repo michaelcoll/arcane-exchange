@@ -5,7 +5,7 @@ definePageMeta({ middleware: 'auth' });
 
 const { user } = useUser();
 const { getVisibility, setVisibility } = useTradeSettingsService();
-const { getCollectionStats } = useCollectionService();
+const { getCollectionStats, exportCollection } = useCollectionService();
 const { showError } = useToast();
 
 const initials = computed(() => {
@@ -76,6 +76,18 @@ const tradeSettings = ref<{ reload: () => Promise<void> } | null>(null);
 const onImportCompleted = () => {
   void refreshStats();
   void tradeSettings.value?.reload();
+};
+
+const exporting = ref(false);
+const onExport = async () => {
+  exporting.value = true;
+  try {
+    downloadCsv(collectionExportFileName(new Date()), await exportCollection());
+  } catch (e) {
+    showError("Impossible d'exporter la collection", readApiError(e).message);
+  } finally {
+    exporting.value = false;
+  }
 };
 
 const manageOpen = ref(false);
@@ -181,6 +193,23 @@ const visHelp = [
             >
           </span>
           <Icon name="lucide:upload" size="16" class="text-slate-400 dark:text-slate-500" />
+        </button>
+        <button
+          class="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-white/5"
+          :disabled="exporting"
+          @click="onExport"
+        >
+          <span class="flex flex-col gap-0.5">
+            <span class="text-sm font-semibold">Exporter vers ManaBox</span>
+            <span class="text-xs text-slate-400 dark:text-slate-500"
+              >Télécharge toute ta collection, en sauvegarde ou pour la retrouver dans ManaBox</span
+            >
+          </span>
+          <Icon
+            :name="exporting ? 'lucide:loader-circle' : 'lucide:download'"
+            size="16"
+            :class="['shrink-0 text-slate-400 dark:text-slate-500', { 'animate-spin': exporting }]"
+          />
         </button>
       </div>
     </section>

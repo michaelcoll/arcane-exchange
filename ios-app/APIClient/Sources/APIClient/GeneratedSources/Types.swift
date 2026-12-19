@@ -57,6 +57,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /collection/entries/{id}/purchase-price`.
     /// - Remark: Generated from `#/paths//collection/entries/{id}/purchase-price/delete(clear_purchase_price)`.
     func clear_purchase_price(_ input: Operations.clear_purchase_price.Input) async throws -> Operations.clear_purchase_price.Output
+    /// - Remark: HTTP `GET /collection/export`.
+    /// - Remark: Generated from `#/paths//collection/export/get(export_collection)`.
+    func export_collection(_ input: Operations.export_collection.Input) async throws -> Operations.export_collection.Output
     /// - Remark: HTTP `GET /collection/import`.
     /// - Remark: Generated from `#/paths//collection/import/get(list_card_imports)`.
     func list_card_imports(_ input: Operations.list_card_imports.Input) async throws -> Operations.list_card_imports.Output
@@ -358,6 +361,11 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// - Remark: HTTP `GET /collection/export`.
+    /// - Remark: Generated from `#/paths//collection/export/get(export_collection)`.
+    public func export_collection(headers: Operations.export_collection.Input.Headers = .init()) async throws -> Operations.export_collection.Output {
+        try await export_collection(Operations.export_collection.Input(headers: headers))
     }
     /// - Remark: HTTP `GET /collection/import`.
     /// - Remark: Generated from `#/paths//collection/import/get(list_card_imports)`.

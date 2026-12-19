@@ -1,4 +1,5 @@
-use crate::application::error::AppError;
+use crate::application::error::{AppError, InfraError};
+use crate::application::exported_card::ExportedCard;
 use crate::application::imported_card::ImportedCard;
 use crate::domain::card::{Card, CardId, CollectionEntry, CopyId};
 use crate::domain::card_import::CardImportLineError;
@@ -7,8 +8,8 @@ use crate::domain::error::FunctionalError;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::rarity_code::RarityCode;
 use crate::domain::set_name::{SetCode, SetName};
-use chrono::{DateTime, Utc};
-use csv::{ReaderBuilder, Trim};
+use chrono::{DateTime, SecondsFormat, Utc};
+use csv::{ReaderBuilder, Terminator, Trim, WriterBuilder};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -217,6 +218,56 @@ pub fn parse_cards(csv: &str) -> Result<ParsedCollection, AppError> {
         errors,
         source_lines,
     })
+}
+
+/// Writes `cards` as a ManaBox collection export, one line per card, finish and binder. The
+/// columns are those of [`COLLECTION_HEADERS`], so what is written is what [`parse_cards`] reads.
+/// What the platform does not store takes the value ManaBox writes most often (`near_mint`,
+/// `false`, `EUR`) or stays empty (ManaBox ID).
+pub fn write_cards(cards: &[ExportedCard]) -> Result<String, AppError> {
+    let mut writer = WriterBuilder::new()
+        .terminator(Terminator::CRLF)
+        .from_writer(Vec::new());
+
+    writer.write_record(COLLECTION_HEADERS).map_err(csv_error)?;
+    for card in cards {
+        let record = COLLECTION_HEADERS.map(|header| field_of(card, header));
+        writer.write_record(record).map_err(csv_error)?;
+    }
+
+    let bytes = writer.into_inner().map_err(|e| csv_error(e.into_error()))?;
+    String::from_utf8(bytes).map_err(csv_error)
+}
+
+fn csv_error(error: impl std::fmt::Display) -> AppError {
+    InfraError::RepositoryError(format!("failed to write the collection export: {error}")).into()
+}
+
+/// The value of the `header` column for `card`.
+fn field_of(card: &ExportedCard, header: &str) -> String {
+    match header {
+        "Binder Name" => card.binder_name.clone().unwrap_or_default(),
+        "Binder Type" => "binder".to_string(),
+        "Name" => card.name.clone(),
+        "Set code" => card.set_code.to_string(),
+        "Set name" => card.set_name.clone(),
+        "Collector number" => card.collector_number.clone(),
+        "Foil" => if card.foil { "foil" } else { "normal" }.to_string(),
+        "Rarity" => card.rarity_code.manabox_word().to_string(),
+        "Quantity" => card.quantity.to_string(),
+        "ManaBox ID" => String::new(),
+        "Scryfall ID" => card.scryfall_id.to_string(),
+        "Purchase price" => card
+            .purchase_price
+            .map(|cents| format!("{}.{:02}", cents / 100, cents % 100))
+            .unwrap_or_default(),
+        "Misprint" | "Altered" | "Signed" | "Proxy" => "false".to_string(),
+        "Condition" => "near_mint".to_string(),
+        "Language" => card.language_code.to_string().to_lowercase(),
+        "Purchase price currency" => "EUR".to_string(),
+        "Added" => card.added_at.to_rfc3339_opts(SecondsFormat::AutoSi, true),
+        other => unreachable!("`{other}` is not a column of COLLECTION_HEADERS"),
+    }
 }
 
 fn line_error(line: usize, field: &'static str, value: &str) -> CardImportLineError {
@@ -878,5 +929,156 @@ mod tests {
         assert_eq!(cards.len(), 2);
         assert_eq!(cards[0].card.id, cards[1].card.id);
         assert_ne!(cards[0].binder_name, cards[1].binder_name);
+    }
+
+    mod export {
+        use super::*;
+        use crate::application::exported_card::ExportedCard;
+        use chrono::TimeZone;
+
+        const HEADER: &str = "Binder Name,Binder Type,Name,Set code,Set name,Collector number,Foil,Rarity,Quantity,ManaBox ID,Scryfall ID,Purchase price,Misprint,Altered,Signed,Condition,Language,Proxy,Purchase price currency,Added";
+
+        fn exported(collector_number: &str) -> ExportedCard {
+            ExportedCard {
+                binder_name: Some("bulk".to_string()),
+                name: "Goblin Boarders".to_string(),
+                set_code: SetCode::new("FDN"),
+                set_name: "Foundations".to_string(),
+                collector_number: collector_number.to_string(),
+                language_code: LanguageCode::FR,
+                foil: false,
+                rarity_code: RarityCode::C,
+                quantity: 3,
+                scryfall_id: Uuid::parse_str("4409a063-bf2a-4a49-803e-3ce6bd474353").unwrap(),
+                purchase_price: Some(8),
+                added_at: Utc.with_ymd_and_hms(2026, 2, 5, 20, 44, 45).unwrap()
+                    + chrono::Duration::milliseconds(815),
+            }
+        }
+
+        /// What the parser read, in the shape of what was written.
+        fn exported_of(parsed: ImportedCard) -> ExportedCard {
+            let CollectionEntry::Mine {
+                quantity,
+                purchase_price,
+                added_at,
+                ..
+            } = parsed.card.collection_entry
+            else {
+                panic!("expected CollectionEntry::Mine");
+            };
+            ExportedCard {
+                binder_name: parsed.binder_name,
+                name: parsed.card.name,
+                set_code: parsed.card.set_name.code,
+                set_name: parsed.card.set_name.name,
+                collector_number: parsed.card.id.card_id.impression.collector_number,
+                language_code: parsed.card.id.card_id.language_code,
+                foil: parsed.card.id.foil,
+                rarity_code: parsed.card.rarity_code,
+                quantity,
+                scryfall_id: parsed.card.scryfall_id,
+                purchase_price,
+                added_at,
+            }
+        }
+
+        #[test]
+        fn write_cards_fixes_the_header_and_a_complete_line() {
+            let csv = write_cards(&[exported("87")]).unwrap();
+
+            assert_eq!(
+                csv,
+                format!(
+                    "{HEADER}\r\n\
+                     bulk,binder,Goblin Boarders,FDN,Foundations,87,normal,common,3,,4409a063-bf2a-4a49-803e-3ce6bd474353,0.08,false,false,false,near_mint,fr,false,EUR,2026-02-05T20:44:45.815Z\r\n"
+                )
+            );
+        }
+
+        #[test]
+        fn write_cards_of_an_empty_collection_is_the_header_alone() {
+            assert_eq!(write_cards(&[]).unwrap(), format!("{HEADER}\r\n"));
+        }
+
+        #[test]
+        fn write_cards_leaves_the_binder_and_the_purchase_price_empty_when_absent() {
+            let card = ExportedCard {
+                binder_name: None,
+                purchase_price: None,
+                ..exported("87")
+            };
+
+            let csv = write_cards(&[card]).unwrap();
+
+            assert!(csv.contains("\r\n,binder,Goblin Boarders,"));
+            assert!(csv.contains(",4409a063-bf2a-4a49-803e-3ce6bd474353,,false,"));
+        }
+
+        #[test]
+        fn a_written_collection_is_read_back_identically_by_the_import() {
+            let languages = [
+                LanguageCode::DE,
+                LanguageCode::EN,
+                LanguageCode::FR,
+                LanguageCode::IT,
+                LanguageCode::JA,
+                LanguageCode::SP,
+            ];
+            let rarities = [
+                RarityCode::C,
+                RarityCode::U,
+                RarityCode::R,
+                RarityCode::M,
+                RarityCode::S,
+            ];
+            let mut cards: Vec<ExportedCard> = languages
+                .into_iter()
+                .enumerate()
+                .map(|(i, language_code)| ExportedCard {
+                    language_code,
+                    rarity_code: rarities[i % rarities.len()].clone(),
+                    foil: i % 2 == 0,
+                    ..exported(&format!("{}", 100 + i))
+                })
+                .collect();
+            cards.extend([
+                // Same card, normal and foil, in the same binder and in another one.
+                ExportedCard {
+                    foil: true,
+                    purchase_price: Some(123_456),
+                    ..exported("87")
+                },
+                exported("87"),
+                ExportedCard {
+                    binder_name: Some("Deck de l'été".to_string()),
+                    quantity: 255,
+                    ..exported("87")
+                },
+                // No binder, no purchase price.
+                ExportedCard {
+                    binder_name: None,
+                    purchase_price: None,
+                    ..exported("88")
+                },
+                // Commas, quotes and accents in the names.
+                ExportedCard {
+                    binder_name: Some("Rares, \"foil\" & co".to_string()),
+                    name: "Dwynen, \"Gilt-Leaf\" Daen, l'Éléphant".to_string(),
+                    set_name: "Édition, \"spéciale\"".to_string(),
+                    added_at: Utc.with_ymd_and_hms(2025, 12, 31, 23, 59, 59).unwrap()
+                        + chrono::Duration::microseconds(123_456),
+                    ..exported("217")
+                },
+            ]);
+
+            let csv = write_cards(&cards).unwrap();
+            let parsed = parse_cards(&csv).unwrap();
+
+            assert!(parsed.errors.is_empty());
+            assert_eq!(parsed.source_lines, cards.len());
+            let read: Vec<ExportedCard> = parsed.cards.into_iter().map(exported_of).collect();
+            assert_eq!(read, cards);
+        }
     }
 }

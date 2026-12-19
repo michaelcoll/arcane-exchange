@@ -17,6 +17,7 @@ use crate::application::service::catalog::trend_prices::TrendPricesService;
 use crate::application::service::collection::add_entry::AddCollectionEntryService;
 use crate::application::service::collection::attach_card_to_sealed_product::AttachCardToSealedProductService;
 use crate::application::service::collection::clear_purchase_price::ClearPurchasePriceService;
+use crate::application::service::collection::export::ExportCollectionService;
 use crate::application::service::collection::get::CollectionService;
 use crate::application::service::collection::get_card_import::CardImportQueryService;
 use crate::application::service::collection::get_entries::GetCollectionEntriesService;
@@ -73,14 +74,14 @@ use crate::application::use_case::{
     AbandonTradeUseCase, AcceptTradeUseCase, AddCollectionEntryUseCase, AddTradeBinderUseCase,
     AddTradeCardUseCase, AutocompleteUsersUseCase, ClearPurchasePriceUseCase, ConfirmTradeUseCase,
     CreateBinderUseCase, CreateCardUseCase, CreateTradeUseCase, DeleteBinderUseCase,
-    EnqueueCardImageUpdateUseCase, EnqueueInclusionRateUpdateUseCase, GetCardImportUseCase,
-    GetCardOffersUseCase, GetCardPriceHistoryUseCase, GetCollectionEntriesUseCase,
-    GetCollectionPriceHistoryUseCase, GetCollectionStatsUseCase, GetCollectionUseCase,
-    GetCollectionVisibilityUseCase, GetRarityTradeFiltersUseCase, GetReceivingBinderUseCase,
-    GetSetUseCase, GetShowcaseUseCase, GetTradeBindersUseCase, GetTradeUseCase,
-    GetUserProfileUseCase, ImportCardUseCase, ImportPriceUseCase, ListBindersUseCase,
-    ListSetsUseCase, ListTradesUseCase, MoveCollectionEntryUseCase, RateTradeUseCase,
-    RegisterUserUseCase, RemoveCollectionEntryUseCase, RemoveTradeBinderUseCase,
+    EnqueueCardImageUpdateUseCase, EnqueueInclusionRateUpdateUseCase, ExportCollectionUseCase,
+    GetCardImportUseCase, GetCardOffersUseCase, GetCardPriceHistoryUseCase,
+    GetCollectionEntriesUseCase, GetCollectionPriceHistoryUseCase, GetCollectionStatsUseCase,
+    GetCollectionUseCase, GetCollectionVisibilityUseCase, GetRarityTradeFiltersUseCase,
+    GetReceivingBinderUseCase, GetSetUseCase, GetShowcaseUseCase, GetTradeBindersUseCase,
+    GetTradeUseCase, GetUserProfileUseCase, ImportCardUseCase, ImportPriceUseCase,
+    ListBindersUseCase, ListSetsUseCase, ListTradesUseCase, MoveCollectionEntryUseCase,
+    RateTradeUseCase, RegisterUserUseCase, RemoveCollectionEntryUseCase, RemoveTradeBinderUseCase,
     RemoveTradeCardUseCase, RenameBinderUseCase, RunCardImportUseCase, ScanIndexUseCase,
     SearchCardsUseCase, SearchSetsUseCase, SetCollectionVisibilityUseCase,
     SetRarityTradeFilterUseCase, SetReceivingBinderUseCase, StatsUseCase, TrendPricesUseCase,
@@ -168,6 +169,7 @@ pub struct AppState {
     pub get_collection_price_history_use_case: Arc<dyn GetCollectionPriceHistoryUseCase>,
     pub get_card_price_history_use_case: Arc<dyn GetCardPriceHistoryUseCase>,
     pub get_collection_stats_use_case: Arc<dyn GetCollectionStatsUseCase>,
+    pub export_collection_use_case: Arc<dyn ExportCollectionUseCase>,
     pub register_user_use_case: Arc<dyn RegisterUserUseCase>,
     pub get_user_profile_use_case: Arc<dyn GetUserProfileUseCase>,
     pub create_trade_use_case: Arc<dyn CreateTradeUseCase>,
@@ -380,6 +382,9 @@ fn create_app_state(
     let card_price_history_service: Arc<dyn GetCardPriceHistoryUseCase> = Arc::new(
         CardPriceHistoryService::new(repos.catalog.clone(), repos.card_market),
     );
+    let export_collection_service: Arc<dyn ExportCollectionUseCase> = Arc::new(
+        ExportCollectionService::new(repos.card_import.clone(), repos.collection_entry.clone()),
+    );
     let collection_stats_service: Arc<dyn GetCollectionStatsUseCase> =
         Arc::new(CollectionStatsService::new(repos.collection_stats));
     let register_user_service: Arc<dyn RegisterUserUseCase> =
@@ -538,6 +543,7 @@ fn create_app_state(
         get_collection_price_history_use_case: collection_price_history_service,
         get_card_price_history_use_case: card_price_history_service,
         get_collection_stats_use_case: collection_stats_service,
+        export_collection_use_case: export_collection_service,
         register_user_use_case: register_user_service,
         get_user_profile_use_case: get_user_profile_service,
         create_trade_use_case: create_trade_service,

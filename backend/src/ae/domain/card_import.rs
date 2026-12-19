@@ -44,6 +44,11 @@ pub enum CardImportStatus {
 }
 
 impl CardImportStatus {
+    /// An import still writing the Collection: `Pending` or `Running`.
+    pub fn is_active(&self) -> bool {
+        matches!(self, CardImportStatus::Pending | CardImportStatus::Running)
+    }
+
     pub fn try_new<S: AsRef<str>>(s: S) -> Result<Self, FunctionalError> {
         match s.as_ref() {
             "pending" => Ok(CardImportStatus::Pending),

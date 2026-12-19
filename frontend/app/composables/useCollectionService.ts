@@ -22,6 +22,9 @@ export const useCollectionService = () => {
       headers: { 'Content-Type': 'text/plain' },
     });
 
+  /** The whole collection as a ManaBox CSV (`text/csv`, so read as text). */
+  const exportCollection = () => apiCall<string>('/collection/export');
+
   const getCardImport = (id: string) => apiCall<CardImport>(`/collection/import/${id}`);
 
   const listCardImports = () => apiCall<CardImport[]>('/collection/import');
@@ -43,6 +46,7 @@ export const useCollectionService = () => {
   return {
     getCollection,
     importCards,
+    exportCollection,
     getCardImport,
     listCardImports,
     getCollectionStats,

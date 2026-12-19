@@ -190,6 +190,13 @@ chargement initial ou à une remise à zéro explicite : la plateforme fait foi 
 suivi par son état, sa progression et ses erreurs de ligne.
 _Avoid_ : synchronisation, upload
 
+**Export** :
+Le fichier CSV, au format d'un export de collection ManaBox, qui reprend toute la collection d'un
+joueur, réservées comprises : une ligne par carte, finition et **Binder**. Il sert de sauvegarde ou
+de retour vers ManaBox, et réimporté il redonne les mêmes exemplaires. Synchrone, refusé pendant un
+**Import**.
+_Avoid_ : téléchargement, dump
+
 **Proxy** :
 Une reproduction non officielle d'une carte, déclarée comme telle dans ManaBox. Un proxy n'est pas
 un exemplaire : il n'entre jamais dans une collection, n'a pas de valeur et ne s'échange pas.

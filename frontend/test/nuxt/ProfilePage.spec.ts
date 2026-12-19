@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clearNuxtData } from '#app';
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
@@ -25,6 +25,7 @@ const { collectionService, tradeSettingsService } = vi.hoisted(() => ({
     getCollectionStats: vi.fn(),
     getBinders: vi.fn(),
     importCards: vi.fn(),
+    exportCollection: vi.fn(),
     getCardImport: vi.fn(),
     listCardImports: vi.fn(),
   },
@@ -224,5 +225,89 @@ describe('Profile page: import a ManaBox collection', () => {
     expect(collectionService.getBinders).toHaveBeenCalledTimes(1);
     expect(tradeSettingsService.getTradeBinders).toHaveBeenCalledTimes(1);
     expect(tradeSettingsService.getRarityFilters).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Profile page: export the collection to ManaBox', () => {
+  const downloads: { name: string; href: string }[] = [];
+  let blobs: Blob[] = [];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearNuxtData();
+    downloads.length = 0;
+    blobs = [];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 5, 23, 30));
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return 'blob:csv';
+    });
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloads.push({ name: this.download, href: this.href });
+    });
+    collectionService.getCollectionStats.mockResolvedValue(stats(12));
+    collectionService.getBinders.mockResolvedValue({ binders: [] });
+    collectionService.exportCollection.mockResolvedValue('Binder Name,Name\r\n');
+    tradeSettingsService.getTradeBinders.mockResolvedValue({ binders: [] });
+    tradeSettingsService.getRarityFilters.mockResolvedValue({ rarities: [] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('downloads the CSV under a file name dated with the local day', async () => {
+    const wrapper = await mountProfile();
+
+    await clickButton(wrapper, 'Exporter vers ManaBox');
+
+    expect(collectionService.exportCollection).toHaveBeenCalledTimes(1);
+    expect(downloads).toEqual([
+      { name: 'arcane-exchange-collection-2026-01-05.csv', href: 'blob:csv' },
+    ]);
+    expect(await blobs[0]!.text()).toBe('Binder Name,Name\r\n');
+    expect(blobs[0]!.type).toContain('text/csv');
+  });
+
+  it('disables the row while the export runs', async () => {
+    let finish: (csv: string) => void = () => {};
+    collectionService.exportCollection.mockReturnValue(
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const wrapper = await mountProfile();
+
+    await clickButton(wrapper, 'Exporter vers ManaBox');
+    const row = () => wrapper.findAll('button').find((b) => b.text().includes('Exporter vers'))!;
+    expect(row().attributes('disabled')).toBeDefined();
+    await row().trigger('click');
+    expect(collectionService.exportCollection).toHaveBeenCalledTimes(1);
+
+    finish('Binder Name\r\n');
+    await flushPromises();
+    expect(row().attributes('disabled')).toBeUndefined();
+    expect(downloads).toHaveLength(1);
+  });
+
+  it('shows a toast with the translated message when the export fails, and downloads nothing', async () => {
+    collectionService.exportCollection.mockRejectedValue({
+      data: { code: 'import_already_running' },
+    });
+    const { toasts } = useToast();
+    toasts.value = [];
+    const wrapper = await mountProfile();
+
+    await clickButton(wrapper, 'Exporter vers ManaBox');
+
+    expect(toasts.value.map((t) => t.message)).toEqual(['Un import est déjà en cours.']);
+    expect(downloads).toEqual([]);
+    const row = wrapper.findAll('button').find((b) => b.text().includes('Exporter vers'))!;
+    expect(row.attributes('disabled')).toBeUndefined();
   });
 });
