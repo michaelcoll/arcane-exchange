@@ -5,15 +5,15 @@ import type { CollectionEntryDetail } from '~/bindings/CollectionEntryDetail';
 import type { PriceHistoryEntry } from '~/bindings/PriceHistoryEntry';
 import type { RarityCode } from '~/bindings/RarityCode';
 import { NO_BINDER_LABEL } from '~/utils/card-criteria-url';
+import { PURCHASE_SPREAD_TEXT_CLASS } from '~/utils/purchase-spread';
 import { RARITY_COLOR_CLASS } from '~/utils/rarity';
 
 const NEUTRAL_ICON_COLOR_CLASS = 'text-[var(--ink-2)]';
 
-/** A collection or search card, or a card of a Trade, which has no rarity and no collection
- * entry: the set icon then stays neutral. The "in my collection" block follows the copies read
- * for the impression. */
+/** A collection or search card, or a card of a Trade, which has no rarity: the set icon then
+ * stays neutral. The "in my collection" block follows the copies read for the impression. */
 type DetailCard = Omit<CollectionCard, 'rarity_code' | 'collection_entry' | 'reserved'> &
-  Partial<Pick<CollectionCard, 'rarity_code' | 'collection_entry'>>;
+  Partial<Pick<CollectionCard, 'rarity_code'>>;
 
 const props = defineProps<{
   card: DetailCard;
@@ -70,23 +70,36 @@ const cardOffersTotal = ref(0);
 const cardOffersPending = ref(false);
 
 const copies = ref<CollectionEntryDetail[]>([]);
-// Whether the copies are still being read, were read, or could not be: the list item stands in for
-// them only while pending or after a failure, never after a read that found none.
-const copiesRead = ref<'pending' | 'read' | 'failed'>('pending');
+// The latest trend of the finish the card is not shown in; `null` until read, or when it could not be.
+const otherFinishTrend = ref<number | null>(null);
 
 // Apart from the price history and the offers: their failure must not hide the rest.
 const loadCopies = async (card: DetailCard) => {
   copies.value = [];
-  copiesRead.value = 'pending';
+  otherFinishTrend.value = null;
   try {
     const { entries } = await getImpressionEntries(card.set_code, card.collector_number);
     if (props.card !== card) return;
     copies.value = entries;
-    copiesRead.value = 'read';
+    if (entries.some((c) => c.foil !== card.foil)) void loadOtherFinishTrend(card);
   } catch (e) {
     if (props.card !== card) return;
-    copiesRead.value = 'failed';
     showError('Impossible de charger les binders', readApiError(e).message);
+  }
+};
+
+// Failure ignored on purpose: the rows of that finish then show no trend and no spread. The API gives
+// a trend of 0 when it is unknown: that is no trend either, never a 0 €.
+const loadOtherFinishTrend = async (card: DetailCard) => {
+  try {
+    const history = await getCardPriceHistory(card.set_code, card.collector_number, {
+      foil: !card.foil,
+      ...periodDateRange('30 j'),
+    });
+    if (props.card !== card) return;
+    otherFinishTrend.value = history.at(-1)?.trend || null;
+  } catch {
+    // The rows of that finish keep no trend: nothing else on the screen depends on this read.
   }
 };
 
@@ -140,26 +153,21 @@ watch(
 
 const cardVariation = computed(() => priceTrend(cardHistoryData.value).variation);
 
-// The summary covers every copy of the finish, whatever binder the list the card comes from is
-// filtered on, in every language; the list item stands in while the copies load, or when they
-// could not. A player who only has the other finish gets no figures.
-const listItemStandsIn = computed(() => copiesRead.value !== 'read');
-const owned = computed(() => {
-  const sameFinish = copies.value.filter((c) => c.foil === props.card.foil);
-  if (sameFinish.length === 0) {
-    return copies.value.length === 0 && listItemStandsIn.value ? props.card.collection_entry : null;
-  }
-  const quantity = sameFinish.reduce((sum, c) => sum + c.quantity, 0);
-  const priced = sameFinish.filter((c) => c.purchase_price != null);
-  const pricedQuantity = priced.reduce((sum, c) => sum + c.quantity, 0);
-  const paid = priced.reduce((sum, c) => sum + c.purchase_price! * c.quantity, 0);
-  return {
-    quantity,
-    purchase_price: pricedQuantity > 0 ? Math.floor(paid / pricedQuantity) : null,
-  };
-});
-const ownedSpread = computed(() =>
-  computePurchaseSpread(owned.value?.purchase_price, props.card.price_guide?.trend),
+// A neutral spread is darker than in the cell: the modal has no tag background to lift it.
+const SPREAD_COLOR_CLASS = {
+  ...PURCHASE_SPREAD_TEXT_CLASS,
+  par: 'text-slate-500 dark:text-slate-400',
+};
+
+// One row per copy; every amount is for one copy, whatever the quantity of the row.
+const rows = computed(() =>
+  copies.value.map((copy) => {
+    const trend =
+      copy.foil === props.card.foil
+        ? (props.card.price_guide?.trend ?? null)
+        : otherFinishTrend.value;
+    return { copy, trend, spread: computePurchaseSpread(copy.purchase_price, trend) };
+  }),
 );
 
 const onKeydown = (e: KeyboardEvent) => {
@@ -253,62 +261,60 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
           </div>
 
           <div
-            v-if="(listItemStandsIn && card.collection_entry) || copies.length > 0"
+            v-if="copies.length > 0"
             class="rounded-xl border border-slate-300 bg-black/5 px-3.5 py-3 dark:border-white/10 dark:bg-zinc-900/60"
           >
             <span
               class="text-2xs font-mono font-medium tracking-widest whitespace-nowrap text-slate-400 uppercase dark:text-slate-500"
               >Dans ma collection</span
             >
-            <dl v-if="owned" class="mt-2 flex flex-col gap-1.5 text-sm">
-              <div class="flex items-center justify-between gap-3">
-                <dt class="text-slate-500 dark:text-slate-400">Exemplaires</dt>
-                <dd class="font-mono font-semibold">×{{ owned.quantity }}</dd>
-              </div>
-              <div
-                v-if="owned.purchase_price != null"
-                class="flex items-center justify-between gap-3"
-              >
-                <dt class="text-slate-500 dark:text-slate-400">Prix d'achat</dt>
-                <dd class="font-mono font-semibold" data-testid="purchase-price">
-                  {{ formatPrice(owned.purchase_price) }}
-                </dd>
-              </div>
-              <div v-if="ownedSpread" class="flex items-center justify-between gap-3">
-                <dt class="text-slate-500 dark:text-slate-400">Écart depuis l'achat</dt>
-                <dd
-                  :class="[
-                    'font-mono font-semibold',
-                    ownedSpread.kind === 'loss' ? 'text-red-500 dark:text-red-400' : 'text-primary',
-                  ]"
-                >
-                  {{ ownedSpread.deltaCents >= 0 ? '+' : '−'
-                  }}{{ formatPrice(Math.abs(ownedSpread.deltaCents)) }} · {{ ownedSpread.abs }} %
-                </dd>
-              </div>
-            </dl>
-            <ul v-if="copies.length > 0" class="mt-3 flex flex-col gap-1.5 text-sm">
+            <ul class="mt-2 flex flex-col gap-2.5 text-sm">
               <li
-                v-for="copy in copies"
+                v-for="{ copy, trend, spread } in rows"
                 :key="copy.id"
                 data-testid="binder-entry"
-                class="flex items-center justify-between gap-3"
+                class="flex items-center gap-3"
               >
-                <span class="flex min-w-0 items-center gap-2">
-                  <Icon
-                    name="lucide:folder"
-                    :size="14"
-                    class="flex-none text-slate-400 dark:text-slate-500"
-                  />
-                  <span class="min-w-0 truncate text-slate-500 dark:text-slate-400">{{
-                    copy.binder?.name ?? NO_BINDER_LABEL
-                  }}</span>
-                  <span class="font-mono text-slate-400 dark:text-slate-500">{{
-                    copy.language_code.toUpperCase()
-                  }}</span>
-                  <CardFoilBadge v-if="copy.foil" />
+                <span
+                  class="border-primary/35 bg-primary/15 text-primary inline-grid min-w-12 flex-none place-items-center rounded-lg border px-2 py-1 font-mono text-xs font-bold whitespace-nowrap"
+                  >×{{ copy.quantity }}</span
+                >
+                <span class="flex min-w-0 flex-1 flex-col gap-1">
+                  <span class="flex min-w-0 items-center gap-1.5">
+                    <Icon
+                      name="lucide:folder"
+                      :size="13"
+                      class="shrink-0 text-slate-500 dark:text-slate-400"
+                    />
+                    <span class="truncate font-semibold">{{
+                      copy.binder?.name ?? NO_BINDER_LABEL
+                    }}</span>
+                  </span>
+                  <span
+                    class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400"
+                  >
+                    <CardFoilBadge v-if="copy.foil" />
+                    <span
+                      class="text-2xs rounded-md border border-slate-300 px-1.5 py-px font-mono font-bold dark:border-white/20"
+                      >{{ copy.language_code.toUpperCase() }}</span
+                    >
+                    <span v-if="copy.purchase_price != null" class="font-mono whitespace-nowrap"
+                      >payé {{ formatPrice(copy.purchase_price) }}</span
+                    >
+                  </span>
                 </span>
-                <span class="font-mono font-semibold">×{{ copy.quantity }}</span>
+                <span class="flex flex-none flex-col items-end gap-0.5 font-mono">
+                  <span v-if="trend != null" class="font-semibold" data-testid="entry-trend">{{
+                    formatPrice(trend)
+                  }}</span>
+                  <span
+                    v-if="spread"
+                    :class="['text-xs', SPREAD_COLOR_CLASS[spread.kind]]"
+                    data-testid="entry-spread"
+                    >{{ spread.deltaCents >= 0 ? '+' : '−'
+                    }}{{ formatPrice(Math.abs(spread.deltaCents)) }}</span
+                  >
+                </span>
               </li>
             </ul>
           </div>
