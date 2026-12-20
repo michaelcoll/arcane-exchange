@@ -172,17 +172,6 @@ package enum CollectionCopy {
         count > 1 ? "\(count) offres" : "\(count) offre"
     }
 
-    /// Shown where a card has no offer: the "Offres" section and screen.
-    package static let noOffers = "Personne d'autre ne propose cette carte pour l'instant."
-
-    /// "2 disponibles · 1 réservée" — the "Offres" section header, which splits the
-    /// copies that can be asked for from those already locked into an accepted trade.
-    package static func offerAvailability(available: Int, reserved: Int) -> String {
-        let head = available > 1 ? "\(available) disponibles" : "\(available) disponible"
-        guard reserved > 0 else { return head }
-        return reserved > 1 ? "\(head) · \(reserved) réservées" : "\(head) · \(reserved) réservée"
-    }
-
     /// The value on the "Raretés" row of the filter menu: nothing picked means no restriction,
     /// so it reads "Toutes" rather than "0".
     package static func raritySelection(selected: Int) -> String {

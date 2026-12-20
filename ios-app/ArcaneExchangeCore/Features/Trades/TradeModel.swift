@@ -233,8 +233,8 @@ package extension TradeCard {
     }
 }
 
-/// Pushed onto whichever stack opens a trade — the Échanges list today, the offers screen
-/// when starting one from a card.
+/// Pushed onto whichever stack opens a trade — the Échanges list, or the card screen when
+/// starting one from an offer.
 package struct TradeDetailRoute: Hashable {
     package let id: String
     package let partnerUsername: String

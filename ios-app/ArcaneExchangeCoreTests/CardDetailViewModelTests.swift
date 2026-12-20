@@ -5,22 +5,74 @@ import Testing
 
 @MainActor
 struct CardDetailViewModelTests {
-    @Test func loadsThePreviewAndTheTotalOfOffers() async {
+    @Test func loadsOnePageOfTwentyOffersAndTheTotal() async {
         let api = FakeAPI()
         var query: Operations.get_card_offers.Input.Query?
         api.onGetCardOffers = { input in
             query = input.query
-            return offersPage([offer("a"), offer("b"), offer("c")], total: 12, pageSize: 3)
+            return offersPage([offer("a"), offer("b"), offer("c")], total: 32)
         }
         let model = CardDetailViewModel(card: testCard(), api: api)
 
         await model.loadOffers()
 
-        #expect(model.offers == .loaded(preview: [offer("a"), offer("b"), offer("c")], total: 12))
+        #expect(model.offers == .loaded(offers: [offer("a"), offer("b"), offer("c")], total: 32))
         #expect(query?.page == 0)
-        #expect(query?.page_size == 3)
+        #expect(query?.page_size == 20)
         #expect(query?.language_code == nil)
         #expect(query?.foil == nil)
+    }
+
+    @Test func placesReservedOffersLastKeepingThePriceOrderInEachGroup() async {
+        let api = FakeAPI()
+        api.onGetCardOffers = { _ in
+            offersPage([offer("a", reserved: true), offer("b"), offer("c", reserved: true), offer("d")], total: 4)
+        }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadOffers()
+
+        #expect(model.offers == .loaded(
+            offers: [offer("b"), offer("d"), offer("a", reserved: true), offer("c", reserved: true)],
+            total: 4
+        ))
+        #expect(model.hasReservedOffer)
+    }
+
+    @Test func explainsNothingWhenNoOfferIsReserved() async {
+        let api = FakeAPI()
+        api.onGetCardOffers = { _ in offersPage([offer("a")], total: 1) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadOffers()
+
+        #expect(!model.hasReservedOffer)
+    }
+
+    @Test func hidesTheOffersWhileLoadingAndWithoutAnyOffer() async {
+        let api = FakeAPI()
+        api.onGetCardOffers = { _ in offersPage([], total: 0) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+        #expect(model.offers == .loading)
+
+        await model.loadOffers()
+
+        #expect(model.offers == .loaded(offers: [], total: 0))
+    }
+
+    @Test func showsTheOffersOnceLoaded() async {
+        let api = FakeAPI()
+        api.onGetCardOffers = { _ in offersPage([offer("a")], total: 1) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadOffers()
+
+        guard case let .loaded(offers, total) = model.offers else {
+            Issue.record("the offers did not load")
+            return
+        }
+        #expect(offers.count == 1)
+        #expect(total == 1)
     }
 
     @Test func failsTheOffersWhenTheServerIsUnreachable() async {
@@ -31,6 +83,30 @@ struct CardDetailViewModelTests {
         await model.loadOffers()
 
         #expect(model.offers == .failed)
+        #expect(!model.hasReservedOffer)
+    }
+
+    @Test func resolvesTheSetName() async {
+        let api = FakeAPI()
+        api.onGetSet = { _ in .ok(.init(body: .json(.init(code: "FIN", name: "Final Fantasy")))) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+        #expect(model.setName == "FIN")
+
+        await model.loadSetName()
+
+        #expect(model.setName == "Final Fantasy")
+        #expect(model.isSetKnown)
+    }
+
+    @Test func keepsTheSetCodeWhenTheLookupFails() async {
+        let api = FakeAPI()
+        api.onGetSet = { _ in throw APIError(code: "set_not_found", status: 404) }
+        let model = CardDetailViewModel(card: testCard(), api: api)
+
+        await model.loadSetName()
+
+        #expect(model.setName == "FIN")
+        #expect(!model.isSetKnown)
     }
 
     @Test func saysThereIsNotEnoughDataWhenTheCardIsUnknown() async {
@@ -483,13 +559,13 @@ struct CardDetailViewModelTests {
     @Test func aFailingSectionLeavesTheOthersIntact() async {
         let api = FakeAPI()
         api.onGetImpressionCollectionEntries = { _ in throw APIError(code: "internal", status: 500) }
-        api.onGetCardOffers = { _ in offersPage([offer("a")], total: 1, pageSize: 3) }
+        api.onGetCardOffers = { _ in offersPage([offer("a")], total: 1) }
         let model = CardDetailViewModel(card: testCard(), api: api)
 
         await model.loadCollection()
         await model.loadOffers()
 
-        #expect(model.offers == .loaded(preview: [offer("a")], total: 1))
+        #expect(model.offers == .loaded(offers: [offer("a")], total: 1))
     }
 
     @Test func startsATradeThroughTheSharedOpeningModule() async {

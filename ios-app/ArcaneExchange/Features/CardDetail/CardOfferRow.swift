@@ -1,10 +1,10 @@
 import ArcaneExchangeCore
 import SwiftUI
 
-/// One offer (`IRow` in the mockup), shared by the card screen's short offers list
-/// and the full "Offres" screen: avatar, handle, then quantity · language · "✦ Foil" when foil ·
-/// price on the secondary line, and either an "Échanger" pill or the lock of a copy already reserved by someone
-/// else's accepted trade.
+/// One offer (`IRow` in the mockup), laid out like a "Dans ma collection" row: avatar, then the
+/// handle over the foil and language tags and `×quantity`, the price large on the right (nothing
+/// without a known price), and either an "Échanger" pill or the lock of an offer reserved by
+/// someone else's accepted trade. A reserved row is dimmed, its lock apart, and does not react.
 ///
 /// The whole row is the button, not just the pill — the mockup draws the pill as the affordance
 /// but a thumb-sized target beats a 70-point one. The pill is therefore decoration, not a
@@ -27,50 +27,43 @@ struct CardOfferRow: View {
 
     private var content: some View {
         HStack(spacing: 12) {
-            PlayerAvatar(username: offer.owner_username, size: 34)
-            VStack(alignment: .leading, spacing: 3) {
-                UsernameLabel(username: offer.owner_username)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                subtitle
+            HStack(spacing: 12) {
+                PlayerAvatar(username: offer.owner_username, size: 34)
+                VStack(alignment: .leading, spacing: 5) {
+                    UsernameLabel(username: offer.owner_username)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    tags
+                }
+                Spacer(minLength: 8)
+                if let price = offer.selling_price {
+                    Text(Price.euros(cents: Int(price)))
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(Palette.primary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .layoutPriority(1)
+                }
             }
-            Spacer(minLength: 8)
+            .opacity(offer.reserved ? 0.5 : 1)
             trailing
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 12)
         .contentShape(Rectangle())
     }
 
-    private var subtitle: some View {
-        HStack(spacing: 5) {
-            Text("×\(offer.quantity)")
-            separator
-            Text(offer.language_code.uppercased())
+    private var tags: some View {
+        HStack(spacing: 6) {
             if offer.foil {
-                separator
-                Text("✦ Foil")
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Palette.secondary)
+                FoilTag()
             }
-            if let price = offer.selling_price {
-                separator
-                Text(Price.euros(cents: Int(price)))
-                    .fontWeight(.semibold)
-                    .foregroundStyle(offer.reserved ? Color.secondary : Palette.primary)
-            }
-            if offer.reserved {
-                separator
-                Text("réservée")
-                    .foregroundStyle(Palette.secondary)
-            }
+            LanguageTag(code: offer.language_code)
+            Text("×\(offer.quantity)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
-        .font(.caption.monospacedDigit())
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-    }
-
-    private var separator: some View {
-        Text("·").foregroundStyle(.tertiary)
     }
 
     @ViewBuilder private var trailing: some View {
@@ -84,10 +77,12 @@ struct CardOfferRow: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(Palette.primary.opacity(0.12), in: Capsule())
+                .fixedSize()
         } else if offer.reserved {
             Image(systemName: "lock.fill")
                 .font(.footnote)
                 .foregroundStyle(Palette.secondary)
+                .accessibilityLabel("Réservée")
         }
     }
 }
@@ -124,6 +119,32 @@ struct CardOfferRow: View {
             offer: .init(
                 foil: false, language_code: "EN", owner_username: "mono_black_max",
                 quantity: 1, reserved: true, selling_price: 2880
+            ),
+            isStarting: false,
+            action: nil
+        )
+    }
+}
+
+#Preview("Foil") {
+    List {
+        CardOfferRow(
+            offer: .init(
+                foil: true, language_code: "FR", owner_username: "un_pseudo_vraiment_beaucoup_trop_long_pour_la_ligne",
+                quantity: 3, reserved: false, selling_price: 12490
+            ),
+            isStarting: false,
+            action: {}
+        )
+    }
+}
+
+#Preview("Foil réservée") {
+    List {
+        CardOfferRow(
+            offer: .init(
+                foil: true, language_code: "FR", owner_username: "mono_black_max",
+                quantity: 1, reserved: true, selling_price: 11800
             ),
             isStarting: false,
             action: nil

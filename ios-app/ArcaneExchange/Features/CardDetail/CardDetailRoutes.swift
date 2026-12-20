@@ -2,13 +2,9 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
-/// Routes pushed onto whichever `NavigationStack` shows a card. Both carry the card's base
+/// Route pushed onto whichever `NavigationStack` shows a card. It carries the card's base
 /// info only: whatever is private to the player is loaded by the screen itself.
 struct CardDetailRoute: Hashable {
-    let card: CardBaseInfo
-}
-
-struct CardOffersRoute: Hashable {
     let card: CardBaseInfo
 }
 
@@ -20,7 +16,6 @@ private struct CardBrowsingDestinations: ViewModifier {
         content
             .navigationDestination(for: SearchResultsRoute.self) { SearchResultsView(route: $0, api: api) }
             .navigationDestination(for: CardDetailRoute.self) { CardDetailView(card: $0.card, api: api) }
-            .navigationDestination(for: CardOffersRoute.self) { CardOffersView(card: $0.card, api: api) }
             .purchaseDetailDestination()
     }
 }
@@ -43,7 +38,7 @@ extension View {
 }
 
 extension View {
-    /// Registers the card-browsing chain — a player or free-text search, a card, its offers,
+    /// Registers the card-browsing chain — a player or free-text search, a card,
     /// the purchase a card was opened in — on the enclosing `NavigationStack`.
     ///
     /// Shared by the Rechercher and Échanges tabs, which both reach it. The Collection tab

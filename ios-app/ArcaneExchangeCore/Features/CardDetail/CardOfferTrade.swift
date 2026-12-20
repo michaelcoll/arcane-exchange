@@ -7,8 +7,7 @@ import Foundation
 /// hands back the active trade) and `POST /trades/{id}/cards` is idempotent too, so every
 /// tap asks the server and nothing is remembered here.
 ///
-/// Shared by the card screen's short offers list and the full "Offres" screen, which
-/// both offer the same "Échanger" button on an offer row.
+/// Used by the "Échanger" button of an offer row on the card screen.
 @MainActor
 @Observable
 package final class CardOfferTrade {

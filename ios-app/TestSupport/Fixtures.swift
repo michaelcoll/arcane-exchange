@@ -53,6 +53,6 @@ func offer(
     Components.Schemas.CardOfferResponse(foil: foil, language_code: language, owner_username: owner, quantity: 1, reserved: reserved, selling_price: 500)
 }
 
-func offersPage(_ items: [Components.Schemas.CardOfferResponse], total: Int64, pageSize: Int32 = 20) -> Operations.get_card_offers.Output {
-    .ok(.init(body: .json(.init(items: items, page: 0, page_size: pageSize, total: total))))
+func offersPage(_ items: [Components.Schemas.CardOfferResponse], total: Int64) -> Operations.get_card_offers.Output {
+    .ok(.init(body: .json(.init(items: items, page: 0, page_size: 20, total: total))))
 }

@@ -3,10 +3,9 @@ import Foundation
 
 /// Backs `CardDetailView`. It opens with the card's `CardBaseInfo` and loads each section on
 /// its own, so one failing never touches the others: the chart's price history (the price
-/// guide is its last point), the first few players offering the card — the mockup shows three
-/// of them inline before the link to the full list — and the player's copies ("Dans ma
-/// collection") and the sealed products it was opened in ("Ouverte dans"), which the screen
-/// hides when there are none or the read failed.
+/// guide is its last point), the cheapest offers — one page, reserved offers last — and the
+/// player's copies ("Dans ma collection") and the sealed products it was opened in ("Ouverte
+/// dans"), which the screen hides when there are none or the read failed.
 @MainActor
 @Observable
 package final class CardDetailViewModel {
@@ -19,16 +18,16 @@ package final class CardDetailViewModel {
         case failed
     }
 
-    /// The inline offers list. `total` is the whole count of offers behind the section header,
-    /// not the handful of rows shown.
+    /// The offers list. `offers` is the page shown, available ones first; `total` is the whole
+    /// count of offers behind the section header, which may exceed the page.
     package enum OffersState: Equatable {
         case loading
-        case loaded(preview: [CardOffer], total: Int)
+        case loaded(offers: [CardOffer], total: Int)
         case failed
     }
 
-    /// How many offers the card screen shows before "Voir toutes les offres".
-    package static let previewCount = 3
+    /// How many offers the card screen shows: a single page, the cheapest first.
+    package static let offersPageSize = 20
 
     package let card: CardBaseInfo
     package private(set) var history: HistoryState = .loading
@@ -99,6 +98,11 @@ package final class CardDetailViewModel {
         collection.reserved(foil: card.foil) > 0
     }
 
+    /// Whether a shown offer is reserved, which the section explains under its rows.
+    package var hasReservedOffer: Bool {
+        if case let .loaded(offers, _) = offers { offers.contains(where: \.reserved) } else { false }
+    }
+
     /// "Ouverte dans" shows as soon as a sealed product has the card in its content.
     package var showsOpenedIn: Bool {
         !openedIn.isEmpty
@@ -144,7 +148,8 @@ package final class CardDetailViewModel {
         }
     }
 
-    /// Loads just the cheapest few offers; the header count comes from the page's `total`.
+    /// Loads the cheapest page of offers and sinks the reserved ones to the end, keeping the price
+    /// order inside each group; the header count comes from the page's `total`.
     package func loadOffers() async {
         do {
             let page = try await api.get_card_offers(
@@ -153,10 +158,13 @@ package final class CardDetailViewModel {
                     collector_number: card.collectorNumber,
                     sort_by: .selling_price,
                     page: 0,
-                    page_size: Int32(Self.previewCount)
+                    page_size: Int32(Self.offersPageSize)
                 )
             ).ok.body.json
-            offers = .loaded(preview: page.items, total: Int(page.total))
+            offers = .loaded(
+                offers: page.items.filter { !$0.reserved } + page.items.filter(\.reserved),
+                total: Int(page.total)
+            )
         } catch {
             offers = .failed
         }

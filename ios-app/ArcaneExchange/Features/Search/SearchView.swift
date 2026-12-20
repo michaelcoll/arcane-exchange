@@ -24,8 +24,8 @@ struct SearchView: View {
     }
 
     /// Heterogeneous on purpose: the stack pushes `SearchResultsRoute`, then from the results
-    /// grid a `CardDetailRoute`, then a `CardOffersRoute`. A typed `[SearchResultsRoute]` path
-    /// would silently swallow the latter two.
+    /// grid a `CardDetailRoute`. A typed
+    /// `[SearchResultsRoute]` path would silently swallow the latter.
     @State private var path = NavigationPath()
 
     var body: some View {
