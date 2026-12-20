@@ -32,18 +32,9 @@ package enum PurchaseCopy {
         }
     }
 
-    /// "Type · Set", what a sealed product without a name is called; "Set · 4 × FR · Foil" for
-    /// the copies of a single card.
-    package static func kind(of purchase: Purchase) -> String {
-        if let card = purchase.card {
-            let parts: [String?] = [
-                card.set.name,
-                "\(purchase.quantity ?? 0) × \(card.language_code)",
-                purchase.foil == true ? "Foil" : nil
-            ]
-            return parts.compactMap(\.self).joined(separator: " · ")
-        }
-        return [purchase.product_type.map(label(for:)), purchase.set?.name]
+    /// "Type · Set", what a sealed product without a name is called.
+    private static func kind(of purchase: Purchase) -> String {
+        [purchase.product_type.map(label(for:)), purchase.set?.name]
             .compactMap(\.self)
             .joined(separator: " · ")
     }
@@ -64,13 +55,6 @@ package enum PurchaseCopy {
             return name
         }
         return label(for: type)
-    }
-
-    /// The date, preceded by what describes the purchase when the title does not: "Type · Set"
-    /// under the player's own name, the copies under the name of a card.
-    package static func subtitle(of purchase: Purchase) -> String {
-        let date = PurchaseDate.display(purchase.purchased_on)
-        return purchase.name == nil && purchase.card == nil ? date : "\(kind(of: purchase)) · \(date)"
     }
 
     /// How a sealed product reads in a list to pick from: its name, else "Type · Set", then its
