@@ -177,7 +177,7 @@ struct CardDetailViewModelTests {
         await model.loadCollection()
 
         #expect(!model.showsCollection)
-        #expect(model.ownedFigures == nil)
+        #expect(model.ownedRows.isEmpty)
     }
 
     @Test func proposesTheAdditionWhenTheDisplayedFinishHasNoEntry() async {
@@ -216,24 +216,17 @@ struct CardDetailViewModelTests {
         #expect(model.collection.entries.map(\.language_code) == ["JA"])
     }
 
-    @Test func figuresAndReservationCoverEveryLanguageOfTheDisplayedFinish() async {
+    @Test func reservationCoversEveryLanguageOfTheDisplayedFinish() async {
         let api = FakeAPI()
         answer(
             api,
-            [
-                entry("fr", quantity: 1, purchase: 1000, language: "FR"),
-                entry("en", quantity: 3, purchase: 400, language: "EN"),
-                entry("ja-foil", foil: true, quantity: 5, purchase: 9000, language: "JA"),
-            ],
+            [entry("fr", language: "FR"), entry("en", language: "EN"), entry("ja-foil", foil: true, language: "JA")],
             reservedNormal: 2
         )
         let model = CardDetailViewModel(card: testCard(foil: false), api: api)
 
         await model.loadCollection()
 
-        #expect(model.ownedFigures?.quantity == 4)
-        // (1 × 1000 + 3 × 400) / 4
-        #expect(model.ownedFigures?.purchaseCents == 550)
         #expect(model.isReserved)
     }
 
@@ -300,33 +293,129 @@ struct CardDetailViewModelTests {
 
         #expect(model.showsCollection)
         #expect(model.collection.entries.map(\.id) == ["f"])
-        #expect(model.ownedFigures == nil)
     }
 
-    @Test func figuresAreThoseOfTheDisplayedFinishAndListShowsEveryEntry() async {
+    @Test func listsOneRowPerEntryInTheOrderRead() async {
         let api = FakeAPI()
         answer(api, [entry("n", quantity: 2, purchase: 500), entry("f", foil: true, quantity: 4, purchase: 900)])
         let model = CardDetailViewModel(card: testCard(foil: true), api: api)
 
         await model.loadCollection()
 
-        #expect(model.ownedFigures?.quantity == 4)
-        #expect(model.ownedFigures?.purchaseCents == 900)
-        #expect(model.collection.entries.count == 2)
+        #expect(model.ownedRows.map(\.id) == ["n", "f"])
     }
 
-    @Test func measuresTheSpreadAgainstTheTrendOfTheHistory() async {
-        let api = FakeAPI()
-        answer(api, [entry("n", quantity: 1, purchase: 500)])
-        api.onGetCardPriceHistory = { _ in
-            .ok(.init(body: .json([PriceHistoryEntry(avg: 850, date: "2026-08-01", low: 800, trend: 1000)])))
+    private func answerTrends(_ api: FakeAPI, normal: Int64?, foil: Int64?, reads: ((Bool) -> Void)? = nil) {
+        api.onGetCardPriceHistory = { input in
+            reads?(input.query.foil ?? false)
+            guard let trend = input.query.foil == true ? foil : normal else { throw APIError(code: nil, status: 500) }
+            return .ok(.init(body: .json([PriceHistoryEntry(avg: trend, date: "2026-08-01", low: trend, trend: trend)])))
         }
-        let model = CardDetailViewModel(card: testCard(), api: api)
+    }
+
+    @Test func eachRowTakesTheTrendOfItsOwnFinish() async {
+        let api = FakeAPI()
+        answer(api, [entry("n", purchase: 500), entry("f", foil: true, purchase: 500)])
+        answerTrends(api, normal: 1000, foil: 3000)
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+
+        await model.loadHistory()
+        await model.loadCollection()
+
+        #expect(model.ownedRows.map(\.trend) == [Price.euros(cents: 1000), Price.euros(cents: 3000)])
+        #expect(model.ownedRows.map { $0.spread?.kind } == [.gain, .gain])
+    }
+
+    @Test func eachRowKeepsItsTrendWhateverTheOrderOfTheReads() async {
+        let api = FakeAPI()
+        answer(api, [entry("n", purchase: 500), entry("f", foil: true, purchase: 500)])
+        answerTrends(api, normal: 1000, foil: 3000)
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
 
         await model.loadCollection()
+        #expect(model.ownedRows.map(\.trend) == [nil, Price.euros(cents: 3000)])
         await model.loadHistory()
 
-        #expect(model.ownedFigures?.spread?.kind == .gain)
+        #expect(model.ownedRows.map(\.trend) == [Price.euros(cents: 1000), Price.euros(cents: 3000)])
+    }
+
+    @Test func doesNotReadTheOtherFinishWhenThePlayerOnlyHasTheDisplayedOne() async {
+        let api = FakeAPI()
+        answer(api, [entry("n")])
+        var reads: [Bool] = []
+        answerTrends(api, normal: 1000, foil: 3000) { reads.append($0) }
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+
+        await model.loadCollection()
+
+        #expect(reads.isEmpty)
+    }
+
+    @Test func leavesTheRowsOfTheOtherFinishWithoutTrendWhenItsReadFails() async {
+        let api = FakeAPI()
+        answer(api, [entry("n", purchase: 500), entry("f", foil: true, purchase: 500)])
+        answerTrends(api, normal: 1000, foil: nil)
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+
+        await model.loadHistory()
+        await model.loadCollection()
+
+        #expect(model.collection.isLoaded)
+        #expect(model.ownedRows.map(\.trend) == [Price.euros(cents: 1000), nil])
+        #expect(model.ownedRows[1].spread == nil)
+        #expect(model.ownedRows[1].paid != nil)
+    }
+
+    @Test func leavesRowsWithoutTrendOrSpreadWhenTheLastPointOfTheirFinishIsZero() async {
+        let api = FakeAPI()
+        answer(api, [entry("n", purchase: 500), entry("f", foil: true, purchase: 500)])
+        answerTrends(api, normal: 0, foil: 0)
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+
+        await model.loadHistory()
+        await model.loadCollection()
+
+        #expect(model.ownedRows.map(\.trend) == [nil, nil])
+        #expect(model.ownedRows.map(\.spread) == [nil, nil])
+        #expect(model.ownedRows.allSatisfy { $0.paid != nil })
+        #expect(model.priceGuide?.trend == 0)
+    }
+
+    @Test func aLateFailedReadDoesNotEraseTheTrendOfTheOtherFinish() async {
+        let api = FakeAPI()
+        answer(api, [entry("n", purchase: 500), entry("f", foil: true, purchase: 500)])
+        nonisolated(unsafe) var reads = 0
+        api.onGetCardPriceHistory = { _ in
+            reads += 1
+            let isFirst = reads == 1
+            await Task.yield()
+            guard isFirst else { throw APIError(code: nil, status: 500) }
+            return .ok(.init(body: .json([PriceHistoryEntry(avg: 3000, date: "2026-08-01", low: 3000, trend: 3000)])))
+        }
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+
+        async let first: Void = model.loadCollection()
+        async let second: Void = model.loadCollection()
+        _ = await (first, second)
+
+        #expect(reads == 2)
+        #expect(model.ownedRows.last?.trend == Price.euros(cents: 3000))
+    }
+
+    @Test func readsTheTrendOfTheOtherFinishAfterAnAdditionBringsItIn() async {
+        let api = FakeAPI()
+        answer(api, [entry("n")])
+        var reads: [Bool] = []
+        answerTrends(api, normal: 1000, foil: 3000) { reads.append($0) }
+        let model = CardDetailViewModel(card: testCard(foil: false), api: api)
+        await model.loadCollection()
+        #expect(reads.isEmpty)
+
+        answer(api, [entry("n"), entry("f", foil: true, purchase: 1000)])
+        await model.loadCollection()
+
+        #expect(reads == [true])
+        #expect(model.ownedRows.last?.trend == Price.euros(cents: 3000))
     }
 
     @Test func isReservedWhenTheDisplayedFinishHasReservedCopies() async {

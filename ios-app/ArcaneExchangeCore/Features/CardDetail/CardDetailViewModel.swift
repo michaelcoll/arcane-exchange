@@ -41,6 +41,10 @@ package final class CardDetailViewModel {
     /// each write of the entry sheet.
     package let collection: CollectionEntriesViewModel
 
+    /// The last trend of the finish that is not displayed, in cents; `nil` until read, when the
+    /// player has no copy of it and when the read failed.
+    private var otherFinishTrendCents: Int?
+
     /// The sealed products the card came out of, most recent first; empty while they load, when
     /// there are none and when the read failed.
     package private(set) var openedIn: [Purchase] = []
@@ -78,14 +82,16 @@ package final class CardDetailViewModel {
         collection.isLoaded && collection.entries.isEmpty
     }
 
-    /// The figures of the displayed finish, at the trend of the history; `nil` when the player
-    /// only has the other finish.
-    package var ownedFigures: OwnedCopiesFigures? {
-        OwnedCopiesFigures(
-            entries: collection.entries,
-            foil: card.foil,
-            trendCents: priceGuide?.trend.map(Int.init)
-        )
+    /// One row per entry, each at the trend of its own finish: the displayed finish takes the
+    /// price guide's, the other one its own read. Derived on each access, so the rows are right
+    /// whichever of the history and the entries answers first.
+    package var ownedRows: [OwnedEntryRow] {
+        collection.entries.map { entry in
+            OwnedEntryRow(
+                entry: entry,
+                trendCents: entry.foil == card.foil ? priceGuide?.trend.map(Int.init) : otherFinishTrendCents
+            )
+        }
     }
 
     /// Whether copies of the displayed finish are committed to an accepted trade.
@@ -116,8 +122,18 @@ package final class CardDetailViewModel {
         }
     }
 
+    /// Reads the entries, then the trend of the other finish when the player owns a copy of it. The
+    /// need is judged on each read: an addition or an edit may bring that finish in.
     package func loadCollection() async {
         await collection.load()
+        guard otherFinishTrendCents == nil, collection.entries.contains(where: { $0.foil != card.foil }) else {
+            return
+        }
+        // A failed read leaves those rows without trend or spread, and is tried again at the next read.
+        // Only an answer is kept: two reads can overlap, and a late failure must not erase a trend.
+        if let trend = await api.latestTrendCents(of: card, foil: !card.foil) {
+            otherFinishTrendCents = trend
+        }
     }
 
     /// Resolves the human-readable set name. A failure just keeps showing the code.
