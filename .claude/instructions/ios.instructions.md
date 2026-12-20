@@ -38,7 +38,7 @@ code : [CODING_STANDARDS.md](../../CODING_STANDARDS.md) › iOS.
   `public` (ADR-0021).
 - `ArcaneExchangeCoreTests/` is the only test target: it tests `ArcaneExchangeCore/` and runs with no host app (no
   `TEST_HOST`), so nothing in it can `@testable import ArcaneExchange`. Logic worth testing never stays in a screen
-  file: it goes into `ArcaneExchangeCore/` (`AppRouter`, `OwnedEntryLabel`, `AccountIdentity`…). `TestSupport/`
+  file: it goes into `ArcaneExchangeCore/` (`AppRouter`, `OwnedEntryRow`, `AccountIdentity`…). `TestSupport/`
   (`FakeAPI`, fixtures) is compiled into the bundle: write its fixtures against `APIClient` types.
 - A test never reads `Bundle.main` in `ArcaneExchangeCoreTests`: it is the test runner, not the app. Resources
   resolve in `Palette.bundle`; `AppConfig` and `SharedContainer` take an injected `info:` dictionary.

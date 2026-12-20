@@ -36,9 +36,7 @@ struct CardDetailView: View {
                 }
                 if model.showsCollection {
                     CardOwnedCopies(
-                        figures: model.ownedFigures,
-                        trendCents: model.priceGuide?.trend.map(Int.init),
-                        entries: model.collection,
+                        rows: model.ownedRows,
                         onEdit: { entrySheet = .edit($0) }
                     )
                 }
@@ -99,6 +97,10 @@ struct CardDetailView: View {
     private var notInCollection: some View {
         CardDetailGroup(header: "Dans ma collection") {
             HStack(spacing: 12) {
+                Image(systemName: "square.stack")
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Pas encore dans ta collection")
                         .font(.subheadline.weight(.semibold))
@@ -108,6 +110,7 @@ struct CardDetailView: View {
                 }
                 Spacer(minLength: 12)
                 Button("Ajouter") { entrySheet = .add }
+                    .buttonStyle(.borderedProminent)
             }
             .padding(.vertical, 12)
         }

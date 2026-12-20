@@ -235,11 +235,7 @@ package final class CollectionEntrySheetViewModel {
     package func loadMissingTrends() async {
         guard case let .add(card) = mode else { return }
         for foil in [false, true] where trends[foil] == nil {
-            guard let entries = try? await api.get_card_price_history(
-                path: .init(set_code: card.setCode, collector_number: card.collectorNumber),
-                query: .init(foil: foil)
-            ).ok.body.json else { continue }
-            trends[foil] = PriceHistorySeries.latest(in: entries).map { Int(clamping: $0.trend) }
+            trends[foil] = await api.latestTrendCents(of: card, foil: foil)
         }
     }
 

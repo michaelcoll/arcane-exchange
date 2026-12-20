@@ -87,3 +87,16 @@ package enum PriceHistorySeries {
         }
     }
 }
+
+package extension APIProtocol {
+    /// The trend of the last point of the price history of a finish, in cents; `nil` when the read
+    /// failed or the history has no point. The API gives 0 for a trend it does not know: this
+    /// returns it as is.
+    func latestTrendCents(of card: CardBaseInfo, foil: Bool) async -> Int? {
+        guard let entries = try? await get_card_price_history(
+            path: .init(set_code: card.setCode, collector_number: card.collectorNumber),
+            query: .init(foil: foil)
+        ).ok.body.json else { return nil }
+        return PriceHistorySeries.latest(in: entries).map { Int(clamping: $0.trend) }
+    }
+}

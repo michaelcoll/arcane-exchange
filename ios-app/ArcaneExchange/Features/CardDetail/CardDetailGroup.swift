@@ -19,33 +19,11 @@ struct CardDetailGroup<Content: View>: View {
     }
 }
 
-struct CardDetailRow<Trailing: View>: View {
-    let title: String
-    @ViewBuilder let trailing: Trailing
-
-    init(_ title: String, @ViewBuilder trailing: () -> Trailing) {
-        self.title = title
-        self.trailing = trailing()
-    }
-
-    var body: some View {
-        HStack {
-            Text(title)
-            Spacer(minLength: 12)
-            trailing
-                .fontWeight(.medium)
-                .monospacedDigit()
-        }
-        .font(.subheadline)
-        .padding(.vertical, 12)
-    }
-}
-
 #Preview {
     CardDetailGroup(header: "Dans ma collection") {
-        CardDetailRow("Exemplaires") { Text("×2") }
-        Divider()
-        CardDetailRow("Prix d'achat") { Text("9,80 €") }
+        Text("Exemplaires")
+            .font(.subheadline)
+            .padding(.vertical, 12)
     }
     .padding()
 }
