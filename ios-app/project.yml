@@ -30,7 +30,7 @@ packages:
     from: 1.0.0
   Nuke:
     url: https://github.com/kean/Nuke
-    from: 13.2.0
+    from: 14.0.0
 
 targets:
   ArcaneExchange:
