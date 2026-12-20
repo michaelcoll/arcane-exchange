@@ -31,8 +31,6 @@ func purchase(
 func singleCardPurchase(
     _ id: String,
     card: String = "Gobelin",
-    foil: Bool = false,
-    quantity: Int32 = 4,
     cents: Int32 = 800,
     on day: String = "2026-11-13"
 ) -> Purchase {
@@ -44,11 +42,11 @@ func singleCardPurchase(
             name: card,
             set: .init(code: "FDN", name: "Foundations")
         ),
-        foil: foil,
+        foil: false,
         id: id,
         kind: .single_card,
         purchased_on: day,
-        quantity: quantity
+        quantity: 4
     )
 }
 

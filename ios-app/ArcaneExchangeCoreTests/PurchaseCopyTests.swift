@@ -26,10 +26,9 @@ struct PurchaseCopyTests {
     }
 
     @Test func anUnnamedProductIsCalledByItsTypeAndSet() {
-        let product = purchase("1", type: .DISPLAY, set: ("ECL", "Lorwyn Eclipsed"), on: "2026-11-13")
+        let product = purchase("1", type: .DISPLAY, set: ("ECL", "Lorwyn Eclipsed"))
 
         #expect(PurchaseCopy.title(of: product) == "Display · Lorwyn Eclipsed")
-        #expect(PurchaseCopy.subtitle(of: product) == "13 nov. 2026")
     }
 
     @Test(arguments: [
@@ -63,13 +62,6 @@ struct PurchaseCopyTests {
         #expect(PurchaseCopy.title(of: booster) == "Mon booster")
     }
 
-    @Test func aNamedProductShowsItsNameAndKeepsTheTypeAndSetBelow() {
-        let product = purchase("1", type: .PRECONSTRUCTED_DECK, name: "Deck Bleu", on: "2026-11-13")
-
-        #expect(PurchaseCopy.title(of: product) == "Deck Bleu")
-        #expect(PurchaseCopy.subtitle(of: product) == "Deck préconstruit · Foundations · 13 nov. 2026")
-    }
-
     @Test func aChoiceShowsTheNameOfAProductThatHasOneOrItsTypeAndSetWithItsDate() {
         let unnamed = purchase("1", type: .DISPLAY, set: ("ECL", "Lorwyn Eclipsed"), on: "2026-11-13")
         let named = purchase("2", type: .PRECONSTRUCTED_DECK, name: "Deck Bleu", on: "2026-11-01")
@@ -100,13 +92,10 @@ struct PurchaseCopyTests {
         #expect(PurchaseCopy.openedSubtitle(of: purchase("p-2", cards: 1)) == "13 nov. 2026 · 1 carte")
     }
 
-    @Test func aSingleCardPurchaseIsCalledByItsCardAndDescribedByItsCopies() {
-        let normal = singleCardPurchase("1", card: "Gobelin", foil: false, quantity: 4)
-        let foil = singleCardPurchase("2", card: "Gobelin", foil: true, quantity: 1)
+    @Test func aSingleCardPurchaseIsCalledByItsCard() {
+        let purchase = singleCardPurchase("1", card: "Gobelin")
 
-        #expect(PurchaseCopy.title(of: normal) == "Gobelin")
-        #expect(PurchaseCopy.subtitle(of: normal) == "Foundations · 4 × FR · 13 nov. 2026")
-        #expect(PurchaseCopy.subtitle(of: foil) == "Foundations · 1 × FR · Foil · 13 nov. 2026")
+        #expect(PurchaseCopy.title(of: purchase) == "Gobelin")
     }
 
     @Test(arguments: [
