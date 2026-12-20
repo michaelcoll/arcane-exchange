@@ -25,7 +25,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-http-types", from: "1.0.0"),
         .package(url: "https://github.com/clerk/clerk-ios", from: "1.2.0"),
-        .package(url: "https://github.com/kean/Nuke", from: "13.2.0"),
+        .package(url: "https://github.com/kean/Nuke", from: "14.0.0"),
     ],
     targets: [
         .target(

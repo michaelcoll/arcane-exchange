@@ -1,5 +1,5 @@
 {
-  "originHash" : "ad408fa115385605727b155c99ddeb18fe2907b4c83ee5eaaee4c8831da36be9",
+  "originHash" : "d20a7416b8952177f311c1e435d67e6645fc4419dd12a1718ae20135c1eb159d",
   "pins" : [
     {
       "identity" : "clerk-ios",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/kean/Nuke",
       "state" : {
-        "revision" : "9e37a277bdb527bf3ae71156ded1423f495f5168",
-        "version" : "13.2.3"
+        "revision" : "c240552c973374c25dc32dd4b8a426754449b5d3",
+        "version" : "14.0.0"
       }
     },
     {
