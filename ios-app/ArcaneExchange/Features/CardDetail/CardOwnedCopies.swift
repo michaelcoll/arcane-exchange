@@ -45,9 +45,9 @@ private struct OwnedEntryRowView: View {
                 }
                 WrappingHStack(spacing: 6, lineSpacing: 4) {
                     if row.isFoil {
-                        foilTag
+                        FoilTag()
                     }
-                    languageTag
+                    LanguageTag(code: row.language)
                     if let paid = row.paid {
                         paidLabel(paid)
                     }
@@ -87,27 +87,6 @@ private struct OwnedEntryRowView: View {
             .overlay {
                 RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Palette.primary.opacity(0.35))
             }
-    }
-
-    private var foilTag: some View {
-        Text("✦ Foil")
-            .font(.caption2.weight(.bold))
-            .padding(.horizontal, 7)
-            .frame(minHeight: 20)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .fixedSize()
-    }
-
-    private var languageTag: some View {
-        Text(row.language)
-            .font(.caption2.weight(.bold).monospaced())
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 7)
-            .frame(minHeight: 20)
-            .overlay {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.tertiary)
-            }
-            .fixedSize()
     }
 
     private func paidLabel(_ paid: String) -> some View {

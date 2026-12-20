@@ -29,8 +29,6 @@ struct CardDetailView: View {
                     CardReservedBanner()
                 }
                 CardPriceGuide(guide: model.priceGuide, history: model.history)
-                offersSection
-                openedInSection
                 if model.showsNotInCollection {
                     notInCollection
                 }
@@ -40,6 +38,8 @@ struct CardDetailView: View {
                         onEdit: { entrySheet = .edit($0) }
                     )
                 }
+                openedInSection
+                offersSection
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
@@ -132,40 +132,41 @@ struct CardDetailView: View {
 
     // MARK: Offers
 
-    /// The mockup lists the cheapest few offers right here, each with its own "Échanger"
-    /// button, and only then links to the full list.
-    ///
-    /// The link stays put while the offers load or when they fail: it is the only way to the
-    /// "Offres" screen — which has its own error and retry — so a blip on this request
-    /// must not strand the player. When nobody else offers the card, the section says so and
-    /// drops the link: there is no list to open.
+    /// Every offer of the page, one row each, reserved ones last. Absent while loading and when
+    /// nobody else offers the card; when the read failed, the section says so instead of
+    /// pretending there is none.
     @ViewBuilder private var offersSection: some View {
-        switch model.offers {
-        case let .loaded(preview, total) where total > 0:
-            CardDetailGroup(header: CollectionCopy.offerCount(total)) {
-                ForEach(Array(preview.enumerated()), id: \.element.id) { index, offer in
-                    if index > 0 {
-                        Divider()
+        if case let .loaded(offers, total) = model.offers, !offers.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                CardDetailGroup(header: CollectionCopy.offerCount(total)) {
+                    ForEach(Array(offers.enumerated()), id: \.element.id) { index, offer in
+                        if index > 0 {
+                            Divider()
+                        }
+                        CardOfferRow(
+                            offer: offer,
+                            isStarting: model.tradeOpener.startingWith == offer.id,
+                            // A reserved copy is locked into someone else's accepted trade.
+                            action: offer.reserved ? nil : { start(offer) }
+                        )
                     }
-                    CardOfferRow(
-                        offer: offer,
-                        isStarting: model.tradeOpener.startingWith == offer.id,
-                        // A reserved copy is locked into someone else's accepted trade.
-                        action: offer.reserved ? nil : { start(offer) }
-                    )
                 }
-                if !preview.isEmpty {
-                    Divider()
+                if model.hasReservedOffer {
+                    Text("""
+                    Une offre réservée est engagée dans un échange déjà accepté : \
+                    elle ne peut pas être demandée pour l'instant.
+                    """)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
                 }
-                offersLink
             }
-        case .loading, .failed:
-            CardDetailGroup(header: "Offres") { offersLink }
-        case .loaded:
+        } else if model.offers == .failed {
             CardDetailGroup(header: "Offres") {
-                Text(CollectionCopy.noOffers)
+                Text("Impossible de charger les offres pour l'instant.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 13)
             }
         }
@@ -201,22 +202,6 @@ struct CardDetailView: View {
                 }
             }
         }
-    }
-
-    private var offersLink: some View {
-        NavigationLink(value: CardOffersRoute(card: card)) {
-            HStack {
-                Text("Voir toutes les offres")
-                    .font(.subheadline)
-                Spacer(minLength: 12)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
-            .padding(.vertical, 13)
-        }
-        .buttonStyle(.plain)
     }
 
     private func start(_ offer: CardOffer) {

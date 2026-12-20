@@ -197,11 +197,8 @@ struct CollectionFiltersTests {
         #expect(CollectionCopy.cardCount(8) == "8 cartes")
     }
 
-    @Test func pluralizesTheOffersHeaders() {
+    @Test func pluralizesTheOffersHeader() {
         #expect(CollectionCopy.offerCount(1) == "1 offre")
         #expect(CollectionCopy.offerCount(3) == "3 offres")
-        #expect(CollectionCopy.offerAvailability(available: 1, reserved: 0) == "1 disponible")
-        #expect(CollectionCopy.offerAvailability(available: 2, reserved: 1) == "2 disponibles · 1 réservée")
-        #expect(CollectionCopy.offerAvailability(available: 0, reserved: 2) == "0 disponible · 2 réservées")
     }
 }
