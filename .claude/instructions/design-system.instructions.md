@@ -204,7 +204,7 @@ sheet).
 Short, lively transitions (~.15–.3s, `cubic-bezier` curves with a slight overshoot) — reproduce with Tailwind utilities
 (`transition-*`, `duration-*`, `ease-[cubic-bezier(...)]`) or, for complex named animations, component- local
 `@keyframes`. Mockup animations to look up if needed: `pop` (modal), `slideup` (sheet), `fade` (overlay),
-`toastIn`, `cbxIn`, `spin360`, `foilSlide`, `vbRangeIn` (`fade`, `pop`, `slideup` and `foilSlide` are already ported in
+`toastIn`, `cbxIn`, `spin360`, `vbRangeIn` (`fade`, `pop` and `slideup` are already ported in
 `main.css`). Everything must be neutralized under `prefers-reduced-motion: reduce`.
 
 ---
@@ -216,5 +216,6 @@ Short, lively transitions (~.15–.3s, `cubic-bezier` curves with a slight overs
    exchange, secondary series). Red/green are reserved for semantic use (decrease/discount).
 3. Glass surfaces (§4) for main containers, inset area for sub-zones.
 4. No emojis, no aggressive gradients — the only tolerated gradient is the neon halo (`-glow`) and the background
-   aurora.
+   aurora. The one exception is the foil tag (`CardFoilTag`): a fixed iridescent gradient, identical in both themes, so
+   its colors are hardcoded.
 5. Use the already-written components (`app/components/*.vue`) as a style reference.
