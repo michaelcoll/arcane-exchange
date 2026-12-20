@@ -307,7 +307,7 @@ struct CardDetailViewModelTests {
 
     private func answerTrends(_ api: FakeAPI, normal: Int64?, foil: Int64?, reads: ((Bool) -> Void)? = nil) {
         api.onGetCardPriceHistory = { input in
-            reads?(input.query.foil ?? false)
+            reads?(input.query.foil)
             guard let trend = input.query.foil == true ? foil : normal else { throw APIError(code: nil, status: 500) }
             return .ok(.init(body: .json([PriceHistoryEntry(avg: trend, date: "2026-08-01", low: trend, trend: trend)])))
         }

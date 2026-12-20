@@ -61,7 +61,7 @@ private struct LoginBrand: View {
             .frame(width: 28, height: 28)
             .accessibilityHidden(true)
 
-            Text("Arcane ").fontWeight(.medium) + Text("Exchange").fontWeight(.bold)
+            Text("\(Text("Arcane ").fontWeight(.medium))\(Text("Exchange").fontWeight(.bold))")
         }
         .font(.title3)
     }

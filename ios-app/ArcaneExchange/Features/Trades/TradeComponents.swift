@@ -83,7 +83,7 @@ struct TradeActionBar: View {
     /// `lead` followed by the partner's handle, which always carries the secondary role.
     private func waitingLabel(_ lead: String, systemImage: String, tint: Color) -> some View {
         Label {
-            Text(lead) + Text("@\(partnerUsername)").foregroundStyle(Palette.secondary)
+            Text("\(lead)\(Text("@\(partnerUsername)").foregroundStyle(Palette.secondary))")
         } icon: {
             Image(systemName: systemImage)
         }
