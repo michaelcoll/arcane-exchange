@@ -56,7 +56,7 @@ package final class CameraScanner: NSObject, @unchecked Sendable {
     }
 
     package func stop() {
-        queue.async { [session] in
+        queue.async { [self] in
             if session.isRunning {
                 session.stopRunning()
             }

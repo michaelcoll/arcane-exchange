@@ -251,7 +251,7 @@ private final class ResponseGate {
     private var waiting: [CheckedContinuation<Operations.get_collection.Output, Never>] = []
 
     func next() async -> Operations.get_collection.Output {
-        await await withCheckedContinuation { waiting.append($0) }
+        await withCheckedContinuation { waiting.append($0) }
     }
 
     func respond(_ index: Int, with output: Operations.get_collection.Output) {

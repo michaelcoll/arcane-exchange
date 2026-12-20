@@ -34,7 +34,7 @@ struct TradeCardRail: View {
             if let owner {
                 PlayerAvatar(username: owner, size: 26)
             }
-            (ownerText + Text(" ") + Text("POSE").foregroundStyle(.secondary).tracking(0.6))
+            Text("\(ownerText) \(Text("POSE").foregroundStyle(.secondary).tracking(0.6))")
                 .font(.system(size: 10.5, design: .monospaced))
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)

@@ -179,7 +179,7 @@ struct TradeDetailView: View {
     private var ratingSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             if model.myRating != nil || model.actions.canRate {
-                (Text("Noter ") + Text("@\(model.partnerUsername)").foregroundStyle(Palette.secondary))
+                Text("Noter \(tintedPartnerHandle)")
                     .font(.subheadline.weight(.semibold))
             }
 
@@ -215,8 +215,13 @@ struct TradeDetailView: View {
                 ? Text("Optionnel. L'échange se clôture dès que vous avez tous les deux noté ou passé.")
                 : Text("Optionnel.")
         }
-        let partner = Text("@\(model.partnerUsername)").foregroundStyle(Palette.secondary)
-        return partner + Text(rating == 0 ? " a passé la notation." : " t'a mis \(rating)/5.")
+        return rating == 0
+            ? Text("\(tintedPartnerHandle) a passé la notation.")
+            : Text("\(tintedPartnerHandle) t'a mis \(rating)/5.")
+    }
+
+    private var tintedPartnerHandle: Text {
+        Text("@\(model.partnerUsername)").foregroundStyle(Palette.secondary)
     }
 
     /// "Accepter l'échange", or "Accepter et payer 21 €" when a settlement is owed — the

@@ -38,6 +38,16 @@ private final class SuspendedFetch {
     }
 }
 
+/// A flag a `fetch` reads and the test flips between two loads.
+@MainActor
+private final class Toggle {
+    var isOn: Bool
+
+    init(isOn: Bool) {
+        self.isOn = isOn
+    }
+}
+
 private func numbers(_ range: ClosedRange<Int>) -> [Int] {
     Array(range)
 }
@@ -212,9 +222,9 @@ struct PaginatorTests {
     // MARK: Errors
 
     @Test func aFailedFirstLoadEmptiesTheListAndAReloadClearsTheError() async {
-        var shouldFail = true
+        let failure = Toggle(isOn: true)
         let paginator = Paginator<Int>(fetch: { _, _ in
-            if shouldFail { throw APIError(code: "internal", status: 500) }
+            if failure.isOn { throw APIError(code: "internal", status: 500) }
             return PaginatorPage(items: [1], total: 1)
         })
 
@@ -223,7 +233,7 @@ struct PaginatorTests {
         #expect(paginator.items.isEmpty)
         #expect(paginator.state == .failed("Erreur technique, réessaie plus tard."))
 
-        shouldFail = false
+        failure.isOn = false
         await paginator.reload()
 
         #expect(paginator.items == [1])
@@ -248,13 +258,13 @@ struct PaginatorTests {
     }
 
     @Test func aCancelledLoadIsNotAnErrorAndKeepsTheList() async {
-        var shouldCancel = false
+        let cancellation = Toggle(isOn: false)
         let paginator = Paginator<Int>(fetch: { page, _ in
-            if shouldCancel { throw CancellationError() }
+            if cancellation.isOn { throw CancellationError() }
             return PaginatorPage(items: page == 0 ? numbers(1 ... 20) : [21], total: 21)
         })
         await paginator.reload()
-        shouldCancel = true
+        cancellation.isOn = true
 
         await paginator.loadMore(after: 20)
         #expect(paginator.state == .idle)
@@ -263,7 +273,7 @@ struct PaginatorTests {
         #expect(paginator.state == .idle)
         #expect(paginator.items == numbers(1 ... 20))
 
-        shouldCancel = false
+        cancellation.isOn = false
         await paginator.loadMore(after: 20)
         #expect(paginator.items == numbers(1 ... 21))
     }
@@ -272,9 +282,9 @@ struct PaginatorTests {
     /// pull-to-refresh cancelled by SwiftUI reaches the paginator this way.
     @Test(arguments: [CancellationError(), URLError(.cancelled)] as [any Error])
     func aCancellationWrappedByTheClientIsNotAnError(_ cancellation: any Error) async {
-        var shouldCancel = false
+        let cancelling = Toggle(isOn: false)
         let paginator = Paginator<Int>(fetch: { _, _ in
-            if shouldCancel {
+            if cancelling.isOn {
                 throw ClientError(
                     operationID: "get_collection",
                     operationInput: (),
@@ -285,7 +295,7 @@ struct PaginatorTests {
             return PaginatorPage(items: numbers(1 ... 20), total: 21)
         })
         await paginator.reload()
-        shouldCancel = true
+        cancelling.isOn = true
 
         await paginator.reload()
 
@@ -294,13 +304,13 @@ struct PaginatorTests {
     }
 
     @Test func aCancelledReloadAfterAFailureKeepsTheError() async {
-        var shouldCancel = false
+        let cancellation = Toggle(isOn: false)
         let paginator = Paginator<Int>(fetch: { _, _ in
-            if shouldCancel { throw CancellationError() }
+            if cancellation.isOn { throw CancellationError() }
             throw APIError(code: "internal", status: 500)
         })
         await paginator.reload()
-        shouldCancel = true
+        cancellation.isOn = true
 
         await paginator.reload()
 

@@ -54,8 +54,7 @@ struct TradeStepsView: View {
         let partner = route.partnerUsername.isEmpty
             ? Text("un autre joueur")
             : Text("@\(route.partnerUsername)").foregroundStyle(Palette.secondary)
-        return Text("Un échange avec ") + partner
-            + Text(" traverse cinq étapes. Tu es à l'étape \(currentIndex + 1).")
+        return Text("Un échange avec \(partner) traverse cinq étapes. Tu es à l'étape \(currentIndex + 1).")
     }
 
     private var timeline: some View {
