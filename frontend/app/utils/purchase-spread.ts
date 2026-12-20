@@ -1,5 +1,12 @@
 export type PurchaseSpreadKind = 'gain' | 'loss' | 'par';
 
+/** Text colors of a spread by kind, for the card cell and the card detail. */
+export const PURCHASE_SPREAD_TEXT_CLASS: Record<PurchaseSpreadKind, string> = {
+  gain: 'text-emerald-600 dark:text-emerald-400',
+  loss: 'text-red-500 dark:text-red-400',
+  par: 'text-slate-400 dark:text-slate-500',
+};
+
 /**
  * Spread between the purchase price and the trend price, in cents. Under 3 % in either direction,
  * the spread is considered neutral (`par`). `null` without a purchase price or without a trend price.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PurchaseSpreadKind } from '~/utils/purchase-spread';
+import { PURCHASE_SPREAD_TEXT_CLASS } from '~/utils/purchase-spread';
 
 const props = withDefaults(
   defineProps<{
@@ -30,12 +30,9 @@ const spread = computed(() =>
 
 const spreadTagClass = computed(() => {
   if (!spread.value) return '';
-  const kinds: Record<PurchaseSpreadKind, string> = {
-    gain: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/15',
-    loss: 'text-red-500 dark:text-red-400 bg-red-500/15',
-    par: 'text-slate-400 dark:text-slate-500',
-  };
-  return `font-mono text-2xs font-bold px-1.5 py-px rounded ${kinds[spread.value.kind]}`;
+  const { kind } = spread.value;
+  const background = { gain: 'bg-emerald-500/15', loss: 'bg-red-500/15', par: '' }[kind];
+  return `font-mono text-2xs font-bold px-1.5 py-px rounded ${PURCHASE_SPREAD_TEXT_CLASS[kind]} ${background}`;
 });
 </script>
 

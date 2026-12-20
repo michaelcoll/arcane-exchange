@@ -306,65 +306,6 @@ describe('CardDetailModal', () => {
     expect(wrapper.find('i.ss').classes()).toContain(NEUTRAL_COLOR_CLASS);
   });
 
-  it('shows neither the purchase price nor the spread when the copies have no purchase price', async () => {
-    getImpressionEntriesMock.mockResolvedValue({
-      entries: [
-        {
-          id: 'entry-1',
-          language_code: 'FR',
-          foil: false,
-          binder: null,
-          quantity: 2,
-          purchase_price: null,
-          added_at: '2026-01-05T10:00:00Z',
-        },
-      ],
-    });
-    wrapper = mount(CardDetailModal, {
-      props: {
-        card: {
-          ...baseCard,
-          collection_entry: { quantity: 2, purchase_price: null, added_at: '2026-01-05T10:00:00Z' },
-          price_guide: { low: 100, avg: 120, trend: 150 },
-        },
-      },
-      global: { stubs },
-    });
-    await flushPromises();
-    expect(wrapper.text()).toContain('Dans ma collection');
-    expect(wrapper.text()).not.toContain("Prix d'achat");
-    expect(wrapper.text()).not.toContain("Écart depuis l'achat");
-  });
-
-  it('shows the purchase price and the spread when there is one', async () => {
-    getImpressionEntriesMock.mockResolvedValue({
-      entries: [
-        {
-          id: 'entry-1',
-          language_code: 'FR',
-          foil: false,
-          binder: null,
-          quantity: 2,
-          purchase_price: 100,
-          added_at: '2026-01-05T10:00:00Z',
-        },
-      ],
-    });
-    wrapper = mount(CardDetailModal, {
-      props: {
-        card: {
-          ...baseCard,
-          collection_entry: { quantity: 2, purchase_price: 100, added_at: '2026-01-05T10:00:00Z' },
-          price_guide: { low: 100, avg: 120, trend: 150 },
-        },
-      },
-      global: { stubs },
-    });
-    await flushPromises();
-    expect(wrapper.find('[data-testid="purchase-price"]').text()).toBe(formatPrice(100));
-    expect(wrapper.text()).toContain("Écart depuis l'achat");
-  });
-
   it('asks for the offers of every language and finish, whatever the language and finish of the card', async () => {
     wrapper = mount(CardDetailModal, {
       props: { card: { ...baseCard, language_code: 'FR', foil: true } },
@@ -525,9 +466,6 @@ describe('CardDetailModal', () => {
       expect(rows()).toHaveLength(2);
       expect(rows()[0]!.text()).toContain('FR');
       expect(rows()[1]!.text()).toContain('JA');
-      // every language of the finish: (1 * 100 + 2 * 400) / 3
-      expect(wrapper.find('dl').text()).toContain('×3');
-      expect(wrapper.find('[data-testid="purchase-price"]').text()).toBe(formatPrice(300));
     });
 
     it('hides the section when the player has no copy of the impression', async () => {
@@ -537,16 +475,198 @@ describe('CardDetailModal', () => {
       expect(wrapper.text()).not.toContain('Dans ma collection');
     });
 
-    it('lists the copies of the other finish without the figures', async () => {
-      getImpressionEntriesMock.mockResolvedValue({
-        entries: [entry({ foil: true, quantity: 2, purchase_price: 500 })],
-      });
-      wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    it('shows no summary, only one row per copy', async () => {
+      getImpressionEntriesMock.mockResolvedValue({ entries: [entry({ purchase_price: 100 })] });
+      wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
       await flushPromises();
 
-      expect(rows()).toHaveLength(1);
       expect(wrapper.find('dl').exists()).toBe(false);
-      expect(wrapper.find('[data-testid="purchase-price"]').exists()).toBe(false);
+      expect(wrapper.text()).not.toContain('Exemplaires');
+      expect(wrapper.text()).not.toContain("Prix d'achat");
+    });
+
+    describe('the amounts of a row', () => {
+      const withTrend = (trend: number | null): CollectionCard => ({
+        ...baseCard,
+        price_guide: trend == null ? null : { low: null, avg: null, trend },
+      });
+      const mountWith = async (card: CollectionCard, entries: CollectionEntryDetail[]) => {
+        getImpressionEntriesMock.mockResolvedValue({ entries });
+        wrapper = mount(CardDetailModal, { props: { card }, global: { stubs } });
+        await flushPromises();
+      };
+
+      it('shows the paid price, the trend and the signed spread of one copy on a x2 row', async () => {
+        await mountWith(withTrend(2800), [entry({ quantity: 2, purchase_price: 2410 })]);
+
+        const row = rows()[0]!;
+        expect(row.text()).toContain(`payé ${formatPrice(2410)}`);
+        expect(row.find('[data-testid="entry-trend"]').text()).toBe(formatPrice(2800));
+        expect(row.find('[data-testid="entry-spread"]').text()).toBe(`+${formatPrice(390)}`);
+      });
+
+      it('shows a gain in green, a loss in red and a spread under 3 % in grey', async () => {
+        await mountWith(withTrend(1000), [
+          entry({ id: 'gain', purchase_price: 500 }),
+          entry({ id: 'loss', purchase_price: 2000 }),
+          entry({ id: 'par', purchase_price: 1010 }),
+        ]);
+
+        const spread = (i: number) => rows()[i]!.find('[data-testid="entry-spread"]');
+        expect(spread(0).classes()).toContain('text-emerald-600');
+        expect(spread(0).classes()).toContain('dark:text-emerald-400');
+        expect(spread(1).classes()).toContain('text-red-500');
+        expect(spread(1).text()).toBe(`−${formatPrice(1000)}`);
+        expect(spread(2).classes()).toContain('text-slate-500');
+        expect(spread(2).classes()).toContain('dark:text-slate-400');
+        expect(spread(2).text()).toBe(`−${formatPrice(10)}`);
+      });
+
+      it('shows the trend alone for a copy without a purchase price', async () => {
+        await mountWith(withTrend(1000), [entry({ purchase_price: null })]);
+
+        const row = rows()[0]!;
+        expect(row.text()).not.toContain('payé');
+        expect(row.find('[data-testid="entry-trend"]').text()).toBe(formatPrice(1000));
+        expect(row.find('[data-testid="entry-spread"]').exists()).toBe(false);
+      });
+
+      it('shows the paid price alone, never a 0 €, when the trend is unknown', async () => {
+        await mountWith(withTrend(null), [entry({ purchase_price: 2410 })]);
+
+        const row = rows()[0]!;
+        expect(row.text()).toContain(`payé ${formatPrice(2410)}`);
+        expect(row.find('[data-testid="entry-trend"]').exists()).toBe(false);
+        expect(row.find('[data-testid="entry-spread"]').exists()).toBe(false);
+        expect(row.text()).not.toMatch(/(?<![\d,])0 €/);
+      });
+
+      it('has no chevron and no link or button: the rows are read only', async () => {
+        await mountWith(withTrend(1000), [entry({ purchase_price: 500 })]);
+
+        expect(rows()[0]!.find('button, a, [role="button"]').exists()).toBe(false);
+      });
+    });
+
+    describe('the trend of the other finish', () => {
+      const otherFinishHistory = [
+        { date: '2026-03-01', low: 1, avg: 1, trend: 7000 },
+        { date: '2026-03-15', low: 1, avg: 1, trend: 9000 },
+      ];
+      const trendCard: CollectionCard = {
+        ...baseCard,
+        price_guide: { low: null, avg: null, trend: 1000 },
+      };
+      const historyByFinish = (other: () => Promise<unknown>) =>
+        getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) =>
+          params.foil ? other() : Promise.resolve([]),
+        );
+
+      it('reads the last point of the history of that finish for its rows', async () => {
+        historyByFinish(() => Promise.resolve(otherFinishHistory));
+        getImpressionEntriesMock.mockResolvedValue({
+          entries: [
+            entry({ id: 'e1', foil: false, purchase_price: 500 }),
+            entry({ id: 'e2', foil: true, purchase_price: 5000 }),
+          ],
+        });
+        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
+        await flushPromises();
+
+        const [normal, foil] = [rows()[0]!, rows()[1]!];
+        expect(normal.find('[data-testid="entry-trend"]').text()).toBe(formatPrice(1000));
+        expect(foil.find('[data-testid="entry-trend"]').text()).toBe(formatPrice(9000));
+        expect(foil.find('[data-testid="entry-spread"]').text()).toBe(`+${formatPrice(4000)}`);
+        expect(getCardPriceHistoryMock).toHaveBeenCalledWith(
+          'neo',
+          '123',
+          expect.objectContaining({ foil: true }),
+        );
+      });
+
+      it('shows trend and spread for a player who only has the other finish', async () => {
+        historyByFinish(() => Promise.resolve(otherFinishHistory));
+        getImpressionEntriesMock.mockResolvedValue({
+          entries: [entry({ foil: true, purchase_price: 5000 })],
+        });
+        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
+        await flushPromises();
+
+        expect(rows()[0]!.find('[data-testid="entry-trend"]').text()).toBe(formatPrice(9000));
+        expect(rows()[0]!.find('[data-testid="entry-spread"]').exists()).toBe(true);
+      });
+
+      it('makes no second read when the player only has the finish on screen', async () => {
+        getImpressionEntriesMock.mockResolvedValue({ entries: [entry({ foil: false })] });
+        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
+        await flushPromises();
+
+        expect(getCardPriceHistoryMock).toHaveBeenCalledTimes(1);
+      });
+
+      it('shows no trend nor spread when the last point of that finish is 0, which the API gives for an unknown trend', async () => {
+        historyByFinish(() =>
+          Promise.resolve([
+            { date: '2026-03-01', low: 1, avg: 1, trend: 7000 },
+            { date: '2026-03-15', low: 0, avg: 0, trend: 0 },
+          ]),
+        );
+        getImpressionEntriesMock.mockResolvedValue({
+          entries: [entry({ foil: true, purchase_price: 5000 })],
+        });
+        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
+        await flushPromises();
+
+        const row = rows()[0]!;
+        expect(row.find('[data-testid="entry-trend"]').exists()).toBe(false);
+        expect(row.find('[data-testid="entry-spread"]').exists()).toBe(false);
+        expect(row.text()).toContain(`payé ${formatPrice(5000)}`);
+        expect(row.text()).not.toMatch(/(?<![\d,])0 €/);
+      });
+
+      it('ignores the answer for a card the player has already left', async () => {
+        let answerFirstRead: (history: unknown) => void = () => {};
+        let foilReads = 0;
+        getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) => {
+          if (!params.foil || ++foilReads > 1) return Promise.resolve([]);
+          return new Promise((resolve) => {
+            answerFirstRead = resolve;
+          });
+        });
+        getImpressionEntriesMock.mockResolvedValue({
+          entries: [entry({ foil: true, purchase_price: 5000 })],
+        });
+        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
+        await flushPromises();
+        await wrapper.setProps({
+          card: { ...trendCard, scryfall_id: 'scryfall-2', name: 'Other Card' },
+        });
+        await flushPromises();
+
+        answerFirstRead(otherFinishHistory);
+        await flushPromises();
+
+        expect(rows()[0]!.find('[data-testid="entry-trend"]').exists()).toBe(false);
+      });
+
+      it('shows the rows without trend nor spread, and no error, when that read fails', async () => {
+        historyByFinish(() => Promise.reject(new Error('boom')));
+        getImpressionEntriesMock.mockResolvedValue({
+          entries: [
+            entry({ id: 'e1', foil: false, purchase_price: 500 }),
+            entry({ id: 'e2', foil: true, purchase_price: 5000 }),
+          ],
+        });
+        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
+        await flushPromises();
+
+        expect(rows()).toHaveLength(2);
+        expect(rows()[0]!.find('[data-testid="entry-trend"]').exists()).toBe(true);
+        expect(rows()[1]!.find('[data-testid="entry-trend"]').exists()).toBe(false);
+        expect(rows()[1]!.find('[data-testid="entry-spread"]').exists()).toBe(false);
+        expect(rows()[1]!.text()).toContain(`payé ${formatPrice(5000)}`);
+        expect(showErrorMock).not.toHaveBeenCalled();
+      });
     });
 
     it('keeps the prices and the offers when the copies cannot be read', async () => {
@@ -565,21 +685,12 @@ describe('CardDetailModal', () => {
       expect(wrapper.text()).not.toContain('Dans ma collection');
     });
 
-    it('shows the figures of the list item while the copies are being read', async () => {
+    it('hides the section while the copies are being read, whatever the list item says', async () => {
       getImpressionEntriesMock.mockReturnValue(new Promise(() => {}));
       wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
       await flushPromises();
 
-      expect(wrapper.text()).toContain('Dans ma collection');
-      expect(wrapper.find('dl').text()).toContain('×4');
-    });
-
-    it('keeps the figures of the list item when the copies cannot be read', async () => {
-      getImpressionEntriesMock.mockRejectedValue(new Error('boom'));
-      wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
-      await flushPromises();
-
-      expect(wrapper.find('dl').text()).toContain('×4');
+      expect(wrapper.text()).not.toContain('Dans ma collection');
     });
 
     it('hides the section when the copies are read and there are none, whatever the list item says', async () => {
@@ -620,34 +731,7 @@ describe('CardDetailModal', () => {
       expect(rows()[0]!.text()).toContain('Sans binder');
     });
 
-    it('sums every copy of the finish in the summary, whatever binder the list is filtered on', async () => {
-      // Sol Ring opened from a list filtered on Trades: the list item only holds that binder.
-      const filteredCard: CollectionCard = {
-        ...baseCard,
-        collection_entry: { quantity: 1, purchase_price: 300, added_at: '2026-01-05T10:00:00Z' },
-      };
-      getImpressionEntriesMock.mockResolvedValue({
-        entries: [
-          entry({ id: 'e1', quantity: 2, purchase_price: 100 }),
-          entry({
-            id: 'e2',
-            binder: { id: 'b2', name: 'Trades' },
-            quantity: 1,
-            purchase_price: 300,
-          }),
-          entry({ id: 'e3', foil: true, quantity: 5, purchase_price: 5000 }),
-        ],
-      });
-      wrapper = mount(CardDetailModal, { props: { card: filteredCard }, global: { stubs } });
-      await flushPromises();
-
-      const summary = wrapper.find('dl').text();
-      expect(summary).toContain('×3');
-      // (2 * 100 + 1 * 300) / 3, truncated
-      expect(wrapper.find('[data-testid="purchase-price"]').text()).toBe(formatPrice(166));
-    });
-
-    it('reports a failure to read the copies, and keeps the rest of the block', async () => {
+    it('reports a failure to read the copies and hides the section', async () => {
       getImpressionEntriesMock.mockRejectedValue(new Error('boom'));
       wrapper = mount(CardDetailModal, { props: { card: ownedCard }, global: { stubs } });
       await flushPromises();
@@ -657,7 +741,7 @@ describe('CardDetailModal', () => {
         expect.any(String),
       );
       expect(rows()).toHaveLength(0);
-      expect(wrapper.text()).toContain('Dans ma collection');
+      expect(wrapper.text()).not.toContain('Dans ma collection');
     });
   });
 });
