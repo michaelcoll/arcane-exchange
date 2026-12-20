@@ -69,6 +69,13 @@ const cardOffers = ref<CardOffer[]>([]);
 const cardOffersTotal = ref(0);
 const cardOffersPending = ref(false);
 
+// The API orders by price; the reserved offers go last, the price order kept in each group.
+const sortedOffers = computed(() => [
+  ...cardOffers.value.filter((o) => !o.reserved),
+  ...cardOffers.value.filter((o) => o.reserved),
+]);
+const hasReservedOffer = computed(() => cardOffers.value.some((o) => o.reserved));
+
 const copies = ref<CollectionEntryDetail[]>([]);
 // The latest trend of the finish the card is not shown in; `null` until read, or when it could not be.
 const otherFinishTrend = ref<number | null>(null);
@@ -125,12 +132,13 @@ watch(
           collector_number: card.collector_number,
           sort_by: 'selling_price',
           page: 0,
-          page_size: 6,
+          page_size: 20,
         }),
         // Ignored on purpose: the set name only decorates the header, and the set code already
         // shown stands in for it.
         getSet(card.set_code).catch(() => null),
       ]);
+      if (props.card !== card) return;
       cardHistoryData.value = history;
       cardOffers.value = offers.items;
       cardOffersTotal.value = offers.total;
@@ -144,8 +152,10 @@ watch(
       // The price history and the offers stay empty: the toast says they failed to load.
       showError('Impossible de charger les prix et les offres', readApiError(e).message);
     } finally {
-      cardHistoryPending.value = false;
-      cardOffersPending.value = false;
+      if (props.card === card) {
+        cardHistoryPending.value = false;
+        cardOffersPending.value = false;
+      }
     }
   },
   { immediate: true },
@@ -227,7 +237,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
               <span class="font-mono text-slate-800 dark:text-slate-100"
                 >#{{ card.collector_number }}</span
               >
-              <CardFoilBadge v-if="card.foil" class="ml-2" />
+              <CardFoilTag v-if="card.foil" class="ml-2" />
             </span>
           </div>
 
@@ -293,11 +303,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                   <span
                     class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400"
                   >
-                    <CardFoilBadge v-if="copy.foil" />
-                    <span
-                      class="text-2xs rounded-md border border-slate-300 px-1.5 py-px font-mono font-bold dark:border-white/20"
-                      >{{ copy.language_code.toUpperCase() }}</span
-                    >
+                    <CardFoilTag v-if="copy.foil" />
+                    <CardLanguageTag :code="copy.language_code" />
                     <span v-if="copy.purchase_price != null" class="font-mono whitespace-nowrap"
                       >payé {{ formatPrice(copy.purchase_price) }}</span
                     >
@@ -319,75 +326,77 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             </ul>
           </div>
 
-          <div class="mt-auto flex flex-col gap-2.5">
-            <span class="text-sm text-slate-400 dark:text-slate-500">
-              <template v-if="cardOffersPending">Chargement…</template>
-              <template v-else-if="cardOffersTotal > 0">
-                <b class="font-semibold text-slate-800 dark:text-slate-100"
-                  >{{ cardOffersTotal }} offre{{ cardOffersTotal > 1 ? 's' : '' }}</b
-                >
-                pour cette carte
-              </template>
-              <template v-else>Personne d'autre ne propose cette carte pour l'instant.</template>
-            </span>
-
-            <div
-              v-if="cardOffers.length > 0"
-              class="grid grid-cols-2 gap-2 max-[720px]:grid-cols-1"
+          <div
+            v-if="!cardOffersPending && cardOffers.length > 0"
+            data-testid="card-offers"
+            class="mt-auto rounded-xl border border-slate-300 bg-black/5 px-3.5 py-3 dark:border-white/10 dark:bg-zinc-900/60"
+          >
+            <span
+              class="text-2xs font-mono font-medium tracking-widest whitespace-nowrap text-slate-400 uppercase dark:text-slate-500"
+              >{{ cardOffersTotal }} offre{{ cardOffersTotal > 1 ? 's' : '' }}</span
             >
-              <div
-                v-for="offer in cardOffers"
+            <ul class="mt-2 flex flex-col gap-2.5 text-sm">
+              <li
+                v-for="offer in sortedOffers"
                 :key="offerKey(offer)"
                 data-testid="card-offer"
-                class="relative flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-zinc-900"
+                class="flex items-center gap-3 max-[720px]:gap-2"
               >
-                <div class="flex items-center gap-2.5">
+                <span
+                  :class="[
+                    'flex min-w-0 flex-1 items-center gap-3 max-[720px]:gap-2',
+                    offer.reserved && 'opacity-50',
+                  ]"
+                >
                   <PlayerAvatar :username="offer.owner_username" />
-                  <div class="min-w-0 flex-1">
-                    <div
-                      class="overflow-hidden text-sm font-semibold text-ellipsis whitespace-nowrap text-slate-800 dark:text-slate-100"
-                    >
-                      {{ offer.owner_username }}
-                    </div>
+                  <span class="flex min-w-0 flex-1 flex-col gap-1">
+                    <span class="truncate font-semibold text-slate-800 dark:text-slate-100">{{
+                      offer.owner_username
+                    }}</span>
                     <span
-                      class="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500"
+                      class="flex items-center gap-x-1.5 text-xs whitespace-nowrap max-[720px]:gap-x-1"
                     >
-                      <span class="font-mono">{{ offer.language_code.toUpperCase() }}</span>
-                      <CardFoilBadge v-if="offer.foil" />
-                      <span
-                        ><span class="font-mono">×{{ offer.quantity }}</span> dispo</span
+                      <CardFoilTag v-if="offer.foil" />
+                      <CardLanguageTag :code="offer.language_code" />
+                      <span class="font-mono text-slate-500 dark:text-slate-400"
+                        >×{{ offer.quantity }}</span
                       >
                     </span>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="font-mono text-base font-bold tracking-tight">{{
-                    formatPrice(offer.selling_price ?? 0)
-                  }}</span>
-                  <span
-                    v-if="offer.reserved"
-                    class="text-2xs border-secondary/40 bg-secondary/10 text-secondary inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 font-mono font-bold whitespace-nowrap"
-                  >
-                    <Icon name="lucide:lock" size="12" />
-                    Réservée
                   </span>
-                  <button
-                    v-else
-                    class="bg-primary hover:bg-primary-soft inline-flex items-center justify-center gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs leading-none font-bold whitespace-nowrap text-[var(--on-primary)] shadow-lg transition-all duration-150 hover:-translate-y-px active:translate-y-0 disabled:pointer-events-none disabled:opacity-60"
-                    :disabled="startingWith !== null"
-                    @click="startTrade(offer)"
+                  <span
+                    v-if="offer.selling_price != null"
+                    class="text-primary flex-none font-mono text-base font-bold tracking-tight"
+                    >{{ formatPrice(offer.selling_price) }}</span
                   >
-                    <Icon
-                      v-if="startingWith === offerKey(offer)"
-                      name="lucide:loader-circle"
-                      size="13"
-                      class="animate-spin"
-                    />
-                    <template v-else>Échanger</template>
-                  </button>
-                </div>
-              </div>
-            </div>
+                </span>
+                <span
+                  v-if="offer.reserved"
+                  title="Réservée"
+                  class="text-secondary inline-flex flex-none items-center"
+                >
+                  <Icon name="lucide:lock" size="15" aria-hidden="true" />
+                  <span class="sr-only">Réservée</span>
+                </span>
+                <button
+                  v-else
+                  class="bg-primary hover:bg-primary-soft inline-flex flex-none items-center justify-center gap-2 rounded-lg border border-transparent px-3 py-1.5 text-xs leading-none font-bold whitespace-nowrap text-[var(--on-primary)] shadow-lg transition-all duration-150 hover:-translate-y-px active:translate-y-0 disabled:pointer-events-none disabled:opacity-60"
+                  :disabled="startingWith !== null"
+                  @click="startTrade(offer)"
+                >
+                  <Icon
+                    v-if="startingWith === offerKey(offer)"
+                    name="lucide:loader-circle"
+                    size="13"
+                    class="animate-spin"
+                  />
+                  <template v-else>Échanger</template>
+                </button>
+              </li>
+            </ul>
+            <p v-if="hasReservedOffer" class="mt-2.5 text-xs text-slate-400 dark:text-slate-500">
+              Une offre réservée est engagée dans un échange déjà accepté : elle ne peut pas être
+              demandée pour l'instant.
+            </p>
           </div>
         </div>
       </div>

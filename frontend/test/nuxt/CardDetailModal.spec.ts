@@ -98,6 +98,7 @@ const RARITY_COLOR_CLASS: Record<RarityCode, string> = {
 };
 
 const NEUTRAL_COLOR_CLASS = 'text-[var(--ink-2)]';
+const FOIL = '[aria-label="Foil"]';
 
 describe('CardDetailModal', () => {
   let wrapper: VueWrapper | undefined;
@@ -318,23 +319,82 @@ describe('CardDetailModal', () => {
       collector_number: '123',
       sort_by: 'selling_price',
       page: 0,
-      page_size: 6,
+      page_size: 20,
     });
   });
 
-  it('shows the language of each offer and the Foil badge on foil offers only', async () => {
+  const offerRows = () => wrapper!.findAll('[data-testid="card-offer"]');
+
+  it('shows the player, the language, the quantity and the price of each offer, and the foil tag on foil offers only', async () => {
     getCardOffersMock.mockResolvedValue({
-      items: [offer({ language_code: 'JA', foil: true }), offer({ owner_username: 'bob' })],
+      items: [
+        offer({ language_code: 'JA', foil: true, quantity: 3, selling_price: 250 }),
+        offer({ owner_username: 'bob' }),
+      ],
       total: 2,
     });
     wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
     await flushPromises();
-    const rows = wrapper.findAll('[data-testid="card-offer"]');
+    const rows = offerRows();
     expect(rows).toHaveLength(2);
+    expect(rows[0]!.text()).toContain('alice');
     expect(rows[0]!.text()).toContain('JA');
-    expect(rows[0]!.text()).toContain('✦ Foil');
+    expect(rows[0]!.text()).toContain('×3');
+    expect(rows[0]!.text()).toContain(formatPrice(250));
+    expect(rows[0]!.find(FOIL).exists()).toBe(true);
+    expect(rows[0]!.text()).not.toContain('Foil');
     expect(rows[1]!.text()).toContain('EN');
-    expect(rows[1]!.text()).not.toContain('✦ Foil');
+    expect(rows[1]!.find(FOIL).exists()).toBe(false);
+  });
+
+  it('shows the foil tag in the header for a foil card only', async () => {
+    wrapper = mount(CardDetailModal, {
+      props: { card: { ...baseCard, foil: true } },
+      global: { stubs },
+    });
+    await flushPromises();
+    expect(wrapper.find(FOIL).exists()).toBe(true);
+    await wrapper.setProps({ card: { ...baseCard, foil: false, scryfall_id: 'other' } });
+    await flushPromises();
+    expect(wrapper.find(FOIL).exists()).toBe(false);
+  });
+
+  it('shows no price on an offer without a known price', async () => {
+    getCardOffersMock.mockResolvedValue({ items: [offer({ selling_price: null })], total: 1 });
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    expect(offerRows()[0]!.text()).not.toContain('€');
+  });
+
+  it('puts the reserved offers last, in the order of the prices, without a trade button', async () => {
+    getCardOffersMock.mockResolvedValue({
+      items: [
+        offer({ owner_username: 'r1', reserved: true, selling_price: 10 }),
+        offer({ owner_username: 'a', selling_price: 20 }),
+        offer({ owner_username: 'r2', reserved: true, selling_price: 30 }),
+        offer({ owner_username: 'b', selling_price: 40 }),
+      ],
+      total: 4,
+    });
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    const rows = offerRows();
+    expect(rows.map((r) => r.text().match(/r1|r2|a|b/)![0])).toEqual(['a', 'b', 'r1', 'r2']);
+    expect(rows[0]!.find('button').exists()).toBe(true);
+    expect(rows[2]!.find('button').exists()).toBe(false);
+    expect(rows[2]!.text()).toContain('Réservée');
+  });
+
+  it('explains the reserved offers only when one is shown', async () => {
+    getCardOffersMock.mockResolvedValue({ items: [offer()], total: 1 });
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('engagée dans un échange déjà accepté');
+
+    getCardOffersMock.mockResolvedValue({ items: [offer({ reserved: true })], total: 1 });
+    await wrapper.setProps({ card: { ...baseCard, scryfall_id: 'other' } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('engagée dans un échange déjà accepté');
   });
 
   it('lists offers without highlighting a best one', async () => {
@@ -345,9 +405,8 @@ describe('CardDetailModal', () => {
   });
 
   it.each([
-    [0, "Personne d'autre ne propose cette carte pour l'instant."],
-    [1, '1 offre pour cette carte'],
-    [3, '3 offres pour cette carte'],
+    [1, '1 offre'],
+    [3, '3 offres'],
   ])('counts offers, not players (%s offers)', async (total, text) => {
     getCardOffersMock.mockResolvedValue({
       items: Array.from({ length: total }, (_, i) => offer({ owner_username: `p${i}` })),
@@ -356,6 +415,35 @@ describe('CardDetailModal', () => {
     wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
     await flushPromises();
     expect(wrapper.text()).toContain(text);
+  });
+
+  it('counts the total of the API, not the offers shown', async () => {
+    getCardOffersMock.mockResolvedValue({ items: [offer()], total: 25 });
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('25 offres');
+  });
+
+  it('has no offers section without any offer', async () => {
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="card-offers"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('offre');
+  });
+
+  it('has no offers section while the offers load', async () => {
+    getCardOffersMock.mockReturnValue(new Promise(() => {}));
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="card-offers"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('offre');
+  });
+
+  it('has no offers section when the offers failed to load', async () => {
+    getCardOffersMock.mockRejectedValue(new Error('boom'));
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="card-offers"]').exists()).toBe(false);
   });
 
   it('adds to the trade the language and finish of the offer, not those of the card', async () => {
@@ -427,6 +515,27 @@ describe('CardDetailModal', () => {
     await flushPromises();
 
     expect(showErrorMock).not.toHaveBeenCalled();
+  });
+
+  it('ignores the answer of a load for a card the player has already left', async () => {
+    let answerFirstLoad: (offers: unknown) => void = () => {};
+    getCardOffersMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerFirstLoad = resolve;
+      }),
+    );
+    wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
+    getCardOffersMock.mockResolvedValue({ items: [], total: 0 });
+    await wrapper.setProps({
+      card: { ...baseCard, scryfall_id: 'scryfall-2', name: 'Other Card' },
+    });
+    await flushPromises();
+
+    answerFirstLoad({ items: [offer({ owner_username: 'stale' })], total: 1 });
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain('stale');
+    expect(wrapper.find('[data-testid="card-offers"]').exists()).toBe(false);
   });
 
   describe('the copies by binder', () => {
@@ -709,17 +818,17 @@ describe('CardDetailModal', () => {
       });
       wrapper = mount(CardDetailModal, {
         props: { card: ownedCard },
-        global: { stubs: { ...stubs, CardFoilBadge: { template: '<i data-testid="foil" />' } } },
+        global: { stubs },
       });
       await flushPromises();
 
       expect(rows()).toHaveLength(2);
       expect(rows()[0]!.text()).toContain('Staples');
       expect(rows()[0]!.text()).toContain('×2');
-      expect(rows()[0]!.find('[data-testid="foil"]').exists()).toBe(false);
+      expect(rows()[0]!.find(FOIL).exists()).toBe(false);
       expect(rows()[1]!.text()).toContain('Trades');
       expect(rows()[1]!.text()).toContain('×1');
-      expect(rows()[1]!.find('[data-testid="foil"]').exists()).toBe(true);
+      expect(rows()[1]!.find(FOIL).exists()).toBe(true);
     });
 
     it('says "Sans binder" for a copy stored in no binder', async () => {

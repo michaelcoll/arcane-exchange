@@ -258,12 +258,6 @@ input[type='range'] {
   }
 }
 
-@keyframes foilSlide {
-  to {
-    background-position: 200% 0;
-  }
-}
-
 @keyframes toastIn {
   from {
     opacity: 0;
