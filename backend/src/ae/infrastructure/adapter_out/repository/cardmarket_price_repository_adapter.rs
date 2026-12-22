@@ -109,6 +109,8 @@ impl CardMarketPriceRepository for CardMarketPriceRepositoryAdapter {
                       CASE WHEN $2::boolean THEN avg_foil ELSE avg END as "avg"
                FROM cardmarket_price
                WHERE id_produit = $1 AND date >= $3 AND date <= $4
+                 -- Cardmarket publishes 0 for a trend it does not know; NULL fails the test too.
+                 AND CASE WHEN $2::boolean THEN trend_foil ELSE trend END > 0
                ORDER BY date"#,
             id_product as i32,
             foil,
@@ -160,6 +162,10 @@ mod tests {
                 }),
             }
         }
+    }
+
+    fn dates(history: &[PriceHistoryEntry]) -> Vec<NaiveDate> {
+        history.iter().map(|entry| entry.date).collect()
     }
 
     #[sqlx::test]
@@ -374,6 +380,88 @@ mod tests {
         assert_eq!(result[0].price_guide.low.value, Some(100));
         assert_eq!(result[0].price_guide.trend.value, Some(150));
         assert_eq!(result[0].price_guide.avg.value, Some(200));
+    }
+
+    #[sqlx::test]
+    async fn find_by_id_and_date_range_omits_days_without_a_trend_for_the_finish(
+        pool: Pool<Postgres>,
+    ) {
+        let repository = CardMarketPriceRepositoryAdapter::new(pool.clone());
+        let id_produit = 20005u32;
+        let known = NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
+        let unknown = NaiveDate::from_ymd_opt(2024, 1, 16).unwrap();
+
+        repository
+            .save(
+                known,
+                vec![FullPriceGuide::from_values(
+                    id_produit,
+                    (10, 15, 20),
+                    (100, 150, 200),
+                )],
+            )
+            .await
+            .unwrap();
+        repository
+            .save(
+                unknown,
+                vec![FullPriceGuide {
+                    id_product: id_produit,
+                    normal: PriceGuide::new(Some(10), None::<i32>, Some(20)),
+                    foil: PriceGuide::new(Some(100), Some(150), Some(200)),
+                }],
+            )
+            .await
+            .unwrap();
+
+        let normal = repository
+            .find_by_id_and_date_range(id_produit, false, known, unknown)
+            .await
+            .unwrap();
+        let foil = repository
+            .find_by_id_and_date_range(id_produit, true, known, unknown)
+            .await
+            .unwrap();
+
+        assert_eq!(dates(&normal), vec![known]);
+        assert_eq!(dates(&foil), vec![known, unknown]);
+    }
+
+    #[sqlx::test]
+    async fn find_by_id_and_date_range_is_empty_for_a_finish_with_no_known_trend(
+        pool: Pool<Postgres>,
+    ) {
+        let repository = CardMarketPriceRepositoryAdapter::new(pool.clone());
+        let id_produit = 20006u32;
+        let first = NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
+        let second = NaiveDate::from_ymd_opt(2024, 1, 16).unwrap();
+
+        // The normal finish only has a trend; the foil one is at zero, then absent.
+        for (date, foil_trend) in [(first, Some(0)), (second, None)] {
+            repository
+                .save(
+                    date,
+                    vec![FullPriceGuide {
+                        id_product: id_produit,
+                        normal: PriceGuide::new(None::<i32>, Some(15), None::<i32>),
+                        foil: PriceGuide::new(Some(100), foil_trend, Some(200)),
+                    }],
+                )
+                .await
+                .unwrap();
+        }
+
+        let normal = repository
+            .find_by_id_and_date_range(id_produit, false, first, second)
+            .await
+            .unwrap();
+        let foil = repository
+            .find_by_id_and_date_range(id_produit, true, first, second)
+            .await
+            .unwrap();
+
+        assert_eq!(dates(&normal), vec![first, second]);
+        assert!(foil.is_empty());
     }
 
     #[sqlx::test]
