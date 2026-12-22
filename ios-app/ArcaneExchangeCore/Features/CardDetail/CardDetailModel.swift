@@ -34,6 +34,51 @@ package struct PricePoint: Identifiable, Equatable, Codable {
     }
 }
 
+/// What the card screen shows of one finish: its price guide and its 30-day price history.
+package struct FinishPrice: Equatable, Identifiable {
+    package enum Chart: Equatable {
+        /// Two points or more, oldest first.
+        case ready([PricePoint])
+        case notEnoughData
+        case failed
+    }
+
+    package let foil: Bool
+    /// The last point of the history, in cents; `nil` without any point or when the read failed.
+    package let guide: PriceGuide?
+    package let chart: Chart
+
+    package init(foil: Bool, guide: PriceGuide?, chart: Chart) {
+        self.foil = foil
+        self.guide = guide
+        self.chart = chart
+    }
+
+    package var id: Bool {
+        foil
+    }
+
+    /// `nil` without a chart.
+    package var variation: ValueVariation? {
+        guard case let .ready(points) = chart else { return nil }
+        return PriceHistorySeries.variation(of: points)
+    }
+
+    package var title: String {
+        foil ? "tendance foil" : "tendance normale"
+    }
+
+    /// « prix normal » or « prix foil », to name the price in a sentence.
+    package var name: String {
+        foil ? "prix foil" : "prix normal"
+    }
+
+    package var accessibilityLabel: String {
+        let trend = guide?.trend.map { Price.euros(cents: Int($0)) } ?? "indisponible"
+        return "\(foil ? "Prix foil" : "Prix normal"), tendance \(trend)"
+    }
+}
+
 /// Turns `GET /card/{set_code}/{collector_number}/price-history` (cents, `YYYY-MM-DD` strings) into chart-ready
 /// points and the values the chart derives from them. Free of SwiftUI so it stays testable.
 package enum PriceHistorySeries {
@@ -81,6 +126,15 @@ package enum PriceHistorySeries {
         entries.max { $0.date < $1.date }
     }
 
+    /// Last trend against the first one — the web's `computeVariation`. `nil` below two points.
+    package static func variation(of points: [PricePoint]) -> ValueVariation? {
+        guard let first = points.first, let last = points.last, points.count >= 2 else { return nil }
+        let firstCents = Price.cents(euros: first.trend)
+        let lastCents = Price.cents(euros: last.trend)
+        let percent = firstCents == 0 ? 0 : Double(lastCents - firstCents) / Double(firstCents) * 100
+        return ValueVariation(deltaCents: lastCents - firstCents, percent: percent)
+    }
+
     package static func nearest(to date: Date, in points: [PricePoint]) -> PricePoint? {
         points.min {
             abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
@@ -88,10 +142,47 @@ package enum PriceHistorySeries {
     }
 }
 
+package struct ValueVariation: Equatable {
+    package let deltaCents: Int
+    package let percent: Double
+
+    /// Flat counts as rising, as on the web: the tile never shows a red « 0 € ».
+    package var isRising: Bool {
+        percent >= 0
+    }
+
+    /// « ▴ 42,10 € ·+3,5 % (30 j) », the web tile's wording.
+    package var label: String {
+        let amount = Price.euros(cents: abs(deltaCents))
+        return "\(arrow) \(amount) · \(signedPercent) (30 j)"
+    }
+
+    /// « ▴ +3,5 % », the web card sheet's wording.
+    package var percentLabel: String {
+        "\(arrow) \(signedPercent)"
+    }
+
+    private var arrow: String {
+        isRising ? "▴" : "▾"
+    }
+
+    /// « +3,5 % » or « −3,5 % ».
+    package var signedPercent: String {
+        let sign = isRising ? "+" : "−"
+        // Half away from zero, like the web's `toLocaleString`: 1,25 reads 1,3, not 1,2.
+        let pct = abs(percent).formatted(
+            .number
+                .precision(.fractionLength(1))
+                .rounded(rule: .toNearestOrAwayFromZero)
+                .locale(Locale(identifier: "fr_FR"))
+        )
+        return "\(sign)\(pct) %"
+    }
+}
+
 package extension APIProtocol {
     /// The trend of the last point of the price history of a finish, in cents; `nil` when the read
-    /// failed or the history has no point. The API gives 0 for a trend it does not know: this
-    /// returns it as is.
+    /// failed or the history has no point.
     func latestTrendCents(of card: CardBaseInfo, foil: Bool) async -> Int? {
         guard let entries = try? await get_card_price_history(
             path: .init(set_code: card.setCode, collector_number: card.collectorNumber),

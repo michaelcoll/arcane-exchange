@@ -2,22 +2,13 @@ import APIClient
 import Foundation
 
 /// Backs `CardDetailView`. It opens with the card's `CardBaseInfo` and loads each section on
-/// its own, so one failing never touches the others: the chart's price history (the price
-/// guide is its last point), the cheapest offers — one page, reserved offers last — and the
-/// player's copies ("Dans ma collection") and the sealed products it was opened in ("Ouverte
-/// dans"), which the screen hides when there are none or the read failed.
+/// its own, so one failing never touches the others: the price history of both finishes (a
+/// price guide is the last point of one), the cheapest offers — one page, reserved offers last —
+/// and the player's copies ("Dans ma collection") and the sealed products it was opened in
+/// ("Ouverte dans"), which the screen hides when there are none or the read failed.
 @MainActor
 @Observable
 package final class CardDetailViewModel {
-    /// What the chart area shows. The distinction the mockup makes is "loading" vs "not enough
-    /// history yet" vs a real chart; a failed request folds into a plain unavailable message.
-    package enum HistoryState: Equatable {
-        case loading
-        case ready([PricePoint])
-        case notEnoughData
-        case failed
-    }
-
     /// The offers list. `offers` is the page shown, available ones first; `total` is the whole
     /// count of offers behind the section header, which may exceed the page.
     package enum OffersState: Equatable {
@@ -30,19 +21,15 @@ package final class CardDetailViewModel {
     package static let offersPageSize = 20
 
     package let card: CardBaseInfo
-    package private(set) var history: HistoryState = .loading
+    /// The prices to show, normal before foil: a finish without any price has none, unless neither
+    /// has, which leaves an empty one for the card's finish. Empty until both histories answered.
+    package private(set) var finishPrices: [FinishPrice] = []
     package private(set) var offers: OffersState = .loading
-    /// The last point of the history, in cents; `nil` while it loads and when it has no point.
-    package private(set) var priceGuide: PriceGuide?
     /// Opens a trade from an offer row; the view reads its spinner and error from here.
     package let tradeOpener: CardOfferTrade
     /// The player's copies of the Impression, in every language and both finishes, read again after
     /// each write of the entry sheet.
     package let collection: CollectionEntriesViewModel
-
-    /// The last trend of the finish that is not displayed, in cents; `nil` until read, when the
-    /// player has no copy of it and when the read failed.
-    private var otherFinishTrendCents: Int?
 
     /// The sealed products the card came out of, most recent first; empty while they load, when
     /// there are none and when the read failed.
@@ -81,16 +68,26 @@ package final class CardDetailViewModel {
         collection.isLoaded && collection.entries.isEmpty
     }
 
-    /// One row per entry, each at the trend of its own finish: the displayed finish takes the
-    /// price guide's, the other one its own read. Derived on each access, so the rows are right
-    /// whichever of the history and the entries answers first.
+    /// The finish the prices open on: the card's, or the other one when the card's has no price.
+    package var initialFoil: Bool {
+        finishPrices.contains { $0.foil == card.foil } ? card.foil : !card.foil
+    }
+
+    /// The price guide of the card's finish; `nil` while it loads and when it has no point.
+    package var priceGuide: PriceGuide? {
+        guide(foil: card.foil)
+    }
+
+    /// One row per entry, each at the trend of its own finish. Derived on each access, so the rows
+    /// are right whichever of the histories and the entries answers first.
     package var ownedRows: [OwnedEntryRow] {
         collection.entries.map { entry in
-            OwnedEntryRow(
-                entry: entry,
-                trendCents: entry.foil == card.foil ? priceGuide?.trend.map(Int.init) : otherFinishTrendCents
-            )
+            OwnedEntryRow(entry: entry, trendCents: guide(foil: entry.foil)?.trend.map(Int.init))
         }
+    }
+
+    private func guide(foil: Bool) -> PriceGuide? {
+        finishPrices.first { $0.foil == foil }?.guide
     }
 
     /// Whether copies of the displayed finish are committed to an accepted trade.
@@ -126,20 +123,6 @@ package final class CardDetailViewModel {
         }
     }
 
-    /// Reads the entries, then the trend of the other finish when the player owns a copy of it. The
-    /// need is judged on each read: an addition or an edit may bring that finish in.
-    package func loadCollection() async {
-        await collection.load()
-        guard otherFinishTrendCents == nil, collection.entries.contains(where: { $0.foil != card.foil }) else {
-            return
-        }
-        // A failed read leaves those rows without trend or spread, and is tried again at the next read.
-        // Only an answer is kept: two reads can overlap, and a late failure must not erase a trend.
-        if let trend = await api.latestTrendCents(of: card, foil: !card.foil) {
-            otherFinishTrendCents = trend
-        }
-    }
-
     /// Resolves the human-readable set name. A failure just keeps showing the code.
     package func loadSetName() async {
         if let name = await SetName.resolve(card.setCode, api: api) {
@@ -170,23 +153,43 @@ package final class CardDetailViewModel {
         }
     }
 
-    /// Loads the default window (the API falls back to the last 30 days on its own).
+    /// Reads both finishes at once, over the default window (the API falls back to the last 30 days
+    /// on its own). A reload keeps the prices shown until both have answered; a cancelled one, and
+    /// a finish it cannot read, leave them as they are.
     package func loadHistory() async {
-        history = .loading
+        do {
+            async let normal = finishPrice(foil: false)
+            async let foil = finishPrice(foil: true)
+            let priced = try await [normal, foil].compactMap(\.self)
+            finishPrices = priced.isEmpty ? [FinishPrice(foil: card.foil, guide: nil, chart: .notEnoughData)] : priced
+        } catch {
+            // Only a cancellation gets here.
+        }
+    }
+
+    /// `nil` when the finish has no price at all. Throws only when the read is cancelled.
+    private func finishPrice(foil: Bool) async throws -> FinishPrice? {
         do {
             let entries = try await api.get_card_price_history(
                 path: .init(set_code: card.setCode, collector_number: card.collectorNumber),
-                query: .init(foil: card.foil)
+                query: .init(foil: foil)
             ).ok.body.json
+            guard let latest = PriceHistorySeries.latest(in: entries) else { return nil }
             let points = PriceHistorySeries.points(from: entries)
-            history = points.count >= 2 ? .ready(points) : .notEnoughData
-            priceGuide = PriceHistorySeries.latest(in: entries).map {
-                PriceGuide(avg: Int32(clamping: $0.avg), low: Int32(clamping: $0.low), trend: Int32(clamping: $0.trend))
-            }
-        } catch {
-            priceGuide = nil
-            // An unknown card here just means "nothing to plot".
-            history = APIError.read(error).code == "card_not_found" ? .notEnoughData : .failed
+            return FinishPrice(
+                foil: foil,
+                guide: PriceGuide(
+                    avg: Int32(clamping: latest.avg),
+                    low: Int32(clamping: latest.low),
+                    trend: Int32(clamping: latest.trend)
+                ),
+                chart: points.count >= 2 ? .ready(points) : .notEnoughData
+            )
+        } catch where !APIError.isCancellation(error) {
+            // An unknown card has no price, which is not a failed read.
+            if APIError.read(error).code == "card_not_found" { return nil }
+            return finishPrices.first { $0.foil == foil && $0.chart != .failed }
+                ?? FinishPrice(foil: foil, guide: nil, chart: .failed)
         }
     }
 }
