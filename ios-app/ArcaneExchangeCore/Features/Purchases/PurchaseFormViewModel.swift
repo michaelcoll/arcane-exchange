@@ -33,7 +33,8 @@ package final class PurchaseFormViewModel {
         choice = ProductReferenceChoice(api: api, setCode: purchase?.set?.code)
         productType = purchase?.product_type ?? .BOOSTER
         name = purchase?.name ?? ""
-        priceText = purchase.map { EuroInput.text(cents: Int($0.amount_cents)) } ?? ""
+        // An offered product is edited as it was typed: with no price.
+        priceText = purchase.map { $0.isOffered ? "" : EuroInput.text(cents: Int($0.amount_cents)) } ?? ""
         date = purchase.flatMap { PurchaseDate.date(from: $0.purchased_on) } ?? Date()
     }
 
@@ -185,10 +186,10 @@ package final class PurchaseFormViewModel {
         references.filter { $0.product_type == selectedType }
     }
 
-    /// The price is a positive amount, a set is chosen, and so is the product: a reference, or the
-    /// typed-in entry with its type.
+    /// The price is an amount or left empty for an offered product, a set is chosen, and so is the
+    /// product: a reference, or the typed-in entry with its type.
     package var canSubmit: Bool {
-        EuroInput.cents(from: priceText) != nil && setCode != nil && productChosen
+        EuroInput.sealedProductCents(from: priceText) != nil && setCode != nil && productChosen
     }
 
     /// Loads the references of the chosen set and forgets the choice made for the previous one.
@@ -260,7 +261,7 @@ package final class PurchaseFormViewModel {
 
     /// Returns whether the purchase was saved, so the form can close.
     package func submit() async -> Bool {
-        guard canSubmit, let cents = EuroInput.cents(from: priceText) else { return false }
+        guard canSubmit, let cents = EuroInput.sealedProductCents(from: priceText) else { return false }
         isSaving = true
         writeError = nil
         createdPurchase = nil

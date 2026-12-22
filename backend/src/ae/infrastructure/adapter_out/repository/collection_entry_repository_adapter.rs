@@ -899,7 +899,7 @@ impl CollectionEntryRepository for CollectionEntryRepositoryAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::purchase::PurchaseAmount;
+    use crate::domain::purchase::PurchasePrice;
     use crate::domain::rarity_code::RarityCode;
     use crate::infrastructure::adapter_out::repository::common_repository_tests::{
         insert_binder, insert_card, insert_set, insert_trade, insert_trade_card, insert_user,
@@ -1765,7 +1765,7 @@ mod tests {
 
     fn single_card_purchase(price: i32, quantity: u8) -> NewSingleCardPurchase {
         NewSingleCardPurchase::try_new(
-            PurchaseAmount::try_new(price).unwrap(),
+            PurchasePrice::try_new(price).unwrap(),
             quantity,
             chrono::NaiveDate::from_ymd_opt(2026, 11, 13).unwrap(),
         )

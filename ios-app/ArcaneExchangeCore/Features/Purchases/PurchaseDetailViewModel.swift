@@ -65,10 +65,10 @@ package final class PurchaseDetailViewModel {
         detail.map { !$0.content.isEmpty } ?? false
     }
 
-    /// The value of the content over the price paid; nil on a closed product, a free one, or when
+    /// The value of the content over the price paid; nil on a closed product, an offered one, or when
     /// the value of the content is unknown.
     package var recoveredRatio: Double? {
-        guard let detail = valuedContent, purchase.amount_cents > 0 else { return nil }
+        guard let detail = valuedContent, !purchase.isOffered else { return nil }
         return Double(detail.content_value_cents) / Double(purchase.amount_cents)
     }
 
@@ -85,7 +85,7 @@ package final class PurchaseDetailViewModel {
     }
 
     /// The value of the content minus the price paid, in cents; negative on a loss. Nil like the
-    /// ratio, except on a free product.
+    /// ratio, except on an offered product.
     package var recoveredGainCents: Int? {
         guard let detail = valuedContent else { return nil }
         return Int(detail.content_value_cents) - Int(purchase.amount_cents)

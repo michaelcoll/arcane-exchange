@@ -6,7 +6,8 @@ import type { SealedProductType } from './SealedProductType';
  */
 export type UpdatePurchaseRequest = {
   /**
-   * Amount paid, in cents, strictly positive (`invalid_purchase_price`, 400).
+   * Amount paid, in cents; 0 declares a sealed product offered. A negative amount, or 0 on a
+   * single card purchase, fails with `invalid_purchase_price` (400).
    */
   amount_cents?: number;
   /**

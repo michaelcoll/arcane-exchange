@@ -156,13 +156,28 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn create_sealed_product_refuses_a_non_positive_amount_without_touching_the_repository() {
+    async fn create_sealed_product_records_an_offered_product() {
+        let mut mock_repository = MockPurchaseRepository::new();
+        mock_repository
+            .expect_create_sealed_product()
+            .withf(|_, product| product.amount.cents() == 0)
+            .times(1)
+            .returning(|_, _| Box::pin(async { Ok(booster(None)) }));
+
+        service(mock_repository, MockProductReferenceRepository::new())
+            .create_sealed_product(UserId::new("user_1"), request(None, 0))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn create_sealed_product_refuses_a_negative_amount_without_touching_the_repository() {
         let service = service(
             MockPurchaseRepository::new(),
             MockProductReferenceRepository::new(),
         );
 
-        for cents in [0, -499] {
+        for cents in [-1, -499] {
             let result = service
                 .create_sealed_product(UserId::new("user_1"), request(None, cents))
                 .await;

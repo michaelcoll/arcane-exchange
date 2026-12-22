@@ -46,16 +46,21 @@ struct PurchaseCreationView: View {
                     }
                 }
                 productSections
-                Section("Achat") {
-                    LabeledContent("Prix payé") {
+                Section {
+                    LabeledContent {
                         HStack(spacing: 4) {
-                            TextField("0", text: $model.priceText)
+                            TextField("Offert", text: $model.priceText)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                             Text("€").foregroundStyle(.secondary)
                         }
+                    } label: {
+                        Text("Prix payé")
+                        Text("Laisse vide si on te l'a offert")
                     }
                     DatePicker("Date d'achat", selection: $model.date, in: ...Date(), displayedComponents: .date)
+                } header: {
+                    Text("Achat")
                 }
                 .disabled(model.step != .purchase)
                 .opacity(model.step == .purchase ? 1 : 0.45)

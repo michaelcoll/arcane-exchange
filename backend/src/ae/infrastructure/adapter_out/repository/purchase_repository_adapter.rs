@@ -545,7 +545,7 @@ mod tests {
     use crate::domain::card_image::{CardImage, CardImageSource};
     use crate::domain::collection_entry::EntryUpdate;
     use crate::domain::language_code::LanguageCode;
-    use crate::domain::purchase::NewSingleCardPurchase;
+    use crate::domain::purchase::{NewSingleCardPurchase, PurchasePrice};
     use crate::domain::rarity_code::RarityCode;
     use crate::domain::trade::{Party, TradeId};
     use crate::domain::user::User;
@@ -1607,7 +1607,7 @@ mod tests {
         price: i32,
     ) -> Purchase {
         let card_id = CardId::new("FDN", "1", LanguageCode::FR);
-        let price = PurchaseAmount::try_new(price).unwrap();
+        let price = PurchasePrice::try_new(price).unwrap();
         let purchase = NewSingleCardPurchase::try_new(price, quantity, day(13)).unwrap();
         CollectionEntryRepositoryAdapter::new(pool.clone())
             .add(
@@ -1683,6 +1683,64 @@ mod tests {
             purchase
         );
         assert_eq!(count(&pool, "purchase").await, 1);
+    }
+
+    fn amount_change(cents: i32) -> PurchaseChanges {
+        PurchaseChanges {
+            amount: Some(PurchaseAmount::try_new(cents).unwrap()),
+            ..Default::default()
+        }
+    }
+
+    #[sqlx::test]
+    async fn a_sealed_product_is_recorded_offered_then_paid_and_back(pool: PgPool) {
+        let repository = setup(&pool).await;
+        let offered = repository
+            .create_sealed_product(&user("user-1"), booster(day(13), 0))
+            .await
+            .unwrap();
+        assert_eq!(offered.amount.cents(), 0);
+
+        for cents in [499, 0] {
+            let updated = repository
+                .update(&user("user-1"), offered.id, amount_change(cents))
+                .await
+                .unwrap();
+
+            assert_eq!(updated.amount.cents(), cents as u32);
+        }
+    }
+
+    #[sqlx::test]
+    async fn the_database_refuses_an_offered_single_card(pool: PgPool) {
+        let repository = setup(&pool).await;
+        insert_card_without_catalog(&pool, "FDN", "1", "FR", "Card").await;
+        let purchase = buy_single_card(&pool, &repository, "user-1", false, 2, 150).await;
+
+        let result = repository
+            .update(&user("user-1"), purchase.id, amount_change(0))
+            .await;
+
+        assert!(result.is_err());
+        assert_eq!(
+            repository.find(&user("user-1"), purchase.id).await.unwrap(),
+            purchase
+        );
+    }
+
+    #[sqlx::test]
+    async fn the_database_refuses_a_negative_amount(pool: PgPool) {
+        let repository = setup(&pool).await;
+        repository
+            .create_sealed_product(&user("user-1"), booster(day(13), 499))
+            .await
+            .unwrap();
+
+        let result = sqlx::query("UPDATE purchase SET amount_cents = -1")
+            .execute(&pool)
+            .await;
+
+        assert!(result.is_err());
     }
 
     #[sqlx::test]

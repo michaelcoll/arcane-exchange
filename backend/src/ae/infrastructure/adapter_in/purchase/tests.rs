@@ -593,6 +593,33 @@ async fn get_purchase_of_a_closed_product_without_sealed_value_has_no_profitabil
 }
 
 #[tokio::test]
+async fn get_purchase_of_an_offered_product_has_cents_but_no_percentage() {
+    let mut mock_uc = MockGetPurchaseUseCase::new();
+    mock_uc.expect_get_purchase().times(1).returning(|_, _| {
+        Box::pin(async {
+            let mut offered = purchase(None);
+            offered.amount = PurchaseAmount::try_new(0).unwrap();
+            Ok(PurchaseDetail {
+                purchase: offered,
+                content: vec![],
+                sealed_value_cents: Some(2000),
+            })
+        })
+    });
+    let app = create_router(AppState {
+        get_purchase_use_case: Arc::new(mock_uc),
+        ..AppState::for_testing()
+    });
+
+    let body = json_of(authed(app, Method::GET, &format!("/purchases/{ID}")).await).await;
+
+    assert_eq!(body["purchase"]["amount_cents"], json!(0));
+    assert_eq!(body["profitability_cents"], json!(2000));
+    assert_eq!(body["profitability_percent"], json!(null));
+    assert_eq!(body["profitability_basis"], json!("sealed"));
+}
+
+#[tokio::test]
 async fn get_purchase_is_not_found_for_an_unknown_purchase() {
     let mut mock_uc = MockGetPurchaseUseCase::new();
     mock_uc

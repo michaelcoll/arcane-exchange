@@ -290,7 +290,7 @@ erDiagram
 ### purchase
 
 - index `purchase_user_date_idx` (`user_id`, `purchased_on`, `created_at`)
-- check constraint `purchase_amount_positive`: `CHECK ((amount_cents > 0))`
+- check constraint `purchase_amount_check`: `CHECK (((amount_cents > 0) OR ((amount_cents = 0) AND ((kind)::text = 'sealed_product'::text))))`
 - check constraint `purchase_kind_check`: `CHECK (((kind)::text = ANY (ARRAY[('sealed_product'::character varying)::text, ('single_card'::character varying)::text])))`
 - check constraint `purchase_name_trimmed`: `CHECK (((name IS NULL) OR ((name = btrim(name)) AND (name <> ''::text))))`
 - check constraint `purchase_product_type_check`: `CHECK (((product_type)::text = ANY (ARRAY[('BOOSTER'::character varying)::text, ('DISPLAY'::character varying)::text, ('BUNDLE'::character varying)::text, ('PRERELEASE_PACK'::character varying)::text, ('PRECONSTRUCTED_DECK'::character varying)::text])))`

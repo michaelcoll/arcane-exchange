@@ -21,8 +21,8 @@ export type CreateSealedProductRequest = {
    */
   name?: string;
   /**
-   * Amount paid, in cents. Signed so an amount that is not strictly positive fails with
-   * `invalid_purchase_price` (400) instead of a JSON extractor rejection.
+   * Amount paid, in cents; 0 for an offered product. Signed so a negative amount fails with
+   * `invalid_purchase_price` (400).
    */
   amount_cents: number;
   /**

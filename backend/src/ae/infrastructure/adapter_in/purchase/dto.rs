@@ -114,7 +114,7 @@ impl From<PurchasedCard> for PurchasedCardResponse {
 pub struct PurchaseResponse {
     pub id: String,
     pub kind: PurchaseKindResponse,
-    /// Amount paid, in cents.
+    /// Amount paid, in cents; 0 for an offered sealed product.
     pub amount_cents: u32,
     /// Day of the purchase, `YYYY-MM-DD`.
     #[ts(type = "string")]
@@ -150,7 +150,8 @@ pub struct PurchaseResponse {
     /// for a closed product without Sealed value, and for an opened one none of whose cards has a
     /// trend price.
     pub profitability_cents: Option<i64>,
-    /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+    /// The profitability as a percentage of the amount of the Purchase; `null` like the cents, and
+    /// for an offered product (an amount of 0), which still has the cents and the basis.
     pub profitability_percent: Option<f64>,
     /// What the profitability is read on; `null` like the cents.
     #[schema(value_type = ProfitabilityBasisResponse, required = false)]
@@ -163,7 +164,7 @@ impl From<PurchaseListItem> for PurchaseResponse {
         Self {
             cards_count: item.summary.map(|summary| summary.cards_count),
             profitability_cents: profitability.map(|p| p.cents),
-            profitability_percent: profitability.map(|p| p.percent),
+            profitability_percent: profitability.and_then(|p| p.percent),
             profitability_basis: profitability.map(|p| p.basis.into()),
             ..item.purchase.into()
         }
@@ -300,7 +301,8 @@ pub struct PurchaseDetailResponse {
     /// when it is worth less than was paid. `null` for a closed product without Sealed value, and
     /// for an opened one none of whose lines has a trend price.
     pub profitability_cents: Option<i64>,
-    /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+    /// The profitability as a percentage of the amount of the Purchase; `null` like the cents, and
+    /// for an offered product (an amount of 0), which still has the cents and the basis.
     pub profitability_percent: Option<f64>,
     /// What the profitability is read on; `null` like the cents.
     #[schema(value_type = ProfitabilityBasisResponse, required = false)]
@@ -315,7 +317,7 @@ impl From<PurchaseDetail> for PurchaseDetailResponse {
             lines_without_trend: detail.lines_without_trend(),
             sealed_value_cents: detail.sealed_value_cents,
             profitability_cents: profitability.map(|p| p.cents),
-            profitability_percent: profitability.map(|p| p.percent),
+            profitability_percent: profitability.and_then(|p| p.percent),
             profitability_basis: profitability.map(|p| p.basis.into()),
             purchase: detail.purchase.into(),
             content: detail.content.into_iter().map(Into::into).collect(),
@@ -397,8 +399,8 @@ pub(crate) struct CreateSealedProductRequest {
     #[serde(default)]
     #[ts(optional)]
     pub(crate) name: Option<String>,
-    /// Amount paid, in cents. Signed so an amount that is not strictly positive fails with
-    /// `invalid_purchase_price` (400) instead of a JSON extractor rejection.
+    /// Amount paid, in cents; 0 for an offered product. Signed so a negative amount fails with
+    /// `invalid_purchase_price` (400).
     pub(crate) amount_cents: i32,
     /// Day of the purchase, `YYYY-MM-DD`.
     #[ts(type = "string")]
@@ -448,7 +450,8 @@ impl CreateSealedProductRequest {
 #[serde(rename = "UpdatePurchaseRequest")]
 #[ts(export)]
 pub(crate) struct UpdatePurchaseRequest {
-    /// Amount paid, in cents, strictly positive (`invalid_purchase_price`, 400).
+    /// Amount paid, in cents; 0 declares a sealed product offered. A negative amount, or 0 on a
+    /// single card purchase, fails with `invalid_purchase_price` (400).
     #[serde(default)]
     #[ts(optional)]
     pub(crate) amount_cents: Option<i32>,

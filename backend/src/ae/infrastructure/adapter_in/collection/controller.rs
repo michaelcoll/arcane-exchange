@@ -12,7 +12,7 @@ use crate::domain::collection::{BinderFilter, CollectionQuery};
 use crate::domain::error::FunctionalError;
 use crate::domain::language_code::LanguageCode;
 use crate::domain::pagination::PageRequest;
-use crate::domain::purchase::PurchaseAmount;
+use crate::domain::purchase::PurchasePrice;
 use crate::domain::scan_batch::{ScanBatchId, ScanBatchLine};
 use crate::domain::set_name::SetCode;
 use crate::infrastructure::AppState;
@@ -419,7 +419,7 @@ pub(crate) async fn add_collection_entry(
             binder_id,
             payload
                 .purchase_price
-                .map(PurchaseAmount::try_new)
+                .map(PurchasePrice::try_new)
                 .transpose()?,
             payload
                 .sealed_product_id
@@ -533,7 +533,7 @@ pub(crate) async fn update_collection_entry(
             payload.foil,
             payload
                 .purchase_price
-                .map(PurchaseAmount::try_new)
+                .map(PurchasePrice::try_new)
                 .transpose()?,
         )
         .await?;

@@ -74,7 +74,8 @@ pub enum FunctionalError {
     CollectionEntryNotFound,
     /// A quantity outside the 1 to 255 an entry holds.
     InvalidQuantity,
-    /// A purchase price of zero or less: a price is a strictly positive amount of cents.
+    /// A purchase price below zero, or of zero anywhere but on a sealed product, which may have
+    /// been offered.
     InvalidPurchasePrice,
     /// The edit would take the copies a player owns under what the accepted Trades committed.
     ReservedQuantityExceeded,
@@ -256,7 +257,8 @@ impl From<FunctionalError> for String {
             FunctionalError::CollectionEntryNotFound => "Collection entry not found".to_string(),
             FunctionalError::InvalidQuantity => "Quantity must be between 1 and 255".to_string(),
             FunctionalError::InvalidPurchasePrice => {
-                "Purchase price must be greater than 0".to_string()
+                "Purchase price must be greater than 0, or 0 for an offered sealed product"
+                    .to_string()
             }
             FunctionalError::ReservedQuantityExceeded => {
                 "The edit would leave fewer copies than the accepted trades committed".to_string()
