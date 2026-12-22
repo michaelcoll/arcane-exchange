@@ -251,27 +251,11 @@ struct PurchaseDetailViewModelTests {
         #expect(model.restValueLabel == "0,60\u{00A0}€")
     }
 
-    @Test func theRestShowsTwentyLinesAndTheMoreButtonCountsTheCardsLeft() async {
-        let others = (2 ... 25).map { (index: Int32) in line("C\(index)", trend: 10 + index) }
-        let lines = [line("C1", quantity: 3, trend: 1)] + others
+    @Test func theRestExposesEveryLineOfALargeContent() async {
+        let lines = (1 ... 25).map { line("C\($0)", trend: Int32(10 + $0)) }
         let model = await loadedModel(lines)
 
-        #expect(model.visibleRestLines.count == 20)
-        #expect(model.remainingRestQuantity == 7)
-        #expect(model.showMoreLabel == "Afficher plus · 7 cartes restantes")
-
-        model.showMoreRestLines()
-
-        #expect(model.visibleRestLines.count == 25)
-        #expect(model.remainingRestQuantity == 0)
-        #expect(model.showMoreLabel == nil)
-    }
-
-    @Test func theMoreButtonSaysCarteInTheSingular() async {
-        let lines = (1 ... 21).map { line("C\($0)", trend: Int32(10 + $0)) }
-        let model = await loadedModel(lines)
-
-        #expect(model.showMoreLabel == "Afficher plus · 1 carte restante")
+        #expect(model.restLines.map(\.name) == (1 ... 25).reversed().map { "C\($0)" })
     }
 
     @Test func theRecoveredShareIsTheContentValueOverThePricePaid() async {
