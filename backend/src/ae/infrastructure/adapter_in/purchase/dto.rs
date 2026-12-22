@@ -147,7 +147,8 @@ pub struct PurchaseResponse {
     pub cards_count: Option<u32>,
     /// Sealed product, in a list only: the profitability against the amount, in cents, negative
     /// when it is worth less than was paid; computed like the one of the purchase detail. `null`
-    /// for a closed product without Sealed value.
+    /// for a closed product without Sealed value, and for an opened one none of whose cards has a
+    /// trend price.
     pub profitability_cents: Option<i64>,
     /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
     pub profitability_percent: Option<f64>,
@@ -287,7 +288,8 @@ impl From<ProfitabilityBasis> for ProfitabilityBasisResponse {
 pub struct PurchaseDetailResponse {
     pub purchase: PurchaseResponse,
     pub content: Vec<PurchaseContentLineResponse>,
-    /// Sum of the quantities times the trend price of the lines that have one, in cents.
+    /// Sum of the quantities times the trend price of the lines that have one, in cents. 0 when no
+    /// line has one: the value is then unknown, and the profitability is `null`.
     pub content_value_cents: u64,
     /// Lines left out of the value because they have no trend price.
     pub lines_without_trend: u32,
@@ -295,7 +297,8 @@ pub struct PurchaseDetailResponse {
     /// reference. `null` for a product that is not linked, or has no Cardmarket price.
     pub sealed_value_cents: Option<u32>,
     /// Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
-    /// when it is worth less than was paid. `null` for a closed product without Sealed value.
+    /// when it is worth less than was paid. `null` for a closed product without Sealed value, and
+    /// for an opened one none of whose lines has a trend price.
     pub profitability_cents: Option<i64>,
     /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
     pub profitability_percent: Option<f64>,

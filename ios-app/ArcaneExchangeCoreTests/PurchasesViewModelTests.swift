@@ -180,6 +180,18 @@ struct PurchasesViewModelTests {
         #expect(model.months[0].purchases.map(\.id) == ["a", "b", "d"])
     }
 
+    @Test func aProductOfUnknownValueWeighsNothingOnItsMonth() async {
+        let api = FakeAPI()
+        api.onListPurchases = { _ in
+            page([purchase("known", cards: 1, profitability: -300), purchase("unknown", cards: 4)])
+        }
+        let model = PurchasesViewModel(api: api)
+
+        await model.reload()
+
+        #expect(model.months.map(\.netCents) == [-300])
+    }
+
     @Test func totalsTheMonthsOverEveryPageRead() async {
         let api = FakeAPI()
         api.onListPurchases = { input in

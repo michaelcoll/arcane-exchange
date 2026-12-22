@@ -8201,7 +8201,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value; a single card Purchase carries none of them
+            /// The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value or an opened one none of whose cards has a trend price; a single card Purchase carries none of them
             ///
             /// - Remark: Generated from `#/paths//purchases/get(list_purchases)/responses/200`.
             ///
@@ -8703,7 +8703,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value. Nothing of this is stored
+            /// The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value, and for a content none of whose lines has a trend price. Nothing of this is stored
             ///
             /// - Remark: Generated from `#/paths//purchases/{id}/get(get_purchase)/responses/200`.
             ///

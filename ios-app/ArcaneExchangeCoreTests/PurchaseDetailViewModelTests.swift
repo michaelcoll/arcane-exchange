@@ -289,6 +289,28 @@ struct PurchaseDetailViewModelTests {
         #expect(model.recoveredGainLabel == "+5\u{00A0}€")
     }
 
+    @Test func aContentOfUnknownValueHasNoRecoveredShareButSaysTheCardsLeftOut() async {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in
+            detail(
+                [line("Sol Ring")],
+                profitability: nil,
+                percent: nil,
+                basis: nil,
+                withoutTrend: 1
+            )
+        }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1"), api: api)
+
+        await model.load()
+
+        #expect(model.isOpened)
+        #expect(model.recoveredRatio == nil)
+        #expect(model.recoveredPercentLabel == nil)
+        #expect(model.recoveredGainLabel == nil)
+        #expect(model.withoutTrendLabel == "1 carte sans prix de tendance, exclue de la valeur")
+    }
+
     @Test func aClosedProductHasNoRecoveredShare() async {
         let model = await loadedModel([], value: 0)
 

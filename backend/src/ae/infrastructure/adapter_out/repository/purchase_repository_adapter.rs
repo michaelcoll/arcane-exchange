@@ -277,7 +277,7 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
             r#"
             SELECT p.id,
                    COALESCE(SUM(pc.quantity), 0)::bigint AS "cards_count!",
-                   COALESCE(SUM(pc.quantity::bigint * lp.trend), 0)::bigint AS "content_value_cents!",
+                   SUM(pc.quantity::bigint * lp.trend)::bigint AS "content_value_cents?",
             "#,
             r#"
             FROM purchase p
@@ -298,8 +298,10 @@ impl PurchaseRepository for PurchaseRepositoryAdapter {
                 PurchaseSummary {
                     cards_count: u32::try_from(row.cards_count)
                         .map_err(|_| corrupt("cards count"))?,
-                    content_value_cents: u64::try_from(row.content_value_cents)
-                        .map_err(|_| corrupt("content value"))?,
+                    content_value_cents: row
+                        .content_value_cents
+                        .map(|value| u64::try_from(value).map_err(|_| corrupt("content value")))
+                        .transpose()?,
                     sealed_value_cents: row
                         .sealed_value_cents
                         .map(|trend| u32::try_from(trend).map_err(|_| corrupt("trend")))
@@ -1375,7 +1377,7 @@ mod tests {
             list_summary(&repository, id).await,
             Some(PurchaseSummary {
                 cards_count: 0,
-                content_value_cents: 0,
+                content_value_cents: None,
                 sealed_value_cents: Some(13_500),
             })
         );
@@ -1390,7 +1392,34 @@ mod tests {
             list_summary(&repository, id).await,
             Some(PurchaseSummary {
                 cards_count: 0,
-                content_value_cents: 0,
+                content_value_cents: None,
+                sealed_value_cents: None,
+            })
+        );
+    }
+
+    #[sqlx::test]
+    async fn list_summarizes_a_content_without_any_trend_price_with_no_value(pool: PgPool) {
+        let repository = setup(&pool).await;
+        seed_card(&pool, "2", "No price").await;
+        let id = sealed_product(&repository, "user-1").await;
+        repository
+            .add_card_to_sealed_product(
+                &user("user-1"),
+                id,
+                &CardId::new("FDN", "2", LanguageCode::FR),
+                false,
+                4,
+                None,
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(
+            list_summary(&repository, id).await,
+            Some(PurchaseSummary {
+                cards_count: 4,
+                content_value_cents: None,
                 sealed_value_cents: None,
             })
         );
@@ -1427,7 +1456,7 @@ mod tests {
             list_summary(&repository, id).await,
             Some(PurchaseSummary {
                 cards_count: 7,
-                content_value_cents: 2 * 120 + 900,
+                content_value_cents: Some(2 * 120 + 900),
                 sealed_value_cents: None,
             })
         );
