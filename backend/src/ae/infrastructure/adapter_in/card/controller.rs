@@ -32,7 +32,7 @@ pub fn create_card_router() -> axum::Router<AppState> {
         ("end_date" = Option<String>, Query, description = "End date (ISO 8601: YYYY-MM-DD, inclusive). Defaults to today"),
     ),
     responses(
-        (status = 200, description = "Price history of the impression; empty when it has no Cardmarket product", body = Vec<PriceHistoryEntryResponse>),
+        (status = 200, description = "Price history of the impression. Days without a known trend for the requested finish are omitted; empty when the finish has no price or the impression has no Cardmarket product", body = Vec<PriceHistoryEntryResponse>),
         (status = 400, description = "Invalid date range (start_date > end_date), invalid collector number, or missing `foil`"),
         (status = 401, description = "Missing or invalid token"),
         (status = 404, description = "Impression absent from the Catalogue"),

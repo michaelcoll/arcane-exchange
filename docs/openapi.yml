@@ -139,7 +139,7 @@ paths:
           type: string
       responses:
         '200':
-          description: Price history of the impression; empty when it has no Cardmarket product
+          description: Price history of the impression. Days without a known trend for the requested finish are omitted; empty when the finish has no price or the impression has no Cardmarket product
           content:
             application/json:
               schema:
