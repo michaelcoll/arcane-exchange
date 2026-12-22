@@ -60,6 +60,44 @@
             set: .init(code: "FDN", name: "Foundations")
         )
 
+        /// Offered and still closed: no price, no profitability without a Sealed value.
+        static let previewClosedOffered = Purchase(
+            amount_cents: 0,
+            cards_count: 0,
+            id: "p-closed-offered",
+            kind: .sealed_product,
+            name: nil,
+            product_type: .PRERELEASE_PACK,
+            purchased_on: "2026-11-01",
+            set: .init(code: "ECL", name: "Lorwyn Eclipsed")
+        )
+
+        /// Offered and opened: the whole value is a gain, without a percentage.
+        static let previewOpenedOffered = Purchase(
+            amount_cents: 0,
+            cards_count: 14,
+            id: "p-opened-offered",
+            kind: .sealed_product,
+            name: nil,
+            product_type: .BOOSTER,
+            profitability_basis: .content,
+            profitability_cents: 1230,
+            purchased_on: "2026-11-04",
+            set: .init(code: "FDN", name: "Foundations")
+        )
+
+        /// Offered and opened, no card of its content having a trend price.
+        static let previewOpenedOfferedWithoutValue = Purchase(
+            amount_cents: 0,
+            cards_count: 14,
+            id: "p-opened-offered-unknown",
+            kind: .sealed_product,
+            name: nil,
+            product_type: .BOOSTER,
+            purchased_on: "2026-11-03",
+            set: .init(code: "FDN", name: "Foundations")
+        )
+
         /// Opened in October with a loss.
         static let previewOpenedLoss = Purchase(
             amount_cents: 2500,

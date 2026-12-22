@@ -88,6 +88,9 @@ struct PurchaseDetailView: View {
         if let ratio = model.recoveredRatio, let percent, let gain {
             PurchaseRecoveredRing(ratio: ratio, percentLabel: percent, gainLabel: gain)
                 .frame(maxWidth: .infinity)
+        } else if let ring = model.offeredRing {
+            PurchaseOfferedRing(gainLabel: ring.gainLabel, accessibilityLabel: ring.accessibilityLabel)
+                .frame(maxWidth: .infinity)
         }
     }
 
