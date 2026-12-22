@@ -100,7 +100,7 @@ package enum PurchaseCopy {
 
     /// What the content of an opened product is worth today; "—" without profitability.
     package static func openedValue(of purchase: Purchase) -> String {
-        contentCents(of: purchase).map(rowEuros(cents:)) ?? "—"
+        contentCents(of: purchase).map(Price.euros(cents:)) ?? "—"
     }
 
     /// An opened row read in one go: unlike the screen, it names the profitability and the value.
@@ -117,16 +117,8 @@ package enum PurchaseCopy {
         [
             PurchaseDate.dayAndMonth(purchase.purchased_on),
             cards(Int(purchase.cards_count ?? 0)),
-            "payé \(rowEuros(cents: Int(purchase.amount_cents)))"
+            "payé \(Price.euros(cents: Int(purchase.amount_cents)))"
         ]
-    }
-
-    /// Like `Price.euros(cents:)`, but never with a lone decimal: "5,90 €", "5 €".
-    private static func rowEuros(cents: Int) -> String {
-        guard !cents.isMultiple(of: 100) else { return Price.euros(cents: cents) }
-        return (Decimal(cents) / 100).formatted(
-            .currency(code: "EUR").precision(.fractionLength(2)).locale(Locale(identifier: "fr_FR"))
-        )
     }
 
     private static func contentCents(of purchase: Purchase) -> Int? {

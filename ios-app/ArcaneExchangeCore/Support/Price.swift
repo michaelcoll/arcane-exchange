@@ -2,7 +2,7 @@ import Foundation
 
 package enum Price {
     /// Formats a price stored in cents the way the web client does (`utils/format-price.ts`):
-    /// fr-FR euros, decimals only when the amount actually has any.
+    /// fr-FR euros, two decimals unless the amount is round: "5,90 €", "5 €".
     ///
     /// The locale is pinned rather than taken from the device: the whole UI is French and the
     /// backend only ever deals in euros, so a device set to another region should not end up
@@ -10,7 +10,7 @@ package enum Price {
     package static func euros(cents: Int) -> String {
         (Decimal(cents) / 100).formatted(
             .currency(code: "EUR")
-                .precision(.fractionLength(0 ... 2))
+                .precision(.fractionLength(cents.isMultiple(of: 100) ? 0 : 2))
                 .locale(Locale(identifier: "fr_FR"))
         )
     }

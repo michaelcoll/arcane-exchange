@@ -246,9 +246,9 @@ struct PurchaseDetailViewModelTests {
         ])
 
         #expect(model.protectedQuantity == 3)
-        #expect(model.protectedValueLabel == "7,5\u{00A0}€")
+        #expect(model.protectedValueLabel == "7,50\u{00A0}€")
         #expect(model.restQuantity == 4)
-        #expect(model.restValueLabel == "0,6\u{00A0}€")
+        #expect(model.restValueLabel == "0,60\u{00A0}€")
     }
 
     @Test func theRestShowsTwentyLinesAndTheMoreButtonCountsTheCardsLeft() async {
@@ -322,7 +322,7 @@ struct PurchaseDetailViewModelTests {
     @Test func theHeaderSaysWhatWasPaidAndWhen() {
         let model = PurchaseDetailViewModel(purchase: purchase("p-1", cents: 1550), api: FakeAPI())
 
-        #expect(model.paidLabel == "acheté 15,5\u{00A0}€ · 13 nov. 2026")
+        #expect(model.paidLabel == "acheté 15,50\u{00A0}€ · 13 nov. 2026")
     }
 
     @Test func thePriceHeatStartsAtOneEuroAndTopsOutAtFifty() {
