@@ -87,9 +87,45 @@ struct PurchaseCopyTests {
         #expect(PurchaseCopy.references(4) == "4 références")
     }
 
-    @Test func anOpenedProductSaysItsDateAndItsCards() {
-        #expect(PurchaseCopy.openedSubtitle(of: purchase("p-1", cards: 12)) == "13 nov. 2026 · 12 cartes")
-        #expect(PurchaseCopy.openedSubtitle(of: purchase("p-2", cards: 1)) == "13 nov. 2026 · 1 carte")
+    @Test func anOpenedProductSaysItsDayItsCardsAndThePricePaid() {
+        let booster = purchase("p-1", cents: 590, on: "2026-10-27", cards: 14)
+        let single = purchase("p-2", cents: 500, cards: 1)
+
+        #expect(PurchaseCopy.openedSubtitle(of: booster) == "27 oct. • 14 cartes • payé 5,90\u{a0}€")
+        #expect(PurchaseCopy.openedSubtitle(of: single) == "13 nov. • 1 carte • payé 5\u{a0}€")
+    }
+
+    @Test(arguments: [(Int64(640), "12,30\u{a0}€"), (-250, "3,40\u{a0}€"), (-590, "0\u{a0}€")])
+    func theValueOfAnOpenedProductIsThePricePaidPlusItsProfitability(profitability: Int64, value: String) {
+        let product = purchase("p-1", cents: 590, cards: 14, profitability: profitability)
+
+        #expect(PurchaseCopy.openedValue(of: product) == value)
+    }
+
+    @Test func theValueOfAProductWithoutProfitabilityIsADash() {
+        #expect(PurchaseCopy.openedValue(of: purchase("p-1", cards: 14)) == "—")
+    }
+
+    @Test(arguments: [
+        (Int64(640), 108.5, "rentabilité +109 %, valeur 12,30\u{a0}€"),
+        (-250, -42.4, "rentabilité −42 %, valeur 3,40\u{a0}€")
+    ])
+    func voiceOverSaysThePricePaidTheProfitabilityAndTheValue(cents: Int64, percent: Double, end: String) {
+        let product = purchase("p-1", cents: 590, on: "2026-10-27", cards: 14, profitability: cents, percent: percent)
+
+        #expect(
+            PurchaseCopy.openedAccessibilityLabel(of: product)
+                == "Booster, 27 oct., 14 cartes, payé 5,90\u{a0}€, \(end)"
+        )
+    }
+
+    @Test func voiceOverSaysTheValueIsUnknownWithoutProfitability() {
+        let product = purchase("p-1", cents: 590, on: "2026-10-27", cards: 14)
+
+        #expect(
+            PurchaseCopy.openedAccessibilityLabel(of: product)
+                == "Booster, 27 oct., 14 cartes, payé 5,90\u{a0}€, valeur inconnue"
+        )
     }
 
     @Test func aSingleCardPurchaseIsCalledByItsCard() {

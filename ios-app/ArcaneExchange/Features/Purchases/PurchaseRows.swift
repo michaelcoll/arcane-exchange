@@ -45,26 +45,54 @@ struct PurchaseClosedRow: View {
     }
 }
 
-/// An opened product: its title, its date and the profitability it ended on.
+/// An opened product: what was paid, then the profitability over what its content is worth.
 struct PurchaseOpenedRow: View {
     let purchase: Purchase
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
             PurchaseRowImage(purchase: purchase)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(PurchaseCopy.listTitle(of: purchase))
-                Text(PurchaseCopy.openedSubtitle(of: purchase))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if let percent = purchase.profitability_percent {
-                Text(PurchaseCopy.signedPercent(percent))
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(gainColor(percent))
+            // At accessibility sizes the value goes under the texts, which need the whole width.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(PurchaseCopy.listTitle(of: purchase))
+                    Text(PurchaseCopy.openedSubtitle(of: purchase))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
+                    if let percent = purchase.profitability_percent {
+                        PurchaseProfitabilityPill(percent: percent)
+                    }
+                    Text(PurchaseCopy.openedValue(of: purchase))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                .fixedSize()
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(PurchaseCopy.openedAccessibilityLabel(of: purchase))
+    }
+}
+
+private struct PurchaseProfitabilityPill: View {
+    let percent: Double
+
+    var body: some View {
+        Text(PurchaseCopy.signedPercent(percent))
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(gainColor(percent))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(gainColor(percent).opacity(0.12), in: Capsule())
+            .overlay { Capsule().strokeBorder(gainColor(percent).opacity(0.34)) }
     }
 }
 
@@ -94,6 +122,7 @@ struct PurchaseMonthHeader: View {
     List {
         Section {
             PurchaseOpenedRow(purchase: .previewOpenedGain)
+            PurchaseOpenedRow(purchase: .previewOpenedWithoutValue)
         } header: {
             PurchaseMonthHeader(title: "novembre 2026", netCents: 640)
         }
@@ -103,4 +132,12 @@ struct PurchaseMonthHeader: View {
             PurchaseMonthHeader(title: "octobre 2026", netCents: -900)
         }
     }
+}
+
+#Preview("Produits ouverts, grande taille") {
+    List {
+        PurchaseOpenedRow(purchase: .previewOpenedGain)
+        PurchaseOpenedRow(purchase: .previewOpenedLoss)
+    }
+    .dynamicTypeSize(.accessibility3)
 }

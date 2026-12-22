@@ -48,6 +48,18 @@
             set: .init(code: "FDN", name: "Foundations")
         )
 
+        /// Opened, without profitability: no card of its content has a trend price.
+        static let previewOpenedWithoutValue = Purchase(
+            amount_cents: 590,
+            cards_count: 14,
+            id: "p-opened-unknown",
+            kind: .sealed_product,
+            name: nil,
+            product_type: .BOOSTER,
+            purchased_on: "2026-11-05",
+            set: .init(code: "FDN", name: "Foundations")
+        )
+
         /// Opened in October with a loss.
         static let previewOpenedLoss = Purchase(
             amount_cents: 2500,
