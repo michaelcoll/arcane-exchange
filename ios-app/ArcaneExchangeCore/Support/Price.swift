@@ -15,6 +15,12 @@ package enum Price {
         )
     }
 
+    /// Reads an amount the API sends in euros. Rounds: 0.29 × 100 is 28.999…, which truncation
+    /// would turn into 28.
+    package static func cents(euros: Double) -> Int {
+        Int((euros * 100).rounded())
+    }
+
     /// Like `euros(cents:)`, a dash when the price is unknown.
     package static func eurosOrDash(cents: Int?) -> String {
         cents.map { euros(cents: $0) } ?? "—"

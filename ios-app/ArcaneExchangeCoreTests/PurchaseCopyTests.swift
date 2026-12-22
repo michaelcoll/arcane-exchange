@@ -189,16 +189,15 @@ struct PurchaseCopyTests {
         #expect(EuroInput.cents(from: text) == nil)
     }
 
-    @Test func writesCentsBackAsTheFieldShowsThem() {
-        #expect(EuroInput.text(cents: 4999) == "49,99")
-        #expect(EuroInput.text(cents: 5000) == "50")
-        #expect(EuroInput.text(cents: 120_000) == "1200")
-    }
-
-    @Test func canAlwaysWriteTwoDecimals() {
-        #expect(EuroInput.text(cents: 880, fixedDecimals: true) == "8,80")
-        #expect(EuroInput.text(cents: 5000, fixedDecimals: true) == "50,00")
-        #expect(EuroInput.text(cents: 120_000, fixedDecimals: true) == "1200,00")
+    @Test(arguments: [
+        (4999, "49,99"),
+        (2410, "24,10"),
+        (5000, "50,00"),
+        (120_000, "1200,00")
+    ])
+    func writesCentsBackWithTwoDecimals(cents: Int, text: String) {
+        #expect(EuroInput.text(cents: cents) == text)
+        #expect(EuroInput.cents(from: text) == cents)
     }
 
     @Test func aDayRoundTripsThroughItsWireForm() {

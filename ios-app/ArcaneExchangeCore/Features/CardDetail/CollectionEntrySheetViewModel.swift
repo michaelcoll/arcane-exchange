@@ -76,7 +76,7 @@ package final class CollectionEntrySheetViewModel {
     private func restoreValues(of entry: CollectionEntryDetail) {
         chosenQuantity = Int(entry.quantity)
         chosenFoil = entry.foil
-        typedPrice = entry.purchase_price.map { EuroInput.text(cents: Int($0), fixedDecimals: true) } ?? ""
+        typedPrice = entry.purchase_price.map { EuroInput.text(cents: Int($0)) } ?? ""
         chosenMovedQuantity = Int(entry.quantity)
     }
 
@@ -146,7 +146,7 @@ package final class CollectionEntrySheetViewModel {
     /// follows the trend of the chosen finish and is empty when that trend is unknown; once they
     /// typed, even to clear it, it is theirs. An edit starts on the price of the entry.
     package var priceText: String {
-        get { typedPrice ?? trends[foil].map { EuroInput.text(cents: $0, fixedDecimals: true) } ?? "" }
+        get { typedPrice ?? trends[foil].map { EuroInput.text(cents: $0) } ?? "" }
         set {
             guard !fieldsAreLocked else { return }
             typedPrice = newValue

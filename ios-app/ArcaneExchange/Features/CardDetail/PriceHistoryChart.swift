@@ -66,7 +66,7 @@ struct PriceHistoryChart: View {
                 AxisGridLine()
                 AxisValueLabel {
                     if let euros = value.as(Double.self) {
-                        Text(Price.euros(cents: Int(euros * 100)))
+                        Text(Price.euros(cents: Price.cents(euros: euros)))
                     }
                 }
             }
@@ -107,7 +107,7 @@ struct PriceHistoryChart: View {
             Text(label)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            Text(Price.euros(cents: Int(value * 100)))
+            Text(Price.euros(cents: Price.cents(euros: value)))
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .foregroundStyle(.primary)
