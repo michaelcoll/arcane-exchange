@@ -47,16 +47,23 @@ struct PurchaseCreationView: View {
                 }
                 productSections
                 Section {
-                    LabeledContent {
-                        HStack(spacing: 4) {
-                            TextField("Offert", text: $model.priceText)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                            Text("€").foregroundStyle(.secondary)
+                    // Not a `LabeledContent`: it cuts the help short to leave the field half the row.
+                    HStack(spacing: 4) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Prix payé")
+                            Text("Laisse vide si on te l'a offert")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
-                    } label: {
-                        Text("Prix payé")
-                        Text("Laisse vide si on te l'a offert")
+                        .layoutPriority(1)
+                        .accessibilityHidden(true)
+                        TextField("Offert", text: $model.priceText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(minWidth: 80, maxWidth: .infinity)
+                            .accessibilityLabel("Prix payé")
+                            .accessibilityHint("Laisse vide si on te l'a offert")
+                        Text("€").foregroundStyle(.secondary)
                     }
                     DatePicker("Date d'achat", selection: $model.date, in: ...Date(), displayedComponents: .date)
                 } header: {
