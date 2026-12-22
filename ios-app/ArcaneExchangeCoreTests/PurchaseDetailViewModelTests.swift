@@ -336,6 +336,33 @@ struct PurchaseDetailViewModelTests {
 
         #expect(model.recoveredRatio == nil)
         #expect(model.recoveredGainCents == 250)
+        #expect(model.offeredRing?.gainLabel == "+2,50\u{00A0}€")
+        #expect(model.offeredRing?.accessibilityLabel == "Offert, gain de 2,50\u{00A0}€")
+    }
+
+    @Test func anOfferedProductWhoseContentHasNoKnownValueHasNoRing() async {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in
+            detail(
+                [line("Sol Ring")],
+                profitability: nil,
+                percent: nil,
+                basis: nil,
+                withoutTrend: 1,
+                of: purchase("p-1", cents: 0)
+            )
+        }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1", cents: 0), api: api)
+
+        await model.load()
+
+        #expect(model.offeredRing == nil)
+    }
+
+    @Test func aPaidProductHasNoOfferedRing() async {
+        let model = await loadedModel([line("Card", trend: 250)], value: 250)
+
+        #expect(model.offeredRing == nil)
     }
 
     @Test func theHeaderSaysWhatWasPaidAndWhen() {

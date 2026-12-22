@@ -96,6 +96,22 @@ package final class PurchaseDetailViewModel {
         recoveredGainCents.map { PurchaseCopy.signedEuros(cents: $0) }
     }
 
+    /// What the full ring of an offered product says.
+    package struct OfferedRing {
+        /// "+12,30 €".
+        package let gainLabel: String
+        package let accessibilityLabel: String
+    }
+
+    /// Nil on a paid product, a closed one, or when the value of the content is unknown.
+    package var offeredRing: OfferedRing? {
+        guard purchase.isOffered, let cents = recoveredGainCents else { return nil }
+        return OfferedRing(
+            gainLabel: PurchaseCopy.signedEuros(cents: cents),
+            accessibilityLabel: "Offert, gain de \(Price.euros(cents: cents))"
+        )
+    }
+
     /// A card at this trend price or more is one the player puts in a sleeve: 1 €.
     package static let protectedThresholdCents = 100
     /// How many lines of the rest one tap on "Afficher plus" reveals.

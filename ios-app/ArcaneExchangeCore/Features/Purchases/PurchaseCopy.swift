@@ -26,6 +26,12 @@ package enum SealedProductPictogram {
     }
 }
 
+/// What the pill of an opened row shows.
+package enum OpenedPill: Equatable {
+    case offered
+    case profitability(label: String, isLoss: Bool)
+}
+
 /// The words of a purchase row, kept off the `View`: it is `@MainActor`, and tests call this.
 package enum PurchaseCopy {
     package static func label(for type: SealedProductType) -> String {
@@ -90,6 +96,16 @@ package enum PurchaseCopy {
         return "Encore scellé · \(price)"
     }
 
+    /// The pill of an opened row. Nil for a paid product without profitability.
+    package static func openedPill(of purchase: Purchase) -> OpenedPill? {
+        if purchase.isOffered {
+            return .offered
+        }
+        return purchase.profitability_percent.map {
+            .profitability(label: signedPercent($0), isLoss: $0 < 0)
+        }
+    }
+
     /// "1 carte", "12 cartes".
     package static func cards(_ count: Int) -> String {
         count > 1 ? "\(count) cartes" : "\(count) carte"
@@ -109,8 +125,8 @@ package enum PurchaseCopy {
         }
     }
 
-    /// "27 oct. • 14 cartes • payé 5,90 €": what an opened product says under its name in the list.
-    /// No year: the month header gives it.
+    /// "27 oct. • 14 cartes • payé 5,90 €": what an opened product says under its name in the list,
+    /// without the price on an offered one. No year: the month header gives it.
     package static func openedSubtitle(of purchase: Purchase) -> String {
         openedDetails(of: purchase).joined(separator: " • ")
     }
@@ -121,21 +137,29 @@ package enum PurchaseCopy {
     }
 
     /// An opened row read in one go: unlike the screen, it names the profitability and the value.
+    /// On an offered product, the whole value is a gain.
     package static func openedAccessibilityLabel(of purchase: Purchase) -> String {
         var parts = [listTitle(of: purchase)] + openedDetails(of: purchase)
+        if purchase.isOffered {
+            parts.append("offert")
+        }
         if let percent = purchase.profitability_percent {
             parts.append("rentabilité \(signedPercent(percent))")
         }
-        parts.append(contentCents(of: purchase) == nil ? "valeur inconnue" : "valeur \(openedValue(of: purchase))")
+        let value = purchase.isOffered ? "gain de" : "valeur"
+        parts.append(contentCents(of: purchase) == nil ? "valeur inconnue" : "\(value) \(openedValue(of: purchase))")
         return parts.joined(separator: ", ")
     }
 
     private static func openedDetails(of purchase: Purchase) -> [String] {
-        [
+        var details = [
             PurchaseDate.dayAndMonth(purchase.purchased_on),
-            cards(Int(purchase.cards_count ?? 0)),
-            "payé \(Price.euros(cents: Int(purchase.amount_cents)))"
+            cards(Int(purchase.cards_count ?? 0))
         ]
+        if !purchase.isOffered {
+            details.append("payé \(Price.euros(cents: Int(purchase.amount_cents)))")
+        }
+        return details
     }
 
     private static func contentCents(of purchase: Purchase) -> Int? {

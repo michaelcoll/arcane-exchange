@@ -137,6 +137,36 @@ struct PurchaseCopyTests {
         )
     }
 
+    @Test func anOfferedOpenedProductStopsAtItsCards() {
+        let booster = purchase("p-1", cents: 0, on: "2026-10-27", cards: 14, profitability: 1230)
+
+        #expect(PurchaseCopy.openedSubtitle(of: booster) == "27 oct. • 14 cartes")
+        #expect(PurchaseCopy.openedValue(of: booster) == "12,30\u{a0}€")
+    }
+
+    @Test(arguments: [
+        (Int64?(1230), "gain de 12,30\u{a0}€"),
+        (nil, "valeur inconnue")
+    ])
+    func voiceOverSaysAProductWasOfferedWithItsGain(profitability: Int64?, end: String) {
+        let product = purchase("p-1", cents: 0, on: "2026-10-27", cards: 14, profitability: profitability)
+
+        #expect(PurchaseCopy.openedAccessibilityLabel(of: product) == "Booster, 27 oct., 14 cartes, offert, \(end)")
+    }
+
+    @Test(arguments: [
+        (Int32(590), Int64?(640), Double?(108.5), OpenedPill?.some(.profitability(label: "+109 %", isLoss: false))),
+        (590, -250, -42.4, .profitability(label: "−42 %", isLoss: true)),
+        (0, 1230, nil, .offered),
+        (590, nil, nil, nil),
+        (0, nil, nil, .offered)
+    ])
+    func theRowOfAnOpenedProductPicksItsPill(cents: Int32, profitability: Int64?, percent: Double?, pill: OpenedPill?) {
+        let product = purchase("p-1", cents: cents, cards: 14, profitability: profitability, percent: percent)
+
+        #expect(PurchaseCopy.openedPill(of: product) == pill)
+    }
+
     @Test func aSingleCardPurchaseIsCalledByItsCard() {
         let purchase = singleCardPurchase("1", card: "Gobelin")
 

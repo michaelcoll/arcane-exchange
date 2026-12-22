@@ -67,8 +67,13 @@ struct PurchaseOpenedRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
-                    if let percent = purchase.profitability_percent {
-                        PurchaseProfitabilityPill(percent: percent)
+                    switch PurchaseCopy.openedPill(of: purchase) {
+                    case .offered:
+                        PurchaseOfferedPill()
+                    case let .profitability(label, isLoss):
+                        PurchaseProfitabilityPill(label: label, tint: isLoss ? Palette.down : .green)
+                    case nil:
+                        EmptyView()
                     }
                     Text(PurchaseCopy.openedValue(of: purchase))
                         .font(.caption.monospacedDigit())
@@ -83,16 +88,39 @@ struct PurchaseOpenedRow: View {
 }
 
 private struct PurchaseProfitabilityPill: View {
-    let percent: Double
+    let label: String
+    let tint: Color
 
     var body: some View {
-        Text(PurchaseCopy.signedPercent(percent))
+        Text(label)
             .font(.caption.weight(.semibold).monospacedDigit())
-            .foregroundStyle(gainColor(percent))
+            .foregroundStyle(tint)
+            .modifier(PillShape(tint: tint))
+    }
+}
+
+/// What an offered product shows instead of a percentage: it has none.
+private struct PurchaseOfferedPill: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "gift")
+            Text("Offert")
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Palette.primaryInk)
+        .modifier(PillShape(tint: Palette.primary))
+    }
+}
+
+private struct PillShape: ViewModifier {
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        content
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(gainColor(percent).opacity(0.12), in: Capsule())
-            .overlay { Capsule().strokeBorder(gainColor(percent).opacity(0.34)) }
+            .background(tint.opacity(0.12), in: Capsule())
+            .overlay { Capsule().strokeBorder(tint.opacity(0.34)) }
     }
 }
 
@@ -115,6 +143,7 @@ struct PurchaseMonthHeader: View {
     List {
         PurchaseClosedRow(purchase: .previewClosedValued)
         PurchaseClosedRow(purchase: .previewClosedWithoutValue)
+        PurchaseClosedRow(purchase: .previewClosedOffered)
     }
 }
 
@@ -123,6 +152,8 @@ struct PurchaseMonthHeader: View {
         Section {
             PurchaseOpenedRow(purchase: .previewOpenedGain)
             PurchaseOpenedRow(purchase: .previewOpenedWithoutValue)
+            PurchaseOpenedRow(purchase: .previewOpenedOffered)
+            PurchaseOpenedRow(purchase: .previewOpenedOfferedWithoutValue)
         } header: {
             PurchaseMonthHeader(title: "novembre 2026", netCents: 640)
         }
@@ -138,6 +169,7 @@ struct PurchaseMonthHeader: View {
     List {
         PurchaseOpenedRow(purchase: .previewOpenedGain)
         PurchaseOpenedRow(purchase: .previewOpenedLoss)
+        PurchaseOpenedRow(purchase: .previewOpenedOffered)
     }
     .dynamicTypeSize(.accessibility3)
 }
