@@ -114,10 +114,6 @@ package final class PurchaseDetailViewModel {
 
     /// A card at this trend price or more is one the player puts in a sleeve: 1 €.
     package static let protectedThresholdCents = 100
-    /// How many lines of the rest one tap on "Afficher plus" reveals.
-    package static let restPageSize = 20
-
-    private var restLinesShown = PurchaseDetailViewModel.restPageSize
 
     /// The cards at 1 € or more, the most valuable (trend × quantity) first.
     package var protectedLines: [PurchaseContentLine] {
@@ -143,26 +139,6 @@ package final class PurchaseDetailViewModel {
 
     package var restValueLabel: String {
         Price.euros(cents: Self.value(of: restLines))
-    }
-
-    package var visibleRestLines: [PurchaseContentLine] {
-        Array(restLines.prefix(restLinesShown))
-    }
-
-    /// The cards of the rest the page does not show yet.
-    package var remainingRestQuantity: Int {
-        Self.quantity(of: Array(restLines.dropFirst(restLinesShown)))
-    }
-
-    /// "Afficher plus · 3 cartes restantes"; nil when the rest is all shown.
-    package var showMoreLabel: String? {
-        let left = remainingRestQuantity
-        guard left > 0 else { return nil }
-        return "Afficher plus · \(PurchaseCopy.cards(left)) restante\(left > 1 ? "s" : "")"
-    }
-
-    package func showMoreRestLines() {
-        restLinesShown += Self.restPageSize
     }
 
     private static func isProtected(_ line: PurchaseContentLine) -> Bool {

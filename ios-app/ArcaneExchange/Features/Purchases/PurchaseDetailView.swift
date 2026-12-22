@@ -121,11 +121,7 @@ struct PurchaseDetailView: View {
                 trailing: "moins de 1 €"
             )
             .padding(.top, 8)
-            PurchaseContentGrid(lines: model.visibleRestLines)
-            if let more = model.showMoreLabel {
-                Button(more) { model.showMoreRestLines() }
-                    .frame(maxWidth: .infinity)
-            }
+            PurchaseContentGrid(lines: model.restLines)
         }
     }
 
