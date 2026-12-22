@@ -23,7 +23,8 @@ struct CardDetailArtwork: View {
                 shadowOpacity: 0.35,
                 shadowRadius: 6,
                 shadowY: 6,
-                haloRadius: 6
+                haloRadius: 20,
+                haloOpacity: 0.18
             )
             .overlay(alignment: .bottomTrailing) { flipButton }
     }

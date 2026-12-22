@@ -45,6 +45,7 @@ struct CardDetailView: View {
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
         }
+        .background { AuroraBackground() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if model.proposesAddition {
