@@ -14,6 +14,12 @@ const pctFormatter = new Intl.NumberFormat('fr-FR', {
 /** A point of the envelope graph: amounts in euros, day number and day label. */
 export type EnvelopePoint = { low: number; avg: number; trend: number; day: number; label: string };
 
+/**
+ * The price histories of the two finishes of an impression, indexed by `Number(foil)`. An empty one:
+ * no price in that finish; `null`: its read failed.
+ */
+export type PriceHistories = [normal: PriceHistoryEntry[] | null, foil: PriceHistoryEntry[] | null];
+
 /** Day number (days since the epoch) of a `YYYY-MM-DD` date, unaffected by clock changes. */
 const toDayNumber = (isoDate: string) => {
   const [year, month, day] = isoDate.split('-').map(Number);

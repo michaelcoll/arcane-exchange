@@ -119,94 +119,270 @@ describe('CardDetailModal', () => {
     vi.useRealTimers();
   });
 
-  it.each([false, true])(
-    'asks for the price history of the impression with its finish (foil: %s) over the last 30 days',
-    async (foil) => {
+  describe('the price cards', () => {
+    const history = (...trends: number[]) =>
+      trends.map((trend, i) => ({
+        date: `2026-03-${String(i + 1).padStart(2, '0')}`,
+        low: trend - 100,
+        avg: trend + 100,
+        trend,
+      }));
+    const historiesByFinish = (normal: unknown, foil: unknown) =>
+      getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) =>
+        Promise.resolve(params.foil ? foil : normal),
+      );
+    const priceCards = () => wrapper!.findAll('[data-testid="price-card"]');
+    const dots = () => wrapper!.findAll('[data-testid="price-dot"]');
+    const trendOf = (card: ReturnType<typeof priceCards>[number]) =>
+      card.find('[data-testid="card-trend-price"]');
+    const variationOf = (card: ReturnType<typeof priceCards>[number]) =>
+      card.find('[data-testid="card-variation"]');
+
+    const open = async (card: CollectionCard = baseCard) => {
+      wrapper = mount(CardDetailModal, { props: { card }, global: { stubs } });
+      await flushPromises();
+    };
+
+    it('reads the history of both finishes of the impression over the last 30 days', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(2026, 2, 15));
-      wrapper = mount(CardDetailModal, {
-        props: { card: { ...baseCard, foil } },
-        global: { stubs },
-      });
-      await flushPromises();
-      expect(getCardPriceHistoryMock).toHaveBeenCalledTimes(1);
-      expect(getCardPriceHistoryMock).toHaveBeenCalledWith('neo', '123', {
-        foil,
-        start_date: '2026-02-14',
-        end_date: '2026-03-15',
-      });
-    },
-  );
+      await open();
 
-  it('shows a rise with an up arrow and a signed, one-decimal percentage', async () => {
-    getCardPriceHistoryMock.mockResolvedValue([
-      { date: '2026-03-01', low: 90000, avg: 95000, trend: 100000 },
-      { date: '2026-03-15', low: 90000, avg: 95000, trend: 101200 },
-    ]);
-    wrapper = mount(CardDetailModal, {
-      props: { card: baseCard },
-      global: { stubs },
+      expect(getCardPriceHistoryMock).toHaveBeenCalledTimes(2);
+      for (const foil of [false, true]) {
+        expect(getCardPriceHistoryMock).toHaveBeenCalledWith('neo', '123', {
+          foil,
+          start_date: '2026-02-14',
+          end_date: '2026-03-15',
+        });
+      }
     });
-    await flushPromises();
-    const variation = wrapper.find('[data-testid="card-variation"]');
-    expect(variation.text()).toBe('▴ +1,2 %');
-    expect(variation.classes()).toContain('text-primary');
-  });
 
-  it('shows a drop with a down arrow, a true minus sign and the red tone', async () => {
-    getCardPriceHistoryMock.mockResolvedValue([
-      { date: '2026-03-01', low: 700, avg: 900, trend: 1000 },
-      { date: '2026-03-15', low: 700, avg: 750, trend: 800 },
-    ]);
-    wrapper = mount(CardDetailModal, {
-      props: { card: baseCard },
-      global: { stubs },
+    it('shows the normal card then the foil one, each with its trend, low and average of the last point', async () => {
+      historiesByFinish(history(1000, 1200), history(3000, 2400));
+      await open({ ...baseCard, price_guide: { low: null, avg: null, trend: 4321 } });
+
+      const [normal, foil] = [priceCards()[0]!, priceCards()[1]!];
+      expect(priceCards()).toHaveLength(2);
+      expect(normal.text()).toContain('Tendance normale');
+      expect(normal.find(FOIL).exists()).toBe(false);
+      expect(trendOf(normal).text()).toBe(formatPrice(1200));
+      expect(normal.text()).toContain(`bas ${formatPrice(1100)}`);
+      expect(normal.text()).toContain(`moyenne ${formatPrice(1300)}`);
+      expect(foil.text()).toContain('Tendance foil');
+      expect(foil.find(FOIL).exists()).toBe(true);
+      expect(trendOf(foil).text()).toBe(formatPrice(2400));
+      expect(foil.text()).toContain('30 derniers jours · Cardmarket');
     });
-    await flushPromises();
-    const variation = wrapper.find('[data-testid="card-variation"]');
-    expect(variation.text()).toBe('▾ −20,0 %');
-    expect(variation.classes()).toContain('text-red-500');
-  });
 
-  it('keeps the trend price of the price guide above the graph, not the last trend of the history', async () => {
-    getCardPriceHistoryMock.mockResolvedValue([
-      { date: '2026-03-01', low: 700, avg: 900, trend: 1000 },
-      { date: '2026-03-15', low: 700, avg: 750, trend: 800 },
-    ]);
-    wrapper = mount(CardDetailModal, {
-      props: {
-        card: { ...baseCard, price_guide: { low: null, avg: null, trend: 4321 } },
+    it('shows the variation from the first to the last point, red on a drop even on the foil card', async () => {
+      historiesByFinish(history(100000, 101200), history(1000, 800));
+      await open();
+
+      expect(variationOf(priceCards()[0]!).text()).toBe('▴ +1,2 %');
+      expect(variationOf(priceCards()[0]!).classes()).toContain('text-primary');
+      expect(variationOf(priceCards()[1]!).text()).toBe('▾ −20,0 %');
+      expect(variationOf(priceCards()[1]!).classes()).toContain('text-red-500');
+    });
+
+    it('draws the detailed graph of each finish, tinted for the foil one only', async () => {
+      historiesByFinish(history(1000, 1200), history(3000, 2400));
+      await open();
+
+      const graphs = wrapper!.findAllComponents({ name: 'EnvelopeGraph' });
+      expect(graphs.map((g) => [g.props('detail'), g.props('tint')])).toEqual([
+        [true, undefined],
+        [true, 'foil'],
+      ]);
+    });
+
+    /** The finish whose card is in front, as both the screen reader and the dots tell it. */
+    const expectShown = (foil: boolean) => {
+      const hidden = priceCards().map((c) => c.attributes('aria-hidden'));
+      expect(hidden).toEqual(foil ? ['true', 'false'] : ['false', 'true']);
+      const current = dots().map((d) => d.attributes('aria-current'));
+      expect(current).toEqual(foil ? ['false', 'true'] : ['true', 'false']);
+    };
+    const bothFinishes = () => historiesByFinish(history(1000, 1200), history(3000, 2400));
+
+    it.each([false, true])('opens on the finish of the card (foil: %s)', async (foil) => {
+      bothFinishes();
+      await open({ ...baseCard, foil });
+
+      expectShown(foil);
+    });
+
+    it('changes finish with the dots, labelled buttons, and with the neighbour card', async () => {
+      bothFinishes();
+      await open();
+      expect(dots().map((d) => [d.element.tagName, d.attributes('aria-label')])).toEqual([
+        ['BUTTON', 'Afficher le prix normal'],
+        ['BUTTON', 'Afficher le prix foil'],
+      ]);
+
+      await dots()[1]!.trigger('click');
+      expectShown(true);
+      await priceCards()[0]!.trigger('click');
+      expectShown(false);
+    });
+
+    it('changes nothing but the price card when the finish changes', async () => {
+      bothFinishes();
+      getImpressionEntriesMock.mockResolvedValue({
+        entries: [
+          {
+            id: 'e1',
+            language_code: 'FR',
+            foil: false,
+            binder: null,
+            quantity: 2,
+            purchase_price: 500,
+            added_at: '2026-01-05T10:00:00Z',
+          },
+        ],
+      });
+      getCardOffersMock.mockResolvedValue({ items: [offer()], total: 1 });
+      await open();
+      const around = () =>
+        ['binder-entry', 'card-offers'].map(
+          (id) => wrapper!.find(`[data-testid="${id}"]`).element.outerHTML,
+        );
+      const before = around();
+
+      await dots()[1]!.trigger('click');
+
+      expect(around()).toEqual(before);
+      expect(wrapper!.find('h3').element.parentElement!.querySelector(FOIL)).toBeNull();
+      expect(getCardPriceHistoryMock).toHaveBeenCalledTimes(2);
+      expect(getCardOffersMock).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [false, 'smooth'],
+      [true, 'auto'],
+    ])('moves at once when the system asks for reduced motion (%s)', async (reduce, behavior) => {
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: reduce } as MediaQueryList);
+      bothFinishes();
+      await open();
+      const scrollTo = vi.spyOn(Element.prototype, 'scrollTo');
+
+      await dots()[1]!.trigger('click');
+
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior }));
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['normale', history(1000, 1200), []],
+      ['foil', [], history(3000, 2400)],
+    ])(
+      'gives the whole width to the %s card, without dots, when the other finish has no price',
+      async (name, normal, foil) => {
+        historiesByFinish(normal, foil);
+        await open({ ...baseCard, foil: name === 'normale' });
+
+        expect(priceCards()).toHaveLength(1);
+        expect(priceCards()[0]!.text()).toContain(`Tendance ${name}`);
+        expect(priceCards()[0]!.attributes('aria-hidden')).toBe('false');
+        expect(dots()).toHaveLength(0);
       },
-      global: { stubs },
-    });
-    await flushPromises();
-    expect(wrapper.find('[data-testid="card-trend-price"]').text()).toBe(formatPrice(4321));
-  });
+    );
 
-  it('says there is not enough history when the card has fewer than two entries', async () => {
-    wrapper = mount(CardDetailModal, {
-      props: { card: baseCard },
-      global: { stubs },
-    });
-    await flushPromises();
-    expect(wrapper.text()).toContain("Pas encore assez d'historique");
-    expect(wrapper.findComponent({ name: 'EnvelopeGraph' }).exists()).toBe(false);
-  });
+    it.each([false, true])(
+      'shows a single empty card, of the finish of the card (foil: %s), without any price',
+      async (foil) => {
+        await open({ ...baseCard, foil });
 
-  it('draws the detailed graph once the card has two entries', async () => {
-    getCardPriceHistoryMock.mockResolvedValue([
-      { date: '2026-03-01', low: 700, avg: 900, trend: 1000 },
-      { date: '2026-03-15', low: 700, avg: 750, trend: 800 },
-    ]);
-    wrapper = mount(CardDetailModal, {
-      props: { card: baseCard },
-      global: { stubs },
+        expect(priceCards()).toHaveLength(1);
+        expect(priceCards()[0]!.text()).toContain(foil ? 'Tendance foil' : 'Tendance normale');
+        expect(priceCards()[0]!.text()).toContain("Pas encore assez d'historique");
+        expect(priceCards()[0]!.text()).not.toContain('€');
+        expect(trendOf(priceCards()[0]!).text()).toBe('—');
+        expect(priceCards()[0]!.text()).toContain('bas —');
+        expect(priceCards()[0]!.text()).toContain('moyenne —');
+        expect(dots()).toHaveLength(0);
+      },
+    );
+
+    it('shows the price of a single point, without curve nor variation', async () => {
+      historiesByFinish(history(1200), []);
+      await open();
+
+      const card = priceCards()[0]!;
+      expect(trendOf(card).text()).toBe(formatPrice(1200));
+      expect(card.text()).toContain("Pas encore assez d'historique");
+      expect(variationOf(card).exists()).toBe(false);
+      expect(wrapper!.findComponent({ name: 'EnvelopeGraph' }).exists()).toBe(false);
     });
-    await flushPromises();
-    const graph = wrapper.findComponent({ name: 'EnvelopeGraph' });
-    expect(graph.exists()).toBe(true);
-    expect(graph.props('detail')).toBe(true);
-    expect(wrapper.text()).not.toContain("Pas encore assez d'historique");
+
+    it('keeps the card of a finish whose read failed, and the rest of the sheet, without a toast', async () => {
+      getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) =>
+        params.foil ? Promise.reject(new Error('boom')) : Promise.resolve(history(1000, 1200)),
+      );
+      getCardOffersMock.mockResolvedValue({ items: [offer()], total: 1 });
+      await open();
+
+      expect(priceCards()).toHaveLength(2);
+      expect(trendOf(priceCards()[0]!).text()).toBe(formatPrice(1200));
+      expect(priceCards()[1]!.text()).toContain('Historique indisponible');
+      expect(trendOf(priceCards()[1]!).text()).toBe('—');
+      expect(priceCards()[1]!.text()).toContain('bas —');
+      expect(priceCards()[1]!.text()).toContain('moyenne —');
+      expect(wrapper!.findAll('[data-testid="card-offer"]')).toHaveLength(1);
+      expect(showErrorMock).not.toHaveBeenCalled();
+    });
+
+    it('shows a single failed card, over the whole width, when the other finish has no price', async () => {
+      getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) =>
+        params.foil ? Promise.reject(new Error('boom')) : Promise.resolve([]),
+      );
+      await open();
+
+      expect(priceCards()).toHaveLength(1);
+      expect(priceCards()[0]!.text()).toContain('Tendance foil');
+      expect(priceCards()[0]!.text()).toContain('Historique indisponible');
+      expect(priceCards()[0]!.classes()).toContain('basis-full');
+      expect(priceCards()[0]!.attributes('aria-hidden')).toBe('false');
+      expect(dots()).toHaveLength(0);
+    });
+
+    it('shows a single waiting card until both finishes have answered', async () => {
+      let answerFoil: (entries: unknown) => void = () => {};
+      historiesByFinish(
+        history(1000, 1200),
+        new Promise((resolve) => {
+          answerFoil = resolve;
+        }),
+      );
+      await open();
+
+      const waiting = () => wrapper!.find('[data-testid="price-card-pending"]');
+      expect(waiting().text()).toContain('Chargement…');
+      expect(waiting().text()).not.toContain('—');
+      expect(priceCards()).toHaveLength(0);
+
+      answerFoil(history(3000, 2400));
+      await flushPromises();
+      expect(waiting().exists()).toBe(false);
+      expect(priceCards()).toHaveLength(2);
+    });
+
+    it('ignores the history of a card the player has already left', async () => {
+      let answerFirstRead: (entries: unknown) => void = () => {};
+      getCardPriceHistoryMock.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerFirstRead = resolve;
+        }),
+      );
+      await open();
+      await wrapper!.setProps({ card: { ...baseCard, scryfall_id: 'scryfall-2' } });
+      await flushPromises();
+
+      answerFirstRead(history(1000, 1200));
+      await flushPromises();
+
+      expect(wrapper!.text()).not.toContain(formatPrice(1200));
+    });
   });
 
   it('emits "close" when clicking the backdrop', async () => {
@@ -484,20 +660,20 @@ describe('CardDetailModal', () => {
     expect(rows[1]!.find('button').text()).not.toBe('Échanger');
   });
 
-  it('says the prices and the offers failed to load for the card on screen', async () => {
-    getCardPriceHistoryMock.mockRejectedValue(new Error('boom'));
+  it('says the offers failed to load for the card on screen', async () => {
+    getCardOffersMock.mockRejectedValue(new Error('boom'));
     wrapper = mount(CardDetailModal, {
       props: { card: baseCard },
       global: { stubs },
     });
     await flushPromises();
     expect(showErrorMock).toHaveBeenCalledTimes(1);
-    expect(showErrorMock.mock.calls[0]?.[0]).toBe('Impossible de charger les prix et les offres');
+    expect(showErrorMock.mock.calls[0]?.[0]).toBe('Impossible de charger les offres');
   });
 
   it('stays silent when the load that fails is for a card the player has already left', async () => {
     let failFirstLoad: (reason: unknown) => void = () => {};
-    getCardPriceHistoryMock.mockReturnValueOnce(
+    getCardOffersMock.mockReturnValueOnce(
       new Promise((_, reject) => {
         failFirstLoad = reject;
       }),
@@ -595,13 +771,15 @@ describe('CardDetailModal', () => {
     });
 
     describe('the amounts of a row', () => {
-      const withTrend = (trend: number | null): CollectionCard => ({
-        ...baseCard,
-        price_guide: trend == null ? null : { low: null, avg: null, trend },
-      });
-      const mountWith = async (card: CollectionCard, entries: CollectionEntryDetail[]) => {
+      // The history of the normal finish ending on `trend`; `null`: no price at all.
+      const withTrend = (trend: number | null) =>
+        trend == null ? [] : [{ date: '2026-03-15', low: trend, avg: trend, trend }];
+      const mountWith = async (history: unknown[], entries: CollectionEntryDetail[]) => {
+        getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) =>
+          Promise.resolve(params.foil ? [] : history),
+        );
         getImpressionEntriesMock.mockResolvedValue({ entries });
-        wrapper = mount(CardDetailModal, { props: { card }, global: { stubs } });
+        wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
         await flushPromises();
       };
 
@@ -657,22 +835,24 @@ describe('CardDetailModal', () => {
       });
     });
 
-    describe('the trend of the other finish', () => {
-      const otherFinishHistory = [
+    describe('the trend of each finish', () => {
+      const normalHistory = [{ date: '2026-03-15', low: 1, avg: 1, trend: 1000 }];
+      const foilHistory = [
         { date: '2026-03-01', low: 1, avg: 1, trend: 7000 },
         { date: '2026-03-15', low: 1, avg: 1, trend: 9000 },
       ];
+      const historyOfFoil = (foil: () => Promise<unknown>) =>
+        getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) =>
+          params.foil ? foil() : Promise.resolve(normalHistory),
+        );
+      // A card whose price guide disagrees with the history: the rows follow the history.
       const trendCard: CollectionCard = {
         ...baseCard,
-        price_guide: { low: null, avg: null, trend: 1000 },
+        price_guide: { low: null, avg: null, trend: 4321 },
       };
-      const historyByFinish = (other: () => Promise<unknown>) =>
-        getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) =>
-          params.foil ? other() : Promise.resolve([]),
-        );
 
-      it('reads the last point of the history of that finish for its rows', async () => {
-        historyByFinish(() => Promise.resolve(otherFinishHistory));
+      it('reads each row on the last point of the history of its finish, without a further read', async () => {
+        historyOfFoil(() => Promise.resolve(foilHistory));
         getImpressionEntriesMock.mockResolvedValue({
           entries: [
             entry({ id: 'e1', foil: false, purchase_price: 500 }),
@@ -686,80 +866,14 @@ describe('CardDetailModal', () => {
         expect(normal.find('[data-testid="entry-trend"]').text()).toBe(formatPrice(1000));
         expect(foil.find('[data-testid="entry-trend"]').text()).toBe(formatPrice(9000));
         expect(foil.find('[data-testid="entry-spread"]').text()).toBe(`+${formatPrice(4000)}`);
-        expect(getCardPriceHistoryMock).toHaveBeenCalledWith(
-          'neo',
-          '123',
-          expect.objectContaining({ foil: true }),
-        );
+        expect(getCardPriceHistoryMock).toHaveBeenCalledTimes(2);
       });
 
-      it('shows trend and spread for a player who only has the other finish', async () => {
-        historyByFinish(() => Promise.resolve(otherFinishHistory));
-        getImpressionEntriesMock.mockResolvedValue({
-          entries: [entry({ foil: true, purchase_price: 5000 })],
-        });
-        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
-        await flushPromises();
-
-        expect(rows()[0]!.find('[data-testid="entry-trend"]').text()).toBe(formatPrice(9000));
-        expect(rows()[0]!.find('[data-testid="entry-spread"]').exists()).toBe(true);
-      });
-
-      it('makes no second read when the player only has the finish on screen', async () => {
-        getImpressionEntriesMock.mockResolvedValue({ entries: [entry({ foil: false })] });
-        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
-        await flushPromises();
-
-        expect(getCardPriceHistoryMock).toHaveBeenCalledTimes(1);
-      });
-
-      it('shows no trend nor spread when the last point of that finish is 0, which the API gives for an unknown trend', async () => {
-        historyByFinish(() =>
-          Promise.resolve([
-            { date: '2026-03-01', low: 1, avg: 1, trend: 7000 },
-            { date: '2026-03-15', low: 0, avg: 0, trend: 0 },
-          ]),
-        );
-        getImpressionEntriesMock.mockResolvedValue({
-          entries: [entry({ foil: true, purchase_price: 5000 })],
-        });
-        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
-        await flushPromises();
-
-        const row = rows()[0]!;
-        expect(row.find('[data-testid="entry-trend"]').exists()).toBe(false);
-        expect(row.find('[data-testid="entry-spread"]').exists()).toBe(false);
-        expect(row.text()).toContain(`payé ${formatPrice(5000)}`);
-        expect(row.text()).not.toMatch(/(?<![\d,])0 €/);
-      });
-
-      it('ignores the answer for a card the player has already left', async () => {
-        let answerFirstRead: (history: unknown) => void = () => {};
-        let foilReads = 0;
-        getCardPriceHistoryMock.mockImplementation((_s, _n, params: { foil: boolean }) => {
-          if (!params.foil || ++foilReads > 1) return Promise.resolve([]);
-          return new Promise((resolve) => {
-            answerFirstRead = resolve;
-          });
-        });
-        getImpressionEntriesMock.mockResolvedValue({
-          entries: [entry({ foil: true, purchase_price: 5000 })],
-        });
-        wrapper = mount(CardDetailModal, { props: { card: trendCard }, global: { stubs } });
-        await flushPromises();
-        await wrapper.setProps({
-          card: { ...trendCard, scryfall_id: 'scryfall-2', name: 'Other Card' },
-        });
-        await flushPromises();
-
-        answerFirstRead(otherFinishHistory);
-        await flushPromises();
-
-        expect(rows()[0]!.find('[data-testid="entry-trend"]').exists()).toBe(false);
-      });
-
-      it('shows the rows without trend nor spread, and no error, when that read fails', async () => {
-        historyByFinish(() => Promise.reject(new Error('boom')));
+      it.each([
+        ['has no price', () => Promise.resolve([])],
+        ['cannot be read', () => Promise.reject(new Error('boom'))],
+      ])('shows no trend nor spread on the rows of a finish that %s', async (_, foil) => {
+        historyOfFoil(foil);
         getImpressionEntriesMock.mockResolvedValue({
           entries: [
             entry({ id: 'e1', foil: false, purchase_price: 500 }),
@@ -781,12 +895,10 @@ describe('CardDetailModal', () => {
     it('keeps the prices and the offers when the copies cannot be read', async () => {
       getImpressionEntriesMock.mockRejectedValue(new Error('boom'));
       getCardOffersMock.mockResolvedValue({ items: [offer()], total: 1 });
-      wrapper = mount(CardDetailModal, {
-        props: {
-          card: { ...baseCard, price_guide: { trend: 1234 } as CollectionCard['price_guide'] },
-        },
-        global: { stubs },
-      });
+      getCardPriceHistoryMock.mockResolvedValue([
+        { date: '2026-03-15', low: 1, avg: 1, trend: 1234 },
+      ]);
+      wrapper = mount(CardDetailModal, { props: { card: baseCard }, global: { stubs } });
       await flushPromises();
 
       expect(wrapper.find('[data-testid="card-trend-price"]').text()).toBe(formatPrice(1234));

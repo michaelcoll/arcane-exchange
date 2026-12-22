@@ -36,6 +36,17 @@ Colors are named by **role**, not by hue:
 
 Two accents max: never introduce a third hue, and never pick an accent by its look — pick it by its role.
 
+**One exception, the foil gold** (`--foil`, `--foil-ink`), on both clients and for the foil price only: it names a
+finish, not a role. The foil curve is dashed as well, so that the color is never the only clue, and a variation keeps
+the role colors (`primary` up, red down), even on the foil price. On the web it comes with `--foil-fill` / `-line` /
+`-glow` and the `foil` Tailwind color (`text-foil-ink`, `border-foil-line`), and the foil price card has a faint
+`--foil-fill` gradient.
+
+| Token        | Dark                  | Light                 |
+| ------------ | --------------------- | --------------------- |
+| `--foil`     | `oklch(0.84 0.12 84)` | `oklch(0.62 0.13 72)` |
+| `--foil-ink` | `oklch(0.88 0.09 86)` | `oklch(0.47 0.11 66)` |
+
 ### Derived neutrals (oklch off the background)
 
 `--surface-2` (raised) · `--surface-3` (hover) · `--ink` (primary text) · `--ink-2` (secondary) · `--ink-3`
@@ -213,9 +224,11 @@ Short, lively transitions (~.15–.3s, `cubic-bezier` curves with a slight overs
 
 1. Never a hardcoded color/font (otherwise the light theme breaks), never the default `cyan` / `violet` palette.
 2. Two accent colors max, chosen by role: `primary` (my actions, increase, trade progress) + `secondary` (other player,
-   exchange, secondary series). Red/green are reserved for semantic use (decrease/discount).
+   exchange, secondary series). Red/green are reserved for semantic use (decrease/discount). The only exception is the
+   foil gold of the foil price (§1).
 3. Glass surfaces (§4) for main containers, inset area for sub-zones.
 4. No emojis, no aggressive gradients — the only tolerated gradient is the neon halo (`-glow`) and the background
-   aurora. The one exception is the foil tag (`CardFoilTag`): a fixed iridescent gradient, identical in both themes, so
-   its colors are hardcoded.
+   aurora. Two exceptions, both about the foil finish: the foil tag (`CardFoilTag`), a fixed iridescent gradient,
+   identical in both themes, so its colors are hardcoded, and the faint `--foil-fill` gradient of the foil price card
+   (§1).
 5. Use the already-written components (`app/components/*.vue`) as a style reference.
