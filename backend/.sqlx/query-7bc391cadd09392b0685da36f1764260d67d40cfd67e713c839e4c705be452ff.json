@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT date,\n                      CASE WHEN $2::boolean THEN low_foil ELSE low END as \"low\",\n                      CASE WHEN $2::boolean THEN trend_foil ELSE trend END as \"trend\",\n                      CASE WHEN $2::boolean THEN avg_foil ELSE avg END as \"avg\"\n               FROM cardmarket_price\n               WHERE id_produit = $1 AND date >= $3 AND date <= $4\n               ORDER BY date",
+  "query": "SELECT date,\n                      CASE WHEN $2::boolean THEN low_foil ELSE low END as \"low\",\n                      CASE WHEN $2::boolean THEN trend_foil ELSE trend END as \"trend\",\n                      CASE WHEN $2::boolean THEN avg_foil ELSE avg END as \"avg\"\n               FROM cardmarket_price\n               WHERE id_produit = $1 AND date >= $3 AND date <= $4\n                 -- Cardmarket publishes 0 for a trend it does not know; NULL fails the test too.\n                 AND CASE WHEN $2::boolean THEN trend_foil ELSE trend END > 0\n               ORDER BY date",
   "describe": {
     "columns": [
       {
@@ -48,5 +48,5 @@
       null
     ]
   },
-  "hash": "301b12717389f4fdd422698506174db1e8c4564b0db92bf8a83ba6d8ab2dbea1"
+  "hash": "7bc391cadd09392b0685da36f1764260d67d40cfd67e713c839e4c705be452ff"
 }
