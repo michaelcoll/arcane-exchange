@@ -15,6 +15,7 @@ private struct CardArtworkLift: ViewModifier {
     let shadowRadius: CGFloat
     let shadowY: CGFloat
     let haloRadius: CGFloat
+    let haloOpacity: Double
 
     private var isDark: Bool {
         colorScheme == .dark
@@ -23,7 +24,7 @@ private struct CardArtworkLift: ViewModifier {
     func body(content: Content) -> some View {
         content
             .shadow(color: .black.opacity(shadowOpacity), radius: shadowRadius, y: shadowY)
-            .shadow(color: isDark ? tint.opacity(0.5) : .clear, radius: haloRadius)
+            .shadow(color: isDark ? tint.opacity(haloOpacity) : .clear, radius: haloRadius)
     }
 }
 
@@ -32,12 +33,15 @@ extension View {
     ///   - tint: halo colour in dark mode; pass `nil` when the card carries no rarity.
     ///   - shadowOpacity/shadowRadius/shadowY: the drop shadow, unchanged in both modes.
     ///   - haloRadius: spread of the dark-mode halo, scaled to the artwork size.
+    ///   - haloOpacity: strength of the dark-mode halo; lower it as the spread grows, so that it
+    ///     stays a glow.
     func cardArtworkLift(
         tint: Color?,
         shadowOpacity: Double,
         shadowRadius: CGFloat,
         shadowY: CGFloat,
-        haloRadius: CGFloat
+        haloRadius: CGFloat,
+        haloOpacity: Double = 0.5
     ) -> some View {
         modifier(
             CardArtworkLift(
@@ -45,7 +49,8 @@ extension View {
                 shadowOpacity: shadowOpacity,
                 shadowRadius: shadowRadius,
                 shadowY: shadowY,
-                haloRadius: haloRadius
+                haloRadius: haloRadius,
+                haloOpacity: haloOpacity
             )
         )
     }
