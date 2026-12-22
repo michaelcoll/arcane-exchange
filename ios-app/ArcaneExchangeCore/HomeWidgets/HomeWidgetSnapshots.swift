@@ -60,7 +60,7 @@ package struct ValueVariation: Equatable {
         percent >= 0
     }
 
-    /// « ▴ 42,1 € · +3,5 % (30 j) », the web tile's wording.
+    /// « ▴ 42,10 € ·+3,5 % (30 j) », the web tile's wording.
     package var label: String {
         let arrow = isRising ? "▴" : "▾"
         let sign = isRising ? "+" : "−"

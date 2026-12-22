@@ -4,9 +4,9 @@ import Testing
 
 struct PriceTests {
     @Test func dropsDecimalsOnlyWhenThereAreNone() {
-        #expect(Price.euros(cents: 3100).hasPrefix("31"))
-        #expect(Price.euros(cents: 3150).contains("31,5"))
-        #expect(Price.euros(cents: 0).hasPrefix("0"))
+        #expect(Price.euros(cents: 3100) == "31\u{a0}€")
+        #expect(Price.euros(cents: 3150) == "31,50\u{a0}€")
+        #expect(Price.euros(cents: 0) == "0\u{a0}€")
     }
 
     @Test func showsADashWhenThePriceIsUnknown() {
