@@ -92,9 +92,45 @@ package enum PurchaseCopy {
         }
     }
 
-    /// "13 nov. 2026 · 12 cartes": what an opened product says under its name in the list.
+    /// "27 oct. • 14 cartes • payé 5,90 €": what an opened product says under its name in the list.
+    /// No year: the month header gives it.
     package static func openedSubtitle(of purchase: Purchase) -> String {
-        "\(PurchaseDate.display(purchase.purchased_on)) · \(cards(Int(purchase.cards_count ?? 0)))"
+        openedDetails(of: purchase).joined(separator: " • ")
+    }
+
+    /// What the content of an opened product is worth today; "—" without profitability.
+    package static func openedValue(of purchase: Purchase) -> String {
+        contentCents(of: purchase).map(rowEuros(cents:)) ?? "—"
+    }
+
+    /// An opened row read in one go: unlike the screen, it names the profitability and the value.
+    package static func openedAccessibilityLabel(of purchase: Purchase) -> String {
+        var parts = [listTitle(of: purchase)] + openedDetails(of: purchase)
+        if let percent = purchase.profitability_percent {
+            parts.append("rentabilité \(signedPercent(percent))")
+        }
+        parts.append(contentCents(of: purchase) == nil ? "valeur inconnue" : "valeur \(openedValue(of: purchase))")
+        return parts.joined(separator: ", ")
+    }
+
+    private static func openedDetails(of purchase: Purchase) -> [String] {
+        [
+            PurchaseDate.dayAndMonth(purchase.purchased_on),
+            cards(Int(purchase.cards_count ?? 0)),
+            "payé \(rowEuros(cents: Int(purchase.amount_cents)))"
+        ]
+    }
+
+    /// Like `Price.euros(cents:)`, but never with a lone decimal: "5,90 €", "5 €".
+    private static func rowEuros(cents: Int) -> String {
+        guard !cents.isMultiple(of: 100) else { return Price.euros(cents: cents) }
+        return (Decimal(cents) / 100).formatted(
+            .currency(code: "EUR").precision(.fractionLength(2)).locale(Locale(identifier: "fr_FR"))
+        )
+    }
+
+    private static func contentCents(of purchase: Purchase) -> Int? {
+        purchase.profitability_cents.map { Int(purchase.amount_cents) + Int($0) }
     }
 
     /// A percentage, signed: "+12 %", "−8 %".
@@ -142,6 +178,14 @@ package enum PurchaseDate {
         guard let date = date(from: "\(month)-01") else { return month }
         return date.formatted(
             Date.FormatStyle(locale: Locale(identifier: "fr_FR")).month(.wide).year()
+        )
+    }
+
+    /// "13 nov."; the raw value when it is not a date.
+    package static func dayAndMonth(_ string: String) -> String {
+        guard let date = date(from: string) else { return string }
+        return date.formatted(
+            Date.FormatStyle(locale: Locale(identifier: "fr_FR")).day().month(.abbreviated)
         )
     }
 
