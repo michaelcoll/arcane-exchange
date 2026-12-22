@@ -3,10 +3,22 @@ import Testing
 @testable import ArcaneExchangeCore
 
 struct PriceTests {
-    @Test func dropsDecimalsOnlyWhenThereAreNone() {
-        #expect(Price.euros(cents: 3100) == "31\u{a0}€")
-        #expect(Price.euros(cents: 3150) == "31,50\u{a0}€")
-        #expect(Price.euros(cents: 0) == "0\u{a0}€")
+    @Test(arguments: [
+        (2410, "24,10\u{a0}€"),
+        (35, "0,35\u{a0}€"),
+        (4567, "45,67\u{a0}€"),
+        (1200, "12\u{a0}€"),
+        (0, "0\u{a0}€"),
+        (-2410, "-24,10\u{a0}€"),
+        (-1200, "-12\u{a0}€")
+    ])
+    func dropsDecimalsOnlyWhenThereAreNone(cents: Int, text: String) {
+        #expect(Price.euros(cents: cents) == text)
+    }
+
+    @Test(arguments: [(0.29, 29), (8.20, 820)])
+    func roundsAnAmountInEurosToCents(euros: Double, cents: Int) {
+        #expect(Price.cents(euros: euros) == cents)
     }
 
     @Test func showsADashWhenThePriceIsUnknown() {

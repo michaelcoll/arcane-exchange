@@ -27,7 +27,7 @@ package struct CollectionSnapshot: Codable, Equatable {
 
     /// Today's collection value: the trend of the most recent day, like the web tile.
     package var valueCents: Int {
-        points.last.map { Self.cents($0.trend) } ?? 0
+        points.last.map { Price.cents(euros: $0.trend) } ?? 0
     }
 
     /// The web tile draws no graph below two points.
@@ -40,14 +40,10 @@ package struct CollectionSnapshot: Codable, Equatable {
         guard let first = points.first, let last = points.last, points.count >= 2 else {
             return ValueVariation(deltaCents: 0, percent: 0)
         }
-        let firstCents = Self.cents(first.trend)
-        let lastCents = Self.cents(last.trend)
+        let firstCents = Price.cents(euros: first.trend)
+        let lastCents = Price.cents(euros: last.trend)
         let percent = firstCents == 0 ? 0 : Double(lastCents - firstCents) / Double(firstCents) * 100
         return ValueVariation(deltaCents: lastCents - firstCents, percent: percent)
-    }
-
-    private static func cents(_ euros: Double) -> Int {
-        Int((euros * 100).rounded())
     }
 }
 

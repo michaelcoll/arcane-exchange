@@ -631,7 +631,7 @@ struct PurchaseFormViewModelTests {
         #expect(model.setCode == "ECL")
         #expect(model.selectedSet?.name == "Lorwyn Eclipsed")
         #expect(model.name == "Boîte")
-        #expect(model.priceText == "120")
+        #expect(model.priceText == "120,00")
         #expect(PurchaseDate.string(from: model.date) == "2026-10-02")
     }
 
