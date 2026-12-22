@@ -2,7 +2,7 @@ import APIClient
 import ArcaneExchangeCore
 import SwiftUI
 
-/// Pushed card screen (`ScrCard` in the iOS mockup): artwork, the price guide with its
+/// Pushed card screen (`ScrCard` in the iOS mockup): artwork, the price of each finish with its
 /// 30-day chart, and — when the card is in the user's collection — their own copies.
 /// It opens with the card's base info and loads every other section itself.
 struct CardDetailView: View {
@@ -28,7 +28,7 @@ struct CardDetailView: View {
                 if model.isReserved {
                     CardReservedBanner()
                 }
-                CardPriceGuide(guide: model.priceGuide, history: model.history)
+                CardPriceGuide(prices: model.finishPrices, initialFoil: model.initialFoil)
                 if model.showsNotInCollection {
                     notInCollection
                 }
@@ -66,7 +66,7 @@ struct CardDetailView: View {
         .task { await model.loadHistory() }
         .task { await model.loadSetName() }
         .task { await model.loadOffers() }
-        .task { await model.loadCollection() }
+        .task { await model.collection.load() }
         .task { await model.loadOpenedIn() }
         .alert(
             "Échange impossible",
@@ -117,7 +117,7 @@ struct CardDetailView: View {
     }
 
     private func collectionDidChange() {
-        Task { await model.loadCollection() }
+        Task { await model.collection.load() }
         importSignal.collectionChanged()
     }
 

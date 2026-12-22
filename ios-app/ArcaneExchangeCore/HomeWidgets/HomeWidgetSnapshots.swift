@@ -35,40 +35,9 @@ package struct CollectionSnapshot: Codable, Equatable {
         points.count >= 2
     }
 
-    /// Last trend against the first one — the web's `computeVariation`.
+    /// Flat below two points.
     package var variation: ValueVariation {
-        guard let first = points.first, let last = points.last, points.count >= 2 else {
-            return ValueVariation(deltaCents: 0, percent: 0)
-        }
-        let firstCents = Price.cents(euros: first.trend)
-        let lastCents = Price.cents(euros: last.trend)
-        let percent = firstCents == 0 ? 0 : Double(lastCents - firstCents) / Double(firstCents) * 100
-        return ValueVariation(deltaCents: lastCents - firstCents, percent: percent)
-    }
-}
-
-package struct ValueVariation: Equatable {
-    package let deltaCents: Int
-    package let percent: Double
-
-    /// Flat counts as rising, as on the web: the tile never shows a red « 0 € ».
-    package var isRising: Bool {
-        percent >= 0
-    }
-
-    /// « ▴ 42,10 € ·+3,5 % (30 j) », the web tile's wording.
-    package var label: String {
-        let arrow = isRising ? "▴" : "▾"
-        let sign = isRising ? "+" : "−"
-        let amount = Price.euros(cents: abs(deltaCents))
-        // Half away from zero, like the web's `toLocaleString`: 1,25 reads 1,3, not 1,2.
-        let pct = abs(percent).formatted(
-            .number
-                .precision(.fractionLength(1))
-                .rounded(rule: .toNearestOrAwayFromZero)
-                .locale(Locale(identifier: "fr_FR"))
-        )
-        return "\(arrow) \(amount) · \(sign)\(pct) % (30 j)"
+        PriceHistorySeries.variation(of: points) ?? ValueVariation(deltaCents: 0, percent: 0)
     }
 }
 

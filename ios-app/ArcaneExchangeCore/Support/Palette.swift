@@ -47,6 +47,16 @@ package enum Palette {
         Color("OnSecondary", bundle: Palette.bundle)
     }
 
+    /// `--foil`: the gold of the foil price, and of nothing else.
+    package static var foil: Color {
+        Color("Foil", bundle: Palette.bundle)
+    }
+
+    /// `--foil-ink`: the foil price written as text.
+    package static var foilInk: Color {
+        Color("FoilInk", bundle: Palette.bundle)
+    }
+
     /// `--down`: a value going down — a falling collection, a loss since purchase. Rising values are
     /// `primary`.
     package static var down: Color {

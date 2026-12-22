@@ -27,11 +27,8 @@ package struct OwnedEntryRow: Equatable, Identifiable {
     /// "payé 24,10 €"; `nil` when the entry has no purchase price.
     package let paid: String?
 
-    /// A trend of 0 is the API's way to say it does not know it: like `nil`, it leaves the row
-    /// without trend or spread.
     package init(entry: CollectionEntryDetail, trendCents: Int?) {
         self.entry = entry
-        let trendCents = trendCents.flatMap { $0 > 0 ? $0 : nil }
         let purchase = entry.purchase_price.map(Int.init)
         paid = purchase.map { "payé \(Price.euros(cents: $0))" }
         trend = trendCents.map { Price.euros(cents: $0) }

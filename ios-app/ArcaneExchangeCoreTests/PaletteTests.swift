@@ -23,6 +23,8 @@ struct PaletteTests {
         "RarityMythic": (0xBC2D00, 0xF5642B),
         "RaritySpecial": (0xB43694, 0xEF6DC9),
         "Down": (0xC83B32, 0xDF8074),
+        "Foil": (0xB6770B, 0xEFC469),
+        "FoilInk": (0x834C00, 0xF2D492),
     ]
 
     @Test(arguments: webValues.keys.sorted())

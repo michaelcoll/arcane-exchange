@@ -2,13 +2,19 @@ import ArcaneExchangeCore
 import Charts
 import SwiftUI
 
-/// The 30-day Cardmarket price guide as a native Swift Charts figure: a cyan band from
-/// `low` to `avg` with the `trend` line picked out on top — the SwiftUI counterpart of the
-/// web `EnvelopeGraph`. Touch-and-drag scrubs a read-out, matching the web's hover tooltip.
+/// The 30-day Cardmarket price guide as a native Swift Charts figure: a band from `low` to
+/// `avg` with the `trend` line picked out on top — the SwiftUI counterpart of the web
+/// `EnvelopeGraph`. Cyan and solid, or gold and dashed for the foil, so the two finishes are not
+/// told apart by color alone. Touch-and-drag scrubs a read-out, matching the web's hover tooltip.
 struct PriceHistoryChart: View {
     let points: [PricePoint]
+    var foil = false
 
     @State private var scrubDate: Date?
+
+    private var tint: Color {
+        foil ? Palette.foil : Palette.primary
+    }
 
     private var selected: PricePoint? {
         scrubDate.flatMap { PriceHistorySeries.nearest(to: $0, in: points) }
@@ -25,7 +31,7 @@ struct PriceHistoryChart: View {
                 .interpolationMethod(.catmullRom)
                 .foregroundStyle(
                     .linearGradient(
-                        colors: [Palette.primary.opacity(0.28), Palette.primary.opacity(0.04)],
+                        colors: [tint.opacity(0.28), tint.opacity(0.04)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -36,8 +42,8 @@ struct PriceHistoryChart: View {
                     y: .value("Tendance", point.trend)
                 )
                 .interpolationMethod(.catmullRom)
-                .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round))
-                .foregroundStyle(Palette.primary)
+                .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: foil ? [5, 5] : []))
+                .foregroundStyle(tint)
             }
 
             if let selected {
@@ -56,7 +62,7 @@ struct PriceHistoryChart: View {
                     x: .value("Date", selected.date),
                     y: .value("Tendance", selected.trend)
                 )
-                .foregroundStyle(Palette.primary)
+                .foregroundStyle(tint)
                 .symbolSize(60)
             }
         }

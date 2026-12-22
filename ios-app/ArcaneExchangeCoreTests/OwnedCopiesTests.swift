@@ -67,14 +67,6 @@ struct OwnedEntryRowTests {
         #expect(row.spread == nil)
     }
 
-    @Test func treatsATrendOfZeroAsUnknown() {
-        let row = OwnedEntryRow(entry: detail(price: 980), trendCents: 0)
-
-        #expect(row.trend == nil)
-        #expect(row.spread == nil)
-        #expect(row.paid == "payé \(Price.euros(cents: 980))")
-    }
-
     @Test func readsEveryFigureForVoiceOver() {
         let row = OwnedEntryRow(
             entry: detail(foil: true, quantity: 2, price: 2000, binder: "Trade"),
