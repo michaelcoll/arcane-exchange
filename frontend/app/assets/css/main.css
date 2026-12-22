@@ -40,6 +40,13 @@
   --secondary-line: color-mix(in oklch, var(--secondary) 40%, transparent);
   --secondary-glow: color-mix(in oklch, var(--secondary) 26%, transparent);
 
+  /* Gold of the foil price, and of nothing else: a finish, not a third role. */
+  --foil: oklch(0.84 0.12 84);
+  --foil-ink: oklch(0.88 0.09 86);
+  --foil-fill: color-mix(in oklch, var(--foil) 15%, transparent);
+  --foil-line: color-mix(in oklch, var(--foil) 42%, transparent);
+  --foil-glow: color-mix(in oklch, var(--foil) 28%, transparent);
+
   /* Text on a solid primary / secondary background. */
   --on-primary: #04181b;
   --on-secondary: #16121f;
@@ -107,6 +114,9 @@
   --secondary-soft: oklch(0.48 0.17 295);
   --secondary-dim: oklch(0.54 0.11 295);
   --secondary-ink: oklch(0.46 0.17 295);
+
+  --foil: oklch(0.62 0.13 72);
+  --foil-ink: oklch(0.47 0.11 66);
 
   --on-primary: oklch(0.99 0.01 207);
   --on-secondary: oklch(0.99 0.012 295);

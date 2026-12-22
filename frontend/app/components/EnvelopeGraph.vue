@@ -5,8 +5,30 @@ const props = withDefaults(
   defineProps<{
     data: EnvelopePoint[];
     detail?: boolean;
+    tint?: 'foil';
   }>(),
-  { detail: false },
+  { detail: false, tint: undefined },
+);
+
+// The foil trend is also dashed, so the two finishes are never told apart by color alone.
+const colors = computed(() =>
+  props.tint === 'foil'
+    ? {
+        area: 'fill-foil/20',
+        edge: 'stroke-foil-line',
+        line: 'stroke-foil [stroke-dasharray:5_3] drop-shadow-[0_0_5px_var(--foil-glow)]',
+        avgSwatch: 'bg-foil-ink',
+        trendSwatch: 'bg-foil',
+        lowSwatch: 'bg-foil-line',
+      }
+    : {
+        area: 'fill-primary/30',
+        edge: 'stroke-primary/40',
+        line: 'stroke-primary drop-shadow-[0_0_5px_var(--primary-glow)]',
+        avgSwatch: 'bg-primary-soft',
+        trendSwatch: 'bg-primary',
+        lowSwatch: 'bg-primary-dim',
+      },
 );
 
 const rootRef = ref<HTMLElement | null>(null);
@@ -146,13 +168,10 @@ const tooltipStyle = computed(() => {
         :x2="dim.w - padR"
         :y2="padT + ih * f"
       />
-      <path class="fill-primary/30 stroke-none" :d="areaD" />
-      <path class="stroke-primary/40 fill-none [stroke-width:1.4]" :d="topD" />
-      <path class="stroke-primary/40 fill-none [stroke-width:1.4]" :d="botD" />
-      <path
-        class="stroke-primary fill-none [stroke-width:2.6] drop-shadow-[0_0_5px_var(--primary-glow)]"
-        :d="midD"
-      />
+      <path class="stroke-none" :class="colors.area" :d="areaD" />
+      <path class="fill-none [stroke-width:1.4]" :class="colors.edge" :d="topD" />
+      <path class="fill-none [stroke-width:1.4]" :class="colors.edge" :d="botD" />
+      <path class="fill-none [stroke-width:2.6]" :class="colors.line" :d="midD" />
       <line
         v-if="detail && hover != null"
         class="stroke-slate-400 stroke-1 [stroke-dasharray:3_3] dark:stroke-white/25"
@@ -209,19 +228,19 @@ const tooltipStyle = computed(() => {
       </div>
       <div class="flex items-center justify-between gap-3.5 text-xs leading-relaxed">
         <span class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"
-          ><i class="bg-primary-soft inline-block h-2 w-2 rounded-sm" />avg</span
+          ><i class="inline-block h-2 w-2 rounded-sm" :class="colors.avgSwatch" />avg</span
         >
         <b class="font-mono font-semibold">{{ formatChartPrice(hoverPoint.avg) }}</b>
       </div>
       <div class="flex items-center justify-between gap-3.5 text-xs leading-relaxed">
         <span class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"
-          ><i class="bg-primary inline-block h-2 w-2 rounded-sm" />trend</span
+          ><i class="inline-block h-2 w-2 rounded-sm" :class="colors.trendSwatch" />trend</span
         >
         <b class="font-mono font-semibold">{{ formatChartPrice(hoverPoint.trend) }}</b>
       </div>
       <div class="flex items-center justify-between gap-3.5 text-xs leading-relaxed">
         <span class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"
-          ><i class="bg-primary-dim inline-block h-2 w-2 rounded-sm" />low</span
+          ><i class="inline-block h-2 w-2 rounded-sm" :class="colors.lowSwatch" />low</span
         >
         <b class="font-mono font-semibold">{{ formatChartPrice(hoverPoint.low) }}</b>
       </div>

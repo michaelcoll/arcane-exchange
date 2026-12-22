@@ -117,6 +117,13 @@ export default defineNuxtConfig({
           colors: {
             primary: roleColor('primary'),
             secondary: roleColor('secondary'),
+            foil: {
+              DEFAULT: tokenColor('--foil'),
+              ink: tokenColor('--foil-ink'),
+              fill: tokenColor('--foil-fill'),
+              line: tokenColor('--foil-line'),
+              glow: tokenColor('--foil-glow'),
+            },
             rarity: {
               common: tokenColor('--rarity-common'),
               uncommon: tokenColor('--rarity-uncommon'),

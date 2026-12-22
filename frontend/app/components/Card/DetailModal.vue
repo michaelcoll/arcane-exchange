@@ -2,9 +2,9 @@
 import type { CardOffer } from '~/bindings/CardOffer';
 import type { CollectionCard } from '~/bindings/CollectionCard';
 import type { CollectionEntryDetail } from '~/bindings/CollectionEntryDetail';
-import type { PriceHistoryEntry } from '~/bindings/PriceHistoryEntry';
 import type { RarityCode } from '~/bindings/RarityCode';
 import { NO_BINDER_LABEL } from '~/utils/card-criteria-url';
+import type { PriceHistories } from '~/utils/price-history';
 import { PURCHASE_SPREAD_TEXT_CLASS } from '~/utils/purchase-spread';
 import { RARITY_COLOR_CLASS } from '~/utils/rarity';
 
@@ -62,8 +62,18 @@ const startTrade = async (offer: CardOffer) => {
   }
 };
 
-const cardHistoryData = ref<PriceHistoryEntry[]>([]);
-const cardHistoryPending = ref(false);
+// `null` until both finishes have answered.
+const histories = ref<PriceHistories | null>(null);
+
+// Apart from the offers: a finish that cannot be read says so on its own price card.
+const loadHistories = async (card: DetailCard) => {
+  histories.value = null;
+  const range = periodDateRange('30 j');
+  const read = (foil: boolean) =>
+    getCardPriceHistory(card.set_code, card.collector_number, { foil, ...range }).catch(() => null);
+  const answers = await Promise.all([read(false), read(true)]);
+  if (props.card === card) histories.value = answers;
+};
 
 const cardOffers = ref<CardOffer[]>([]);
 const cardOffersTotal = ref(0);
@@ -77,36 +87,17 @@ const sortedOffers = computed(() => [
 const hasReservedOffer = computed(() => cardOffers.value.some((o) => o.reserved));
 
 const copies = ref<CollectionEntryDetail[]>([]);
-// The latest trend of the finish the card is not shown in; `null` until read, or when it could not be.
-const otherFinishTrend = ref<number | null>(null);
 
 // Apart from the price history and the offers: their failure must not hide the rest.
 const loadCopies = async (card: DetailCard) => {
   copies.value = [];
-  otherFinishTrend.value = null;
   try {
     const { entries } = await getImpressionEntries(card.set_code, card.collector_number);
     if (props.card !== card) return;
     copies.value = entries;
-    if (entries.some((c) => c.foil !== card.foil)) void loadOtherFinishTrend(card);
   } catch (e) {
     if (props.card !== card) return;
     showError('Impossible de charger les binders', readApiError(e).message);
-  }
-};
-
-// Failure ignored on purpose: the rows of that finish then show no trend and no spread. The API gives
-// a trend of 0 when it is unknown: that is no trend either, never a 0 €.
-const loadOtherFinishTrend = async (card: DetailCard) => {
-  try {
-    const history = await getCardPriceHistory(card.set_code, card.collector_number, {
-      foil: !card.foil,
-      ...periodDateRange('30 j'),
-    });
-    if (props.card !== card) return;
-    otherFinishTrend.value = history.at(-1)?.trend || null;
-  } catch {
-    // The rows of that finish keep no trend: nothing else on the screen depends on this read.
   }
 };
 
@@ -114,19 +105,14 @@ watch(
   () => props.card,
   async (card) => {
     void loadCopies(card);
-    cardHistoryData.value = [];
+    void loadHistories(card);
     cardOffers.value = [];
     cardOffersTotal.value = 0;
-    cardHistoryPending.value = true;
     cardOffersPending.value = true;
     setName.value = card.set_code.toUpperCase();
     isSetKnown.value = false;
     try {
-      const [history, offers, set] = await Promise.all([
-        getCardPriceHistory(card.set_code, card.collector_number, {
-          foil: card.foil,
-          ...periodDateRange('30 j'),
-        }),
+      const [offers, set] = await Promise.all([
         getCardOffers({
           set_code: card.set_code,
           collector_number: card.collector_number,
@@ -139,7 +125,6 @@ watch(
         getSet(card.set_code).catch(() => null),
       ]);
       if (props.card !== card) return;
-      cardHistoryData.value = history;
       cardOffers.value = offers.items;
       cardOffersTotal.value = offers.total;
       if (set) {
@@ -149,19 +134,14 @@ watch(
     } catch (e) {
       // The card changed during the request: the failure is about a card no longer on screen.
       if (props.card !== card) return;
-      // The price history and the offers stay empty: the toast says they failed to load.
-      showError('Impossible de charger les prix et les offres', readApiError(e).message);
+      // The offers stay empty: the toast says they failed to load.
+      showError('Impossible de charger les offres', readApiError(e).message);
     } finally {
-      if (props.card === card) {
-        cardHistoryPending.value = false;
-        cardOffersPending.value = false;
-      }
+      if (props.card === card) cardOffersPending.value = false;
     }
   },
   { immediate: true },
 );
-
-const cardVariation = computed(() => priceTrend(cardHistoryData.value).variation);
 
 // A neutral spread is darker than in the cell: the modal has no tag background to lift it.
 const SPREAD_COLOR_CLASS = {
@@ -172,10 +152,7 @@ const SPREAD_COLOR_CLASS = {
 // One row per copy; every amount is for one copy, whatever the quantity of the row.
 const rows = computed(() =>
   copies.value.map((copy) => {
-    const trend =
-      copy.foil === props.card.foil
-        ? (props.card.price_guide?.trend ?? null)
-        : otherFinishTrend.value;
+    const trend = histories.value?.[Number(copy.foil)]?.at(-1)?.trend ?? null;
     return { copy, trend, spread: computePurchaseSpread(copy.purchase_price, trend) };
   }),
 );
@@ -241,34 +218,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             </span>
           </div>
 
-          <div
-            class="rounded-xl border border-slate-300 bg-black/5 px-3.5 py-3 dark:border-white/10 dark:bg-zinc-900/60"
-          >
-            <div class="flex items-center justify-between">
-              <span
-                class="text-2xs font-mono font-medium tracking-widest whitespace-nowrap text-slate-400 uppercase dark:text-slate-500"
-                >Marché · CardMarket · 30 j</span
-              >
-              <span
-                data-testid="card-variation"
-                :class="[
-                  'font-mono text-xs',
-                  cardVariation.positive ? 'text-primary' : 'text-red-500 dark:text-red-400',
-                ]"
-              >
-                {{ cardVariation.positive ? '▴' : '▾' }}
-                {{ cardVariation.pctLabel }}
-              </span>
-            </div>
-            <div class="mt-2 flex items-center gap-2.5">
-              <span data-testid="card-trend-price" class="font-mono text-xl font-bold">{{
-                formatPrice(card.price_guide?.trend ?? 0)
-              }}</span>
-            </div>
-            <div class="mt-2 h-[140px]">
-              <PriceTrendGraph :entries="cardHistoryData" :pending="cardHistoryPending" detail />
-            </div>
-          </div>
+          <CardPriceCarousel v-if="histories" :histories="histories" :foil="card.foil" />
+          <!-- The bottom margin holds the place of the carousel's dots. -->
+          <CardPriceCard
+            v-else
+            data-testid="price-card-pending"
+            class="mb-[17px] border-slate-300 bg-black/5 dark:border-white/10 dark:bg-zinc-900/60"
+            :foil="card.foil"
+            pending
+          />
 
           <div
             v-if="copies.length > 0"
