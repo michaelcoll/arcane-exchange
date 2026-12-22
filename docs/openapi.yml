@@ -1309,7 +1309,7 @@ paths:
           type: string
       responses:
         '200':
-          description: The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value; a single card Purchase carries none of them
+          description: The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value or an opened one none of whose cards has a trend price; a single card Purchase carries none of them
           content:
             application/json:
               schema:
@@ -1380,7 +1380,7 @@ paths:
           format: uuid
       responses:
         '200':
-          description: 'The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value. Nothing of this is stored'
+          description: 'The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value, and for a content none of whose lines has a trend price. Nothing of this is stored'
           content:
             application/json:
               schema:
@@ -2998,7 +2998,9 @@ components:
         content_value_cents:
           type: integer
           format: int64
-          description: Sum of the quantities times the trend price of the lines that have one, in cents.
+          description: |-
+            Sum of the quantities times the trend price of the lines that have one, in cents. 0 when no
+            line has one: the value is then unknown, and the profitability is `null`.
           minimum: 0
         lines_without_trend:
           type: integer
@@ -3015,7 +3017,8 @@ components:
           format: int64
           description: |-
             Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
-            when it is worth less than was paid. `null` for a closed product without Sealed value.
+            when it is worth less than was paid. `null` for a closed product without Sealed value, and
+            for an opened one none of whose lines has a trend price.
         profitability_percent:
           type:
           - number
@@ -3112,7 +3115,8 @@ components:
           description: |-
             Sealed product, in a list only: the profitability against the amount, in cents, negative
             when it is worth less than was paid; computed like the one of the purchase detail. `null`
-            for a closed product without Sealed value.
+            for a closed product without Sealed value, and for an opened one none of whose cards has a
+            trend price.
         profitability_percent:
           type:
           - number

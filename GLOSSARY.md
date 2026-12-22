@@ -133,15 +133,15 @@ côtés d'un Trade.
 _Avoid_ : deal, plus-value, bonne affaire
 
 **Achat** :
-Une dépense datée d'un joueur pour enrichir sa collection : un produit scellé ou une carte à
-l'unité. Il survit aux exemplaires qu'il a apportés, même cédés depuis par un Trade : c'est la
-dépense qu'on compare à l'évolution de la valeur de collection.
+Une entrée datée, payée ou offerte, par laquelle un joueur enrichit sa collection : un produit
+scellé ou une carte à l'unité. Il survit aux exemplaires qu'il a apportés, même cédés depuis par
+un Trade : ce qu'il a coûté est la dépense qu'on compare à l'évolution de la valeur de collection.
 _Avoid_ : commande, transaction, dépense
 
 **Produit scellé** :
 Un booster, une display, un bundle, un pack d'avant-première ou un deck préconstruit acheté fermé.
-Son achat porte un prix et, s'il est relié à une Référence de produit, en tient son type, son set
-et son nom ; sinon le joueur les saisit. Il reçoit, au fil des ouvertures, les exemplaires qu'il
+Son achat porte un prix, qui vaut 0 quand le produit a été offert, et, s'il est relié à une
+Référence de produit, en tient son type, son set et son nom ; sinon le joueur les saisit. Il reçoit, au fil des ouvertures, les exemplaires qu'il
 contenait. Sa rentabilité se lit à ce niveau : les exemplaires qui en sortent n'ont pas de prix
 d'achat propre.
 _Avoid_ : pack, sealed, boîte
@@ -165,7 +165,8 @@ _Avoid_ : cote du scellé, prix du booster
 **Rentabilité** :
 Pour un produit scellé, son prix face à une valeur actuelle : la valeur du scellé tant qu'aucun
 exemplaire n'y est rattaché, puis la valeur de tendance de son contenu dès la première ouverture.
-Absente, et non nulle, pour un produit fermé sans valeur du scellé.
+Absente, et non nulle, pour un produit fermé sans valeur du scellé, et pour un Produit ouvert
+dont aucune carte n'a de prix de tendance. Sans pourcentage pour un produit offert.
 _Avoid_ : ROI, bénéfice
 
 **Lot de scan** :

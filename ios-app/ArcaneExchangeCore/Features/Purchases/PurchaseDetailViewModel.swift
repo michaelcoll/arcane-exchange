@@ -65,10 +65,18 @@ package final class PurchaseDetailViewModel {
         detail.map { !$0.content.isEmpty } ?? false
     }
 
-    /// The value of the content over the price paid; nil on a closed product or a free one.
+    /// The value of the content over the price paid; nil on a closed product, a free one, or when
+    /// the value of the content is unknown.
     package var recoveredRatio: Double? {
-        guard let detail, isOpened, purchase.amount_cents > 0 else { return nil }
+        guard let detail = valuedContent, purchase.amount_cents > 0 else { return nil }
         return Double(detail.content_value_cents) / Double(purchase.amount_cents)
+    }
+
+    /// The detail of an opened product whose content has a known value. The API says it is unknown
+    /// by giving no profitability: `content_value_cents` is then 0, not a loss.
+    private var valuedContent: PurchaseDetail? {
+        guard isOpened, detail?.profitability_cents != nil else { return nil }
+        return detail
     }
 
     /// "87 %", what the ring says it recovered.
@@ -76,9 +84,10 @@ package final class PurchaseDetailViewModel {
         recoveredRatio.map { "\(Int(($0 * 100).rounded())) %" }
     }
 
-    /// The value of the content minus the price paid, in cents; negative on a loss.
+    /// The value of the content minus the price paid, in cents; negative on a loss. Nil like the
+    /// ratio, except on a free product.
     package var recoveredGainCents: Int? {
-        guard let detail, isOpened else { return nil }
+        guard let detail = valuedContent else { return nil }
         return Int(detail.content_value_cents) - Int(purchase.amount_cents)
     }
 

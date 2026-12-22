@@ -236,7 +236,7 @@ async fn list_purchases_renders_the_summary_of_a_sealed_product() {
                             purchase: purchase(None),
                             summary: Some(PurchaseSummary {
                                 cards_count: 36,
-                                content_value_cents: 6_000,
+                                content_value_cents: Some(6_000),
                                 sealed_value_cents: Some(9_000),
                             }),
                         },
@@ -245,7 +245,7 @@ async fn list_purchases_renders_the_summary_of_a_sealed_product() {
                             purchase: purchase(None),
                             summary: Some(PurchaseSummary {
                                 cards_count: 0,
-                                content_value_cents: 0,
+                                content_value_cents: None,
                                 sealed_value_cents: Some(4_000),
                             }),
                         },
@@ -254,7 +254,7 @@ async fn list_purchases_renders_the_summary_of_a_sealed_product() {
                             purchase: purchase(None),
                             summary: Some(PurchaseSummary {
                                 cards_count: 0,
-                                content_value_cents: 0,
+                                content_value_cents: None,
                                 sealed_value_cents: None,
                             }),
                         },

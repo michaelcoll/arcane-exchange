@@ -7,7 +7,8 @@ export type PurchaseDetail = {
   purchase: Purchase;
   content: Array<PurchaseContentLine>;
   /**
-   * Sum of the quantities times the trend price of the lines that have one, in cents.
+   * Sum of the quantities times the trend price of the lines that have one, in cents. 0 when no
+   * line has one: the value is then unknown, and the profitability is `null`.
    */
   content_value_cents: number;
   /**
@@ -21,7 +22,8 @@ export type PurchaseDetail = {
   sealed_value_cents: number | null;
   /**
    * Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
-   * when it is worth less than was paid. `null` for a closed product without Sealed value.
+   * when it is worth less than was paid. `null` for a closed product without Sealed value, and
+   * for an opened one none of whose lines has a trend price.
    */
   profitability_cents: number | null;
   /**

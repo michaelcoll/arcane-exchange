@@ -59,7 +59,8 @@ export type Purchase = {
   /**
    * Sealed product, in a list only: the profitability against the amount, in cents, negative
    * when it is worth less than was paid; computed like the one of the purchase detail. `null`
-   * for a closed product without Sealed value.
+   * for a closed product without Sealed value, and for an opened one none of whose cards has a
+   * trend price.
    */
   profitability_cents: number | null;
   /**

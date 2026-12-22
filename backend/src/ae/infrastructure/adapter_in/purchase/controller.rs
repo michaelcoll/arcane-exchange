@@ -35,7 +35,7 @@ pub fn create_purchase_router() -> axum::Router<AppState> {
         ("language_code" = Option<String>, Query, description = "With `set_code` and `collector_number`: only the lines in this language (default: every language)"),
     ),
     responses(
-        (status = 200, description = "The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value; a single card Purchase carries none of them", body = PaginatedPurchasesResponse),
+        (status = 200, description = "The Purchases of the authenticated user, by purchase date then creation date, most recent first. A sealed product carries `cards_count` and its profitability (cents, percent, basis), computed like the one of the purchase detail and absent for a closed product without Sealed value or an opened one none of whose cards has a trend price; a single card Purchase carries none of them", body = PaginatedPurchasesResponse),
         (status = 400, description = "Pagination out of bounds, or `kind` neither `sealed_product` nor `single_card`, `set_code` and `collector_number` not given together, `language_code` given without them, or one of them invalid"),
         (status = 401, description = "Missing or invalid token"),
     ),
@@ -78,7 +78,7 @@ pub(crate) async fn list_purchases(
     path = "/purchases/{id}",
     params(("id" = uuid::Uuid, Path, description = "Purchase id")),
     responses(
-        (status = 200, description = "The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value. Nothing of this is stored", body = PurchaseDetailResponse),
+        (status = 200, description = "The Purchase with its content: each line carries the current trend price of its card in its finish, when Cardmarket has one. Also the value of the content (lines without a trend price left out and counted) the Sealed value of its product reference, and the profitability against the amount, in cents and in percent: on the Sealed value while the content is empty, on the content from the first line, absent for a closed product without Sealed value, and for a content none of whose lines has a trend price. Nothing of this is stored", body = PurchaseDetailResponse),
         (status = 401, description = "Missing or invalid token"),
         (status = 404, description = "Purchase not found, or not owned by the caller; `code` is `purchase_not_found`"),
     ),

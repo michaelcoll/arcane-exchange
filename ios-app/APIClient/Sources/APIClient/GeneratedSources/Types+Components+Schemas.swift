@@ -1295,7 +1295,8 @@ extension Components {
         public struct PurchaseDetailResponse: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/content`.
             public var content: [Components.Schemas.PurchaseContentLineResponse]
-            /// Sum of the quantities times the trend price of the lines that have one, in cents.
+            /// Sum of the quantities times the trend price of the lines that have one, in cents. 0 when no
+            /// line has one: the value is then unknown, and the profitability is `null`.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/content_value_cents`.
             public var content_value_cents: Swift.Int64
@@ -1308,7 +1309,8 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/profitability_basis`.
             public var profitability_basis: Components.Schemas.ProfitabilityBasisResponse?
             /// Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
-            /// when it is worth less than was paid. `null` for a closed product without Sealed value.
+            /// when it is worth less than was paid. `null` for a closed product without Sealed value, and
+            /// for an opened one none of whose lines has a trend price.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/profitability_cents`.
             public var profitability_cents: Swift.Int64?
@@ -1327,7 +1329,7 @@ extension Components {
             ///
             /// - Parameters:
             ///   - content:
-            ///   - content_value_cents: Sum of the quantities times the trend price of the lines that have one, in cents.
+            ///   - content_value_cents: Sum of the quantities times the trend price of the lines that have one, in cents. 0 when no
             ///   - lines_without_trend: Lines left out of the value because they have no trend price.
             ///   - profitability_basis: What the profitability is read on; `null` like the cents.
             ///   - profitability_cents: Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
@@ -1424,7 +1426,8 @@ extension Components {
             public var profitability_basis: Components.Schemas.ProfitabilityBasisResponse?
             /// Sealed product, in a list only: the profitability against the amount, in cents, negative
             /// when it is worth less than was paid; computed like the one of the purchase detail. `null`
-            /// for a closed product without Sealed value.
+            /// for a closed product without Sealed value, and for an opened one none of whose cards has a
+            /// trend price.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/profitability_cents`.
             public var profitability_cents: Swift.Int64?
