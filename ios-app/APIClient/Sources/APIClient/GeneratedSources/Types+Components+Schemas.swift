@@ -710,8 +710,8 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/CreateSealedProductRequest`.
         public struct CreateSealedProductRequest: Codable, Hashable, Sendable {
-            /// Amount paid, in cents. Signed so an amount that is not strictly positive fails with
-            /// `invalid_purchase_price` (400) instead of a JSON extractor rejection.
+            /// Amount paid, in cents; 0 for an offered product. Signed so a negative amount fails with
+            /// `invalid_purchase_price` (400).
             ///
             /// - Remark: Generated from `#/components/schemas/CreateSealedProductRequest/amount_cents`.
             public var amount_cents: Swift.Int32
@@ -740,7 +740,7 @@ extension Components {
             /// Creates a new `CreateSealedProductRequest`.
             ///
             /// - Parameters:
-            ///   - amount_cents: Amount paid, in cents. Signed so an amount that is not strictly positive fails with
+            ///   - amount_cents: Amount paid, in cents; 0 for an offered product. Signed so a negative amount fails with
             ///   - name: Without a `product_reference_id`: free-text label; a blank name is stored as absent.
             ///   - product_reference_id: A Product reference. The purchase then takes its type, set and name from it, so
             ///   - product_type: Without a `product_reference_id`: the type the player typed in.
@@ -1314,7 +1314,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/profitability_cents`.
             public var profitability_cents: Swift.Int64?
-            /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+            /// The profitability as a percentage of the amount of the Purchase; `null` like the cents, and
+            /// for an offered product (an amount of 0), which still has the cents and the basis.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseDetailResponse/profitability_percent`.
             public var profitability_percent: Swift.Double?
@@ -1333,7 +1334,7 @@ extension Components {
             ///   - lines_without_trend: Lines left out of the value because they have no trend price.
             ///   - profitability_basis: What the profitability is read on; `null` like the cents.
             ///   - profitability_cents: Profitability: the value on its basis minus the amount of the Purchase, in cents, negative
-            ///   - profitability_percent: The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+            ///   - profitability_percent: The profitability as a percentage of the amount of the Purchase; `null` like the cents, and
             ///   - purchase:
             ///   - sealed_value_cents: Sealed value of the product, in cents: the current Cardmarket trend price of its Product
             public init(
@@ -1380,7 +1381,7 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/PurchaseResponse`.
         public struct PurchaseResponse: Codable, Hashable, Sendable {
-            /// Amount paid, in cents.
+            /// Amount paid, in cents; 0 for an offered sealed product.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/amount_cents`.
             public var amount_cents: Swift.Int32
@@ -1431,7 +1432,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/profitability_cents`.
             public var profitability_cents: Swift.Int64?
-            /// The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+            /// The profitability as a percentage of the amount of the Purchase; `null` like the cents, and
+            /// for an offered product (an amount of 0), which still has the cents and the basis.
             ///
             /// - Remark: Generated from `#/components/schemas/PurchaseResponse/profitability_percent`.
             public var profitability_percent: Swift.Double?
@@ -1450,7 +1452,7 @@ extension Components {
             /// Creates a new `PurchaseResponse`.
             ///
             /// - Parameters:
-            ///   - amount_cents: Amount paid, in cents.
+            ///   - amount_cents: Amount paid, in cents; 0 for an offered sealed product.
             ///   - card: Single card only.
             ///   - cards_count: Sealed product, in a list only: the cards attached to it, counting the quantities. A
             ///   - foil: Single card only: whether the copies are foil.
@@ -1462,7 +1464,7 @@ extension Components {
             ///   - product_type: Sealed product only.
             ///   - profitability_basis: What the profitability is read on; `null` like the cents.
             ///   - profitability_cents: Sealed product, in a list only: the profitability against the amount, in cents, negative
-            ///   - profitability_percent: The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+            ///   - profitability_percent: The profitability as a percentage of the amount of the Purchase; `null` like the cents, and
             ///   - purchased_on: Day of the purchase, `YYYY-MM-DD`.
             ///   - quantity: Single card only: the copies bought.
             ///   - set: Sealed product only.
@@ -2619,7 +2621,8 @@ extension Components {
         ///
         /// - Remark: Generated from `#/components/schemas/UpdatePurchaseRequest`.
         public struct UpdatePurchaseRequest: Codable, Hashable, Sendable {
-            /// Amount paid, in cents, strictly positive (`invalid_purchase_price`, 400).
+            /// Amount paid, in cents; 0 declares a sealed product offered. A negative amount, or 0 on a
+            /// single card purchase, fails with `invalid_purchase_price` (400).
             ///
             /// - Remark: Generated from `#/components/schemas/UpdatePurchaseRequest/amount_cents`.
             public var amount_cents: Swift.Int32?
@@ -2647,7 +2650,7 @@ extension Components {
             /// Creates a new `UpdatePurchaseRequest`.
             ///
             /// - Parameters:
-            ///   - amount_cents: Amount paid, in cents, strictly positive (`invalid_purchase_price`, 400).
+            ///   - amount_cents: Amount paid, in cents; 0 declares a sealed product offered. A negative amount, or 0 on a
             ///   - name: An empty name clears the stored one. Refused on a purchase linked to a product reference.
             ///   - product_reference_id: Links the purchase to this product reference, or switches it to another one: the reference's
             ///   - product_type:

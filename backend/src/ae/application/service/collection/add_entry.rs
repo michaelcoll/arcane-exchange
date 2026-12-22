@@ -7,7 +7,7 @@ use crate::domain::binder::BinderId;
 use crate::domain::card::CardId;
 use crate::domain::collection_entry::{CardEntries, validate_quantity};
 use crate::domain::error::FunctionalError;
-use crate::domain::purchase::{NewSingleCardPurchase, PurchaseAmount, PurchaseId};
+use crate::domain::purchase::{NewSingleCardPurchase, PurchaseId, PurchasePrice};
 use crate::domain::user::UserId;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -45,7 +45,7 @@ impl AddCollectionEntryUseCase for AddCollectionEntryService {
         foil: bool,
         quantity: i32,
         binder_id: Option<BinderId>,
-        purchase_price: Option<PurchaseAmount>,
+        purchase_price: Option<PurchasePrice>,
         sealed_product_id: Option<PurchaseId>,
     ) -> Result<CardEntries, AppError> {
         if let Some(sealed_product_id) = sealed_product_id {
@@ -127,8 +127,8 @@ mod tests {
         )
     }
 
-    fn price(cents: i32) -> Option<PurchaseAmount> {
-        Some(PurchaseAmount::try_new(cents).unwrap())
+    fn price(cents: i32) -> Option<PurchasePrice> {
+        Some(PurchasePrice::try_new(cents).unwrap())
     }
 
     #[tokio::test]

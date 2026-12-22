@@ -18,12 +18,13 @@ impl Display for PurchaseId {
     }
 }
 
-/// The amount of a Purchase, in cents: strictly positive. Signed on the way in so a zero or
-/// negative amount fails with `invalid_purchase_price` (400) instead of a JSON extractor rejection.
+/// The purchase price of one copy of a card, in cents: strictly positive. Signed on the way in so
+/// a zero or negative price fails with `invalid_purchase_price` (400) instead of a JSON extractor
+/// rejection.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PurchaseAmount(u32);
+pub struct PurchasePrice(u32);
 
-impl PurchaseAmount {
+impl PurchasePrice {
     pub fn try_new(cents: i32) -> Result<Self, FunctionalError> {
         match u32::try_from(cents) {
             Ok(cents) if cents > 0 => Ok(Self(cents)),
@@ -33,6 +34,28 @@ impl PurchaseAmount {
 
     pub fn cents(self) -> u32 {
         self.0
+    }
+}
+
+/// The amount of a Purchase, in cents: never negative, and 0 for an offered sealed product only
+/// ([`PurchaseKind::check_amount`]). Signed on the way in, like [`PurchasePrice`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PurchaseAmount(u32);
+
+impl PurchaseAmount {
+    pub fn try_new(cents: i32) -> Result<Self, FunctionalError> {
+        u32::try_from(cents)
+            .map(Self)
+            .map_err(|_| FunctionalError::InvalidPurchasePrice)
+    }
+
+    pub fn cents(self) -> u32 {
+        self.0
+    }
+
+    /// Whether nothing was paid: the product was offered.
+    pub fn is_offered(self) -> bool {
+        self.0 == 0
     }
 }
 
@@ -130,11 +153,26 @@ pub enum PurchaseKind {
     },
 }
 
+impl PurchaseKind {
+    /// # Errors
+    ///
+    /// [`FunctionalError::InvalidPurchasePrice`] for an amount of 0 on a single card: only a
+    /// sealed product can have been offered.
+    pub fn check_amount(&self, amount: PurchaseAmount) -> Result<(), FunctionalError> {
+        match self {
+            Self::SingleCard { .. } if amount.is_offered() => {
+                Err(FunctionalError::InvalidPurchasePrice)
+            }
+            Self::SingleCard { .. } | Self::SealedProduct { .. } => Ok(()),
+        }
+    }
+}
+
 /// The single card Purchase an addition with a purchase price records: the copies of the card
 /// added, dated the day they are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NewSingleCardPurchase {
-    pub price_per_copy: PurchaseAmount,
+    pub price_per_copy: PurchasePrice,
     /// What the Purchase cost: the price of a copy times the copies.
     pub amount: PurchaseAmount,
     pub purchased_on: NaiveDate,
@@ -146,13 +184,15 @@ impl NewSingleCardPurchase {
     /// [`FunctionalError::InvalidPurchasePrice`] when the amount does not fit what a Purchase
     /// stores.
     pub fn try_new(
-        price_per_copy: PurchaseAmount,
+        price_per_copy: PurchasePrice,
         quantity: u8,
         purchased_on: NaiveDate,
     ) -> Result<Self, FunctionalError> {
+        // `PurchasePrice` checks the total: a single card is never offered.
         let amount = i32::try_from(u64::from(price_per_copy.cents()) * u64::from(quantity))
             .map_err(|_| FunctionalError::InvalidPurchasePrice)
-            .and_then(PurchaseAmount::try_new)?;
+            .and_then(PurchasePrice::try_new)
+            .map(|total| PurchaseAmount(total.cents()))?;
 
         Ok(Self {
             price_per_copy,
@@ -315,8 +355,8 @@ pub struct Profitability {
     pub basis: ProfitabilityBasis,
     /// Positive when the value is above what was paid.
     pub cents: i64,
-    /// `cents` as a percentage of the amount of the Purchase.
-    pub percent: f64,
+    /// `cents` as a percentage of the amount of the Purchase. `None` for an offered product.
+    pub percent: Option<f64>,
 }
 
 impl Profitability {
@@ -341,7 +381,7 @@ impl Profitability {
         Some(Self {
             basis,
             cents,
-            percent: cents as f64 * 100.0 / amount_cents,
+            percent: (!amount.is_offered()).then(|| cents as f64 * 100.0 / amount_cents),
         })
     }
 }
@@ -484,7 +524,7 @@ mod tests {
             Some(Profitability {
                 basis: ProfitabilityBasis::Content,
                 cents: 50,
-                percent: 10.0,
+                percent: Some(10.0),
             })
         );
     }
@@ -498,7 +538,7 @@ mod tests {
             Some(Profitability {
                 basis: ProfitabilityBasis::Content,
                 cents: -300,
-                percent: -75.0,
+                percent: Some(-75.0),
             })
         );
     }
@@ -512,7 +552,7 @@ mod tests {
             Some(Profitability {
                 basis: ProfitabilityBasis::Sealed,
                 cents: 100,
-                percent: 25.0,
+                percent: Some(25.0),
             })
         );
     }
@@ -540,7 +580,7 @@ mod tests {
         let expected = Some(Profitability {
             basis: ProfitabilityBasis::Content,
             cents: -300,
-            percent: -75.0,
+            percent: Some(-75.0),
         });
 
         assert_eq!(detail.profitability(), expected);
@@ -601,14 +641,25 @@ mod tests {
     }
 
     #[test]
-    fn amount_must_be_strictly_positive() {
+    fn a_price_must_be_strictly_positive() {
         for cents in [0, -1, i32::MIN] {
+            assert_eq!(
+                PurchasePrice::try_new(cents),
+                Err(FunctionalError::InvalidPurchasePrice)
+            );
+        }
+        assert_eq!(PurchasePrice::try_new(1).unwrap().cents(), 1);
+    }
+
+    #[test]
+    fn a_purchase_amount_is_never_negative() {
+        for cents in [-1, i32::MIN] {
             assert_eq!(
                 PurchaseAmount::try_new(cents),
                 Err(FunctionalError::InvalidPurchasePrice)
             );
         }
-        assert_eq!(PurchaseAmount::try_new(1).unwrap().cents(), 1);
+        assert_eq!(PurchaseAmount::try_new(0).unwrap().cents(), 0);
         assert_eq!(
             PurchaseAmount::try_new(i32::MAX).unwrap().cents(),
             i32::MAX as u32
@@ -616,10 +667,71 @@ mod tests {
     }
 
     #[test]
+    fn only_a_sealed_product_can_have_been_offered() {
+        let offered = PurchaseAmount::try_new(0).unwrap();
+        let paid = PurchaseAmount::try_new(1).unwrap();
+        let sealed = detail(400, vec![]).purchase.kind;
+        let single = PurchaseKind::SingleCard {
+            card: PurchasedCard {
+                id: CardId::new("FDN", "1", LanguageCode::EN),
+                name: "Card".to_string(),
+                set: SetName {
+                    code: SetCode::new("FDN"),
+                    name: "Foundations".to_string(),
+                },
+                image: None,
+            },
+            foil: false,
+            quantity: 1,
+        };
+
+        assert_eq!(sealed.check_amount(offered), Ok(()));
+        assert_eq!(single.check_amount(paid), Ok(()));
+        assert_eq!(
+            single.check_amount(offered),
+            Err(FunctionalError::InvalidPurchasePrice)
+        );
+    }
+
+    #[test]
+    fn an_offered_product_has_its_whole_value_as_profitability_without_percentage() {
+        let closed = detail_with_sealed_value(0, vec![], Some(500));
+        let opened = detail(0, vec![line(2, Some(100))]);
+        let listed = PurchaseListItem {
+            purchase: opened.purchase.clone(),
+            summary: Some(PurchaseSummary {
+                cards_count: 2,
+                content_value_cents: Some(200),
+                sealed_value_cents: None,
+            }),
+        };
+        let gain = |basis, cents| {
+            Some(Profitability {
+                basis,
+                cents,
+                percent: None,
+            })
+        };
+
+        assert_eq!(
+            closed.profitability(),
+            gain(ProfitabilityBasis::Sealed, 500)
+        );
+        assert_eq!(
+            opened.profitability(),
+            gain(ProfitabilityBasis::Content, 200)
+        );
+        assert_eq!(
+            listed.profitability(),
+            gain(ProfitabilityBasis::Content, 200)
+        );
+    }
+
+    #[test]
     fn a_single_card_purchase_costs_the_price_times_the_quantity() {
         let day = NaiveDate::from_ymd_opt(2026, 11, 13).unwrap();
 
-        let price = PurchaseAmount::try_new(200).unwrap();
+        let price = PurchasePrice::try_new(200).unwrap();
 
         let purchase = NewSingleCardPurchase::try_new(price, 4, day).unwrap();
 
@@ -631,7 +743,7 @@ mod tests {
     #[test]
     fn a_single_card_amount_over_what_a_purchase_stores_is_refused() {
         let day = NaiveDate::from_ymd_opt(2026, 11, 13).unwrap();
-        let price = PurchaseAmount::try_new(i32::MAX).unwrap();
+        let price = PurchasePrice::try_new(i32::MAX).unwrap();
 
         assert_eq!(
             NewSingleCardPurchase::try_new(price, 2, day),

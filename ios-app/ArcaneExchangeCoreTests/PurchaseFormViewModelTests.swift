@@ -48,15 +48,12 @@ struct PurchaseFormViewModelTests {
         #expect(PurchaseDate.string(from: model.date) == PurchaseDate.string(from: Date()))
     }
 
-    @Test func cannotBeSubmittedWithoutASetOrAPositivePrice() async {
+    @Test func cannotBeSubmittedWithoutASetAndAProduct() async {
         let model = PurchaseFormViewModel(api: apiWithoutReferences())
         #expect(!model.canSubmit)
 
         model.setCode = "FDN"
         await model.loadReferences()
-        #expect(!model.canSubmit)
-
-        model.priceText = "0"
         #expect(!model.canSubmit)
 
         model.priceText = "4,99"
@@ -421,14 +418,73 @@ struct PurchaseFormViewModelTests {
         let (model, _) = await modelOnFoundations()
         model.chooseType(.BUNDLE)
 
-        for invalid in ["", "0", "-5", "4,999", "abc"] {
+        for invalid in ["-5", "4,999", "abc", "1 000"] {
             model.priceText = invalid
             #expect(!model.canSubmit, "\(invalid)")
         }
-        for valid in ["4,99", "4.99", "12"] {
+        for valid in ["", " ", "0", "0,00", "4,99", "4.99", "12"] {
             model.priceText = valid
             #expect(model.canSubmit, "\(valid)")
         }
+    }
+
+    @Test(arguments: ["", "0", "0,00"])
+    func anEmptyOrZeroPriceRecordsAnOfferedProduct(price: String) async {
+        let (model, api) = await modelOnFoundations()
+        nonisolated(unsafe) var sent: Components.Schemas.CreateSealedProductRequest?
+        api.onCreatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .created(.init(body: .json(purchase("1", cents: 0))))
+        }
+        model.chooseType(.BUNDLE)
+        model.priceText = price
+
+        #expect(await model.submit())
+
+        #expect(sent?.amount_cents == 0)
+    }
+
+    @Test func aMistypedPriceSendsNothing() async {
+        let (model, _) = await modelOnFoundations()
+        model.chooseType(.BUNDLE)
+        model.priceText = "4,9x"
+
+        #expect(await !(model.submit()))
+
+        #expect(model.writeError == nil)
+    }
+
+    @Test func anOfferedProductIsEditedWithAnEmptyPriceAndCanBeGivenOne() async {
+        let api = apiWithoutReferences()
+        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
+        api.onUpdatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(purchase("1"))))
+        }
+        let model = PurchaseFormViewModel(api: api, editing: purchase("1", cents: 0))
+        await model.loadReferences()
+        #expect(model.priceText.isEmpty)
+        model.priceText = "6,50"
+
+        #expect(await model.submit())
+
+        #expect(sent?.amount_cents == 650)
+    }
+
+    @Test func clearingThePriceOfAPurchaseDeclaresItOffered() async {
+        let api = apiWithoutReferences()
+        nonisolated(unsafe) var sent: Components.Schemas.UpdatePurchaseRequest?
+        api.onUpdatePurchase = { input in
+            if case let .json(body) = input.body { sent = body }
+            return .ok(.init(body: .json(purchase("1", cents: 0))))
+        }
+        let model = PurchaseFormViewModel(api: api, editing: purchase("1"))
+        await model.loadReferences()
+        model.priceText = ""
+
+        #expect(await model.submit())
+
+        #expect(sent?.amount_cents == 0)
     }
 
     @Test func aCreationHandsTheCreatedPurchaseBack() async {

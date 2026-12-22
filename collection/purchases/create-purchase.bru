@@ -24,8 +24,9 @@ docs {
   typed in with `product_type` (`BOOSTER`, `DISPLAY`, `BUNDLE`, `PRERELEASE_PACK` or
   `PRECONSTRUCTED_DECK`), `set_code` and an optional `name` (a blank one is stored as absent), for
   instance `{"product_type": "PRECONSTRUCTED_DECK", "set_code": "FDN", "name": "Deck Bleu",
-  "amount_cents": 4999, "purchased_on": "2026-11-13"}`. `201` with the purchase.
-  `invalid_purchase_price` (400) for an amount that is not strictly positive, `invalid_request`
+  "amount_cents": 4999, "purchased_on": "2026-11-13"}`. `201` with the purchase. An
+  `amount_cents` of 0 records a product the player was offered.
+  `invalid_purchase_price` (400) for a negative amount, `invalid_request`
   (400) for a reference given with a type, set or name, `set_not_found` (404) for an unknown set,
   `product_reference_not_found` (404) for an unknown or removed reference.
 }

@@ -9,7 +9,7 @@ export type Purchase = {
   id: string;
   kind: PurchaseKind;
   /**
-   * Amount paid, in cents.
+   * Amount paid, in cents; 0 for an offered sealed product.
    */
   amount_cents: number;
   /**
@@ -64,7 +64,8 @@ export type Purchase = {
    */
   profitability_cents: number | null;
   /**
-   * The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+   * The profitability as a percentage of the amount of the Purchase; `null` like the cents, and
+   * for an offered product (an amount of 0), which still has the cents and the basis.
    */
   profitability_percent: number | null;
   /**

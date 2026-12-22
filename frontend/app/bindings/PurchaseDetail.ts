@@ -27,7 +27,8 @@ export type PurchaseDetail = {
    */
   profitability_cents: number | null;
   /**
-   * The profitability as a percentage of the amount of the Purchase; `null` like the cents.
+   * The profitability as a percentage of the amount of the Purchase; `null` like the cents, and
+   * for an offered product (an amount of 0), which still has the cents and the basis.
    */
   profitability_percent: number | null;
   /**

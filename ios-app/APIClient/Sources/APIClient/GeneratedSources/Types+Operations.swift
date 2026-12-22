@@ -8473,7 +8473,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Amount not strictly positive (`invalid_purchase_price`); neither a product reference nor a product type and a set; a product reference given with a type, set or name (`invalid_request`)
+            /// Negative amount (`invalid_purchase_price`); neither a product reference nor a product type and a set; a product reference given with a type, set or name (`invalid_request`)
             ///
             /// - Remark: Generated from `#/paths//purchases/post(create_purchase)/responses/400`.
             ///
@@ -8993,7 +8993,7 @@ public enum Operations {
                     self.body = body
                 }
             }
-            /// Amount not strictly positive (`invalid_purchase_price`); type, set, name or product reference on a single card purchase, which only has an amount and a date; a type, set or name on a purchase linked to a product reference, which gets them from it; a product reference given with a type, set or name; a null product reference, which would remove it (`invalid_request`)
+            /// Negative amount, or 0 on a single card purchase (`invalid_purchase_price`); type, set, name or product reference on a single card purchase, which only has an amount and a date; a type, set or name on a purchase linked to a product reference, which gets them from it; a product reference given with a type, set or name; a null product reference, which would remove it (`invalid_request`)
             ///
             /// - Remark: Generated from `#/paths//purchases/{id}/patch(update_purchase)/responses/400`.
             ///

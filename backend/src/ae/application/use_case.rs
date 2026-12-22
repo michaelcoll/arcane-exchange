@@ -14,8 +14,8 @@ use crate::domain::pagination::{PageRequest, Paginated};
 use crate::domain::price::PriceHistoryEntry;
 use crate::domain::product_reference::ProductReference;
 use crate::domain::purchase::{
-    Purchase, PurchaseAmount, PurchaseDetail, PurchaseEditRequest, PurchaseId,
-    PurchaseImpressionFilter, PurchaseKindFilter, PurchaseListItem, SealedProductRequest,
+    Purchase, PurchaseDetail, PurchaseEditRequest, PurchaseId, PurchaseImpressionFilter,
+    PurchaseKindFilter, PurchaseListItem, PurchasePrice, SealedProductRequest,
 };
 use crate::domain::rarity_trade_filter::{RarityTradeFilter, RarityTradeFilterRule};
 use crate::domain::scan_batch::{ScanBatchId, ScanBatchLine, ScanBatchOutcome};
@@ -218,7 +218,7 @@ pub trait AttachCardToSealedProductUseCase: Send + Sync {
 pub trait CreateSealedProductUseCase: Send + Sync {
     /// Records a sealed product. Linked to a Product reference, it takes the type, set and name of
     /// the reference; otherwise a blank name is stored as absent. `InvalidPurchasePrice` (`400`)
-    /// for an amount that is not strictly positive, `SetNotFound` (`404`) for an unknown set,
+    /// for a negative amount, `SetNotFound` (`404`) for an unknown set,
     /// `ProductReferenceNotFound` (`404`) for an unknown or removed reference.
     async fn create_sealed_product(
         &self,
@@ -231,8 +231,9 @@ pub trait CreateSealedProductUseCase: Send + Sync {
 #[cfg_attr(test, automock)]
 pub trait UpdatePurchaseUseCase: Send + Sync {
     /// Edits a Purchase, never the collection. An empty name clears the stored one. Refused like
-    /// [`CreateSealedProductUseCase::create_sealed_product`], plus `PurchaseNotFound` (`404`), also
-    /// for a Purchase of another player.
+    /// [`CreateSealedProductUseCase::create_sealed_product`], plus `InvalidPurchasePrice` (`400`)
+    /// for an amount of 0 on a single card Purchase and `PurchaseNotFound` (`404`), also for a
+    /// Purchase of another player.
     async fn update_purchase(
         &self,
         user_id: UserId,
@@ -626,7 +627,7 @@ pub trait AddCollectionEntryUseCase: Send + Sync {
         foil: bool,
         quantity: i32,
         binder_id: Option<BinderId>,
-        purchase_price: Option<PurchaseAmount>,
+        purchase_price: Option<PurchasePrice>,
         sealed_product_id: Option<PurchaseId>,
     ) -> Result<CardEntries, AppError>;
 }
@@ -677,7 +678,7 @@ pub trait UpdateCollectionEntryUseCase: Send + Sync {
         id: CollectionEntryId,
         quantity: Option<i32>,
         foil: Option<bool>,
-        purchase_price: Option<PurchaseAmount>,
+        purchase_price: Option<PurchasePrice>,
     ) -> Result<CardEntries, AppError>;
 }
 

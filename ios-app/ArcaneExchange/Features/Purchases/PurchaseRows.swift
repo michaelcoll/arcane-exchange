@@ -21,7 +21,7 @@ private func gainColor(_ value: Double) -> Color {
 }
 
 /// The "Encore scellé" card: the price paid and the profitability on the Sealed value when
-/// there is one.
+/// there is one, or that the product was offered.
 struct PurchaseClosedRow: View {
     let purchase: Purchase
 
@@ -32,7 +32,7 @@ struct PurchaseClosedRow: View {
                 Text(PurchaseCopy.listTitle(of: purchase))
                     .font(.subheadline.weight(.semibold))
                 HStack(spacing: 6) {
-                    Text("Encore scellé · \(Price.euros(cents: Int(purchase.amount_cents)))")
+                    Text(PurchaseCopy.closedSubtitle(of: purchase))
                     if let percent = purchase.profitability_percent {
                         Text(PurchaseCopy.signedPercent(percent))
                             .foregroundStyle(gainColor(percent))

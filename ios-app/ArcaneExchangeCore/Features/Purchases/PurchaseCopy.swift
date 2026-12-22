@@ -5,6 +5,12 @@ package typealias Purchase = Components.Schemas.PurchaseResponse
 package typealias SealedProductType = Components.Schemas.SealedProductTypeParam
 package typealias ProductReference = Components.Schemas.ProductReferenceResponse
 
+package extension Purchase {
+    var isOffered: Bool {
+        amount_cents == 0
+    }
+}
+
 /// The picture a sealed product shows when it has no image: the pictogram of its type, with its
 /// set's symbol over it. Kept off the `View`, which is `@MainActor` (ADR-0021).
 package enum SealedProductPictogram {
@@ -68,9 +74,20 @@ package enum PurchaseCopy {
         "\(sign(of: cents))\(Price.euros(cents: abs(cents)))"
     }
 
-    /// "acheté 15,50 € · 13 nov. 2026": what the header of a purchase says under its name.
+    /// "acheté 15,50 € · 13 nov. 2026", or "offert · 13 nov. 2026": what the header of a purchase
+    /// says under its name.
     package static func paid(_ purchase: Purchase) -> String {
-        "acheté \(Price.euros(cents: Int(purchase.amount_cents))) · \(PurchaseDate.display(purchase.purchased_on))"
+        let price = purchase.isOffered
+            ? "offert"
+            : "acheté \(Price.euros(cents: Int(purchase.amount_cents)))"
+        return "\(price) · \(PurchaseDate.display(purchase.purchased_on))"
+    }
+
+    /// "Encore scellé · 15,50 €", or "Encore scellé · offert": what a closed product says under its
+    /// name in the list.
+    package static func closedSubtitle(of purchase: Purchase) -> String {
+        let price = purchase.isOffered ? "offert" : Price.euros(cents: Int(purchase.amount_cents))
+        return "Encore scellé · \(price)"
     }
 
     /// "1 carte", "12 cartes".
@@ -195,6 +212,16 @@ package enum EuroInput {
     /// "49,99", "49.99" and "50" read as 4999 and 5000 cents. Nil when it is not an amount, is not
     /// strictly positive, or has more than two decimals.
     package static func cents(from text: String) -> Int? {
+        nonNegativeCents(from: text).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// Like `cents(from:)` for the price of a sealed product, which may have been offered: empty or
+    /// zero reads as 0.
+    package static func sealedProductCents(from text: String) -> Int? {
+        text.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : nonNegativeCents(from: text)
+    }
+
+    private static func nonNegativeCents(from text: String) -> Int? {
         let normalized = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
         guard normalized.wholeMatch(of: /\d+(\.\d+)?/) != nil,
               let euros = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX"))
@@ -202,7 +229,7 @@ package enum EuroInput {
             return nil
         }
         let cents = euros * 100
-        guard cents > 0, cents == cents.rounded(), cents <= Decimal(Int32.max) else { return nil }
+        guard cents == cents.rounded(), cents <= Decimal(Int32.max) else { return nil }
         return NSDecimalNumber(decimal: cents).intValue
     }
 

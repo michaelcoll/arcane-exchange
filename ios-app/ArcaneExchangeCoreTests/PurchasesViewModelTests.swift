@@ -192,6 +192,21 @@ struct PurchasesViewModelTests {
         #expect(model.months.map(\.netCents) == [-300])
     }
 
+    @Test func theWholeValueOfAnOfferedProductCountsInItsMonth() async {
+        let api = FakeAPI()
+        api.onListPurchases = { _ in
+            page([
+                purchase("offered", cents: 0, cards: 14, profitability: 1230),
+                purchase("paid", cards: 1, profitability: -300)
+            ])
+        }
+        let model = PurchasesViewModel(api: api)
+
+        await model.reload()
+
+        #expect(model.months.map(\.netCents) == [930])
+    }
+
     @Test func totalsTheMonthsOverEveryPageRead() async {
         let api = FakeAPI()
         api.onListPurchases = { input in

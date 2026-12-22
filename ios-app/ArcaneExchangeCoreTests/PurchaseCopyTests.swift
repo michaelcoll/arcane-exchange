@@ -87,6 +87,15 @@ struct PurchaseCopyTests {
         #expect(PurchaseCopy.references(4) == "4 références")
     }
 
+    @Test func aClosedProductSaysWhatWasPaidOrThatItWasOffered() {
+        #expect(PurchaseCopy.closedSubtitle(of: purchase("p-1", cents: 1550)) == "Encore scellé · 15,50\u{a0}€")
+        #expect(PurchaseCopy.closedSubtitle(of: purchase("p-2", cents: 0)) == "Encore scellé · offert")
+    }
+
+    @Test func theHeaderOfAnOfferedProductSaysSoWithItsDay() {
+        #expect(PurchaseCopy.paid(purchase("p-1", cents: 0)) == "offert · 13 nov. 2026")
+    }
+
     @Test func anOpenedProductSaysItsDayItsCardsAndThePricePaid() {
         let booster = purchase("p-1", cents: 590, on: "2026-10-27", cards: 14)
         let single = purchase("p-2", cents: 500, cards: 1)

@@ -319,6 +319,25 @@ struct PurchaseDetailViewModelTests {
         #expect(model.recoveredGainLabel == nil)
     }
 
+    @Test func anOfferedOpenedProductHasItsWholeValueAsGainAndNoShare() async {
+        let api = FakeAPI()
+        api.onGetPurchase = { _ in
+            detail(
+                [line("Card", trend: 250)],
+                value: 250,
+                profitability: 250,
+                percent: nil,
+                of: purchase("p-1", cents: 0)
+            )
+        }
+        let model = PurchaseDetailViewModel(purchase: purchase("p-1", cents: 0), api: api)
+
+        await model.load()
+
+        #expect(model.recoveredRatio == nil)
+        #expect(model.recoveredGainCents == 250)
+    }
+
     @Test func theHeaderSaysWhatWasPaidAndWhen() {
         let model = PurchaseDetailViewModel(purchase: purchase("p-1", cents: 1550), api: FakeAPI())
 

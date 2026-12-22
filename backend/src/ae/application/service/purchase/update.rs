@@ -44,10 +44,16 @@ impl UpdatePurchaseUseCase for UpdatePurchaseService {
             )
             .into());
         }
-        if typed_in || edit.product_reference_id.is_some() {
+        let amount = edit.amount_cents.map(PurchaseAmount::try_new).transpose()?;
+        let describes_product = typed_in || edit.product_reference_id.is_some();
+        // Only what depends on the kind of the Purchase needs it read first.
+        if describes_product || amount.is_some_and(PurchaseAmount::is_offered) {
             let purchase = self.repository.find(&user_id, id).await?;
+            if let Some(amount) = amount {
+                purchase.kind.check_amount(amount)?;
+            }
             match purchase.kind {
-                PurchaseKind::SingleCard { .. } => {
+                PurchaseKind::SingleCard { .. } if describes_product => {
                     return Err(FunctionalError::InvalidRequest(
                         "a single card purchase has no type, set or name".to_string(),
                     )
@@ -63,12 +69,12 @@ impl UpdatePurchaseUseCase for UpdatePurchaseService {
                     )
                     .into());
                 }
-                PurchaseKind::SealedProduct { .. } => {}
+                PurchaseKind::SingleCard { .. } | PurchaseKind::SealedProduct { .. } => {}
             }
         }
 
         let mut changes = PurchaseChanges {
-            amount: edit.amount_cents.map(PurchaseAmount::try_new).transpose()?,
+            amount,
             purchased_on: edit.purchased_on,
             product_type: edit.product_type,
             set_code: edit.set_code,
@@ -460,25 +466,74 @@ mod tests {
             .unwrap();
     }
 
+    fn amount_of(cents: i32) -> PurchaseEditRequest {
+        PurchaseEditRequest {
+            amount_cents: Some(cents),
+            ..Default::default()
+        }
+    }
+
     #[tokio::test]
-    async fn update_purchase_refuses_a_non_positive_amount_without_touching_the_repository() {
+    async fn update_purchase_refuses_a_negative_amount_without_touching_the_repository() {
         let service = service(MockPurchaseRepository::new());
 
         let result = service
-            .update_purchase(
-                UserId::new("user_1"),
-                purchase_id(),
-                PurchaseEditRequest {
-                    amount_cents: Some(0),
-                    ..Default::default()
-                },
-            )
+            .update_purchase(UserId::new("user_1"), purchase_id(), amount_of(-1))
             .await;
 
         match result.unwrap_err() {
             AppError::Functional(FunctionalError::InvalidPurchasePrice) => {}
             other => panic!("Expected InvalidPurchasePrice, got {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn update_purchase_declares_a_paid_sealed_product_offered() {
+        let mut mock_repository = MockPurchaseRepository::new();
+        mock_repository
+            .expect_find()
+            .returning(|_, _| Box::pin(async { Ok(booster(None)) }));
+        mock_repository
+            .expect_update()
+            .withf(|_, _, changes| changes.amount == Some(PurchaseAmount::try_new(0).unwrap()))
+            .times(1)
+            .returning(|_, _, _| Box::pin(async { Ok(booster(None)) }));
+
+        service(mock_repository)
+            .update_purchase(UserId::new("user_1"), purchase_id(), amount_of(0))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn update_purchase_gives_a_price_to_an_offered_product() {
+        let mut mock_repository = MockPurchaseRepository::new();
+        mock_repository
+            .expect_update()
+            .withf(|_, _, changes| changes.amount == Some(PurchaseAmount::try_new(499).unwrap()))
+            .times(1)
+            .returning(|_, _, _| Box::pin(async { Ok(booster(None)) }));
+
+        service(mock_repository)
+            .update_purchase(UserId::new("user_1"), purchase_id(), amount_of(499))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn update_purchase_refuses_to_declare_a_single_card_offered() {
+        let mut mock_repository = MockPurchaseRepository::new();
+        mock_repository
+            .expect_find()
+            .returning(|_, _| Box::pin(async { Ok(single_card()) }));
+        mock_repository.expect_update().never();
+
+        let error = service(mock_repository)
+            .update_purchase(UserId::new("user_1"), purchase_id(), amount_of(0))
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.code(), "invalid_purchase_price");
     }
 
     #[tokio::test]
