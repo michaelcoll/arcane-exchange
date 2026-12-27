@@ -12,6 +12,7 @@ use crate::domain::showcase::ShowcaseCard;
 use crate::domain::trade::{Trade, TradeCard, TradeCardDetail, TradeId, TradeStatus, TradeSummary};
 use crate::domain::user::{CollectionVisibility, User, UserId, UserSuggestion};
 use chrono::{DateTime, NaiveDate, Utc};
+use std::str::FromStr;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -198,10 +199,10 @@ fn rating_from_db(rating: Option<i16>) -> Result<Option<u8>, InfraError> {
 }
 
 /// Inverse of [`TradeStatus::as_db_str`].
-impl TryFrom<&str> for TradeStatus {
-    type Error = InfraError;
+impl FromStr for TradeStatus {
+    type Err = InfraError;
 
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "PENDING" => Ok(TradeStatus::Pending),
             "ONE_ACCEPTED" => Ok(TradeStatus::OneAccepted),
@@ -215,10 +216,10 @@ impl TryFrom<&str> for TradeStatus {
 }
 
 /// Inverse of [`CollectionVisibility::as_db_str`].
-impl TryFrom<&str> for CollectionVisibility {
-    type Error = InfraError;
+impl FromStr for CollectionVisibility {
+    type Err = InfraError;
 
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "public" => Ok(CollectionVisibility::Public),
             "trade" => Ok(CollectionVisibility::Trade),
@@ -296,7 +297,7 @@ impl TryFrom<TradeEntity> for Trade {
             id: TradeId(entity.id),
             initiator_user_id: UserId::new(entity.initiator_user_id),
             respondent_user_id: UserId::new(entity.respondent_user_id),
-            status: TradeStatus::try_from(entity.status.as_str())?,
+            status: entity.status.parse()?,
             initiator_amount_due: entity.initiator_amount_due.map(|v| v as u32),
             respondent_amount_due: entity.respondent_amount_due.map(|v| v as u32),
             initiator_accepted_at: entity.initiator_accepted_at,
@@ -417,7 +418,7 @@ impl TryFrom<TradeSummaryEntity> for TradeSummary {
     fn try_from(entity: TradeSummaryEntity) -> Result<TradeSummary, InfraError> {
         Ok(TradeSummary {
             id: TradeId(entity.id),
-            status: TradeStatus::try_from(entity.status.as_str())?,
+            status: entity.status.parse()?,
             partner_username: entity.partner_username,
             my_card_count: entity.my_card_count as u32,
             partner_card_count: entity.partner_card_count as u32,
@@ -838,14 +839,14 @@ mod tests {
             TradeStatus::Closed,
             TradeStatus::Abandoned,
         ] {
-            assert_eq!(TradeStatus::try_from(status.as_db_str()), Ok(status));
+            assert_eq!(status.as_db_str().parse(), Ok(status));
         }
     }
 
     #[test]
-    fn trade_status_try_from_returns_repository_error_on_unknown_value() {
+    fn trade_status_from_str_returns_repository_error_on_unknown_value() {
         assert_eq!(
-            TradeStatus::try_from("UNKNOWN"),
+            "UNKNOWN".parse::<TradeStatus>(),
             Err(InfraError::RepositoryError(
                 "invalid trade status from database: UNKNOWN".to_string()
             ))
@@ -859,17 +860,14 @@ mod tests {
             CollectionVisibility::Trade,
             CollectionVisibility::Private,
         ] {
-            assert_eq!(
-                CollectionVisibility::try_from(visibility.as_db_str()),
-                Ok(visibility)
-            );
+            assert_eq!(visibility.as_db_str().parse(), Ok(visibility));
         }
     }
 
     #[test]
-    fn collection_visibility_try_from_returns_repository_error_on_unknown_value() {
+    fn collection_visibility_from_str_returns_repository_error_on_unknown_value() {
         assert_eq!(
-            CollectionVisibility::try_from("unknown"),
+            "unknown".parse::<CollectionVisibility>(),
             Err(InfraError::RepositoryError(
                 "invalid collection visibility from database: unknown".to_string()
             ))

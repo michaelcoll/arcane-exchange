@@ -401,7 +401,7 @@ impl TradeRepository for TradeRepositoryAdapter {
             let status = sqlx::query_scalar!("SELECT status FROM trade WHERE id = $1", trade_id.0)
                 .fetch_one(&mut *tx)
                 .await?;
-            return match TradeStatus::try_from(status.as_str())? {
+            return match status.parse::<TradeStatus>()? {
                 TradeStatus::Completed | TradeStatus::Closed | TradeStatus::Abandoned => {
                     Err(FunctionalError::TradeNotModifiable.into())
                 }

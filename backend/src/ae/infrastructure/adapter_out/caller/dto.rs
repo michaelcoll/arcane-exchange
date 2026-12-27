@@ -206,32 +206,6 @@ impl ScryfallCardInfo {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn card(faces: serde_json::Value) -> ScryfallCardInfo {
-        serde_json::from_value(serde_json::json!({ "card_faces": faces })).unwrap()
-    }
-
-    #[test]
-    fn a_single_face_with_its_own_image_has_no_back() {
-        let card = card(serde_json::json!([{ "image_uris": { "normal": "front" } }]));
-
-        assert_eq!(card.normal_image_urls(), Some(("front".to_string(), None)));
-    }
-
-    #[test]
-    fn a_double_faced_card_without_a_back_image_has_no_image() {
-        let card = card(serde_json::json!([
-            { "image_uris": { "normal": "front" } },
-            { "image_uris": null }
-        ]));
-
-        assert_eq!(card.normal_image_urls(), None);
-    }
-}
-
 /// What `SetList.json` of MTGJSON answers. Only the sealed products of each set are read.
 #[derive(Debug, serde::Deserialize)]
 pub struct MtgJsonSetList {
@@ -281,5 +255,31 @@ impl MtgJsonSet {
                     .and_then(|id| id.parse().ok()),
                 cardmarket_product_id: product.identifiers.mcm_id.and_then(|id| id.parse().ok()),
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn card(faces: serde_json::Value) -> ScryfallCardInfo {
+        serde_json::from_value(serde_json::json!({ "card_faces": faces })).unwrap()
+    }
+
+    #[test]
+    fn a_single_face_with_its_own_image_has_no_back() {
+        let card = card(serde_json::json!([{ "image_uris": { "normal": "front" } }]));
+
+        assert_eq!(card.normal_image_urls(), Some(("front".to_string(), None)));
+    }
+
+    #[test]
+    fn a_double_faced_card_without_a_back_image_has_no_image() {
+        let card = card(serde_json::json!([
+            { "image_uris": { "normal": "front" } },
+            { "image_uris": null }
+        ]));
+
+        assert_eq!(card.normal_image_urls(), None);
     }
 }

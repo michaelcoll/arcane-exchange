@@ -101,7 +101,7 @@ impl UserRepository for UserRepositoryAdapter {
             .await?;
 
         Ok(row
-            .map(|r| CollectionVisibility::try_from(r.visibility.as_str()))
+            .map(|r| r.visibility.parse::<CollectionVisibility>())
             .transpose()?)
     }
 
