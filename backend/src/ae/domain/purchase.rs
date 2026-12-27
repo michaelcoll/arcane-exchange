@@ -381,7 +381,7 @@ impl Profitability {
         Some(Self {
             basis,
             cents,
-            percent: (!amount.is_offered()).then(|| cents as f64 * 100.0 / amount_cents),
+            percent: (!amount.is_offered()).then_some(cents as f64 * 100.0 / amount_cents),
         })
     }
 }
